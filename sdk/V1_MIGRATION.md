@@ -1,9 +1,9 @@
 # TACO SDK — A2A Protocol v1.0 Migration Guide
 
-> **Status (2026-11-02, taco-agent 0.6.x):** Phases 1 and 2 are done: TACO
-> runs on `a2a-sdk>=1.1.1,<2` through the v0.3 compat layer. Phase 4 has
-> shipped except JWS-signed Agent Cards. Phase 3 has not started, so the
-> on-the-wire JSON is still v0.3.
+> **Status (taco-agent 0.8.0):** Phases 1 and 2 are done: TACO runs on
+> `a2a-sdk>=1.1.1,<2` through the v0.3 compat layer. Phase 4 has shipped
+> except JWS-signed Agent Cards. Phase 3 is version negotiation (ADR-0010):
+> agents answer v0.3 and v1, and clients use v1 with agents that list it.
 
 ## Where things stand
 
@@ -14,7 +14,7 @@
 | 3. Pin `a2a-sdk<1` | Superseded by step 5 |
 | 4. `A2A-Version` / `A2A-Extensions` headers | `A2A-Version` shipped in 0.3.6; `A2A-Extensions` (and the v0.3 `X-A2A-Extensions`) in 0.6.3 |
 | 5. `a2a-sdk` 1.0 compat-layer port | Shipped in 0.3.7; floor raised to 1.1.1 in 0.6.2 so protobuf 6 and 7 work |
-| 6–10. v1 wire format | In progress. [ADR-0010](https://taco-protocol.com/docs/decisions/negotiate-v1-wire-format) (accepted) replaces steps 6–10 with version negotiation. The server answers both versions (since 0.3.7), a parity suite runs every scenario on both, and the card advertises both, with `x-construction` in the extension's `params` (0.7.0). `TacoClient(protocol="0.3" \| "1.0" \| "auto")` speaks either (0.7.1). The docs and spec show v1 requests next to v0.3, and the conformance check covers the v1 card fields. Next: ADR-0010 proposes `"auto"` as the default in 0.8 |
+| 6–10. v1 wire format | In progress. [ADR-0010](https://taco-protocol.com/docs/decisions/negotiate-v1-wire-format) (accepted) replaces steps 6–10 with version negotiation. The server answers both versions (since 0.3.7), a parity suite runs every scenario on both, and the card advertises both, with `x-construction` in the extension's `params` (0.7.0). `TacoClient(protocol="0.3" \| "1.0" \| "auto")` speaks either (0.7.1). The docs and spec show v1 requests next to v0.3, and the conformance check covers the v1 card fields. `"auto"` is the default since 0.8.0. Next: v1 becomes the documented default in 1.0 and v0.3 is deprecated |
 | 11. `ListTasks` | Shipped in 0.3.8 |
 | 12. JWS-signed Agent Cards | Not started |
 | 13. `x-construction` extension URI | Shipped in 0.3.9 |

@@ -206,6 +206,20 @@ def _event_summary(result: dict) -> tuple:
 
 
 class TestAuto:
+    async def test_auto_is_the_default(self):
+        server, _ = _server()
+        sent = Sent()
+        http = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=server.app),
+            base_url="http://test",
+            event_hooks={"request": [sent]},
+        )
+        async with TacoClient(agent_url="http://test", http_client=http) as client:
+            assert client.protocol == "auto"
+            task = await client.send_message("estimate", {})
+        assert task.status.state == TaskState.completed
+        assert sent == [("1.0", "SendMessage")]
+
     async def test_taco_server_card_means_v1(self):
         server, _ = _server()
         sent = Sent()
@@ -479,9 +493,10 @@ class TestTacoAgentPeers:
         return TacoAgent(card, peers=["http://peer"], **kwargs)
 
     def test_peer_clients_use_the_peer_protocol(self):
-        agent = self._agent(peer_protocol="auto")
-        assert agent._get_or_create_client("http://peer").protocol == "auto"
-        assert self._agent()._get_or_create_client("http://peer").protocol == "0.3"
+        assert self._agent()._get_or_create_client("http://peer").protocol == "auto"
+        for protocol in ("0.3", "1.0", "auto"):
+            agent = self._agent(peer_protocol=protocol)
+            assert agent._get_or_create_client("http://peer").protocol == protocol
 
     def test_unknown_peer_protocol_is_rejected(self):
         with pytest.raises(ValueError, match="peer_protocol"):

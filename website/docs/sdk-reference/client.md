@@ -27,14 +27,14 @@ per-call ``headers`` arguments are merged on top of them.
 
 ``protocol`` picks the A2A wire version (ADR-0010):
 
-- ``"0.3"`` (the default) sends ``message/send``, ``tasks/get`` and the
-  other v0.3 methods, as every TACO release has.
+- ``"auto"`` (the default since 0.8) reads the agent card (fetched once,
+  on the first call, and cached) and uses ``"1.0"`` when the card lists an
+  A2A v1 JSON-RPC interface at the agent's endpoint, as TACO agents from
+  0.7 do, and ``"0.3"`` otherwise or when the card cannot be read.
 - ``"1.0"`` sends the v1 methods (``SendMessage``, ``GetTask``, ...) with
   ``A2A-Version: 1.0``.
-- ``"auto"`` reads the agent card (fetched once, on the first call, and
-  cached) and uses ``"1.0"`` when the card lists an A2A v1 JSON-RPC
-  interface at the agent's endpoint, as TACO agents from 0.7 do, and
-  ``"0.3"`` otherwise or when the card cannot be read.
+- ``"0.3"`` sends ``message/send``, ``tasks/get`` and the other v0.3
+  methods, as TACO did by default before 0.8. No card is fetched.
 
 Every method returns the same ``taco.types`` models, and
 :meth:`stream_message` yields the same event dicts, whichever version is
@@ -44,7 +44,7 @@ on the wire. An agent that does not answer the version used raises
 #### Constructor
 
 ```python
-TacoClient(*, agent_url: 'str', http_client: 'httpx.AsyncClient | None' = None, timeout: 'float' = 120.0, headers: 'dict[str, str] | None' = None, protocol: 'str' = '0.3') -> 'None'
+TacoClient(*, agent_url: 'str', http_client: 'httpx.AsyncClient | None' = None, timeout: 'float' = 120.0, headers: 'dict[str, str] | None' = None, protocol: 'str' = 'auto') -> 'None'
 ```
 
 #### Methods

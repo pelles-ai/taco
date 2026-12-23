@@ -56,12 +56,15 @@ Dates come from the release tags in the repository. See the [CHANGELOG](https://
 - Agent cards list A2A `1.0` and `0.3` in `supportedInterfaces`, so stock v1 clients speak v1 to TACO agents; `x-construction` is repeated in the extension's `params` for v1 readers, and TACO reads cards written for v1 alone ([ADR-0010](/docs/decisions/negotiate-v1-wire-format), step 2)
 - `TacoClient(protocol="0.3" | "1.0" | "auto")`, `TacoAgent(peer_protocol=...)` and `taco send --protocol` speak either version and return the same results; `ProtocolVersionError` names a version an agent rejects (step 3, 0.7.1)
 
+### v0.8.0 — A2A v1 by default (December 2026)
+- `TacoClient` and `TacoAgent` peer calls default to `"auto"`: v1 with agents whose card lists it, v0.3 with the rest ([ADR-0010](/docs/decisions/negotiate-v1-wire-format), step 5)
+
 ## In flight
 
 ### A2A v1 wire format ([ADR-0010](/docs/decisions/negotiate-v1-wire-format))
 TACO agents answer A2A v0.3 and v1 on the same endpoint and list both on their card, with `x-construction` in the extension's `params` for v1 readers (0.7.0). `TacoClient(protocol="0.3" | "1.0" | "auto")` speaks either version and returns the same results (0.7.1), and the docs, spec and [conformance check](/conformance) cover both. The Python API did not change.
 
-Next, per ADR-0010's rollout: `"auto"` becomes `TacoClient`'s default in 0.8, and at 1.0 v1 becomes the documented default, with v0.3 deprecated and a removal date announced. See [`sdk/V1_MIGRATION.md`](https://github.com/pelles-ai/taco/blob/main/sdk/V1_MIGRATION.md) for the migration history.
+Since 0.8 `"auto"` is the default. Next, per ADR-0010's rollout: at 1.0 v1 becomes the documented default, with v0.3 deprecated and a removal date announced. See [`sdk/V1_MIGRATION.md`](https://github.com/pelles-ai/taco/blob/main/sdk/V1_MIGRATION.md) for the migration history.
 
 ### Remaining v1 features
 Still open in the migration plan:
