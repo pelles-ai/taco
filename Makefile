@@ -1,5 +1,5 @@
 .PHONY: install lint format typecheck test test-verbose check-all clean
-.PHONY: demo demo-docker demo-stop demo-install demo-env demo-test help
+.PHONY: bench-test demo demo-docker demo-stop demo-install demo-env demo-test help
 
 # ── Development ──────────────────────────────────────────────
 install:                            ## Install SDK with dev dependencies
@@ -52,6 +52,10 @@ demo: demo-env                      ## Run the demo locally (agents + dashboard)
 # ── Demo (Docker) ────────────────────────────────────────────
 demo-docker: demo-env               ## Run the demo via Docker Compose
 	docker compose -f examples/docker-compose.yml --env-file examples/.env up --build
+
+bench-test:                         ## Test the benchmark and run its fault checks (no model, about 30 s)
+	cd benchmarks && ruff check . && ruff format --check . && pytest -q
+	cd benchmarks && python -m change_order.run faults --kits swarm --strict
 
 demo-test:                          ## Run the demo smoke tests offline (fake Claude API)
 	pytest examples/tests -v

@@ -23,18 +23,14 @@ from .arms import ARMS, run_arm, supports
 from .cases import Case, make_case, make_cases
 from .faults import Kit, TodayKit, run_checks
 from .scoring import Score, score, summarize
+from .swarm_kit import SwarmKit
 from .workers import ClaudeCLI, ModelError, ModelWorker, Scripted
 
 MARKS = json.loads((Path(__file__).parent / "pass_marks.json").read_text())
 
 
 def kits() -> dict[str, Kit]:
-    found: dict[str, Kit] = {"today": TodayKit()}
-    try:
-        from .swarm_kit import SwarmKit
-    except ImportError:
-        return found
-    return {**found, "swarm": SwarmKit()}
+    return {"today": TodayKit(), "swarm": SwarmKit()}
 
 
 def verdicts(summaries: dict[str, dict[str, Any]], repeats: int) -> list[dict[str, Any]]:
@@ -156,6 +152,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     f = commands.add_parser("faults", help="break things and count what happens")
     f.add_argument("--kits", nargs="+", choices=list(kits()))
+    f.add_argument("--strict", action="store_true", help="exit with an error if a check fails")
     q = commands.add_parser("quality", help="price change orders with each setup")
     q.add_argument("--model", help="Claude model name; leave out for scripted agents")
     q.add_argument("--cases", type=int, default=30)
@@ -191,6 +188,8 @@ def main() -> None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(report, indent=2) + "\n")
         print(f"\nSaved {args.out}")
+    if args.command == "faults" and args.strict:
+        sys.exit(any(not r["passed"] for results in report["kits"].values() for r in results))
 
 
 if __name__ == "__main__":
