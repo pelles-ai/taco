@@ -76,8 +76,23 @@ Three practice cases, each setup once, Claude Sonnet 5.6. Too few runs for a ver
 
 - Every setup that could reach the private facts solved every case. These cases do not separate the setups for a strong model either, and we do not make them harder until one wins.
 - `typed-model` cost more than `free-text`, not less. The lower cost of `typed-rounds` comes from code doing the coordinating, not from the message types.
-- These runs used the benchmark's own loop. `typed-rounds` has since moved to `TacoAgent.coordinate`, which asks the same questions on 40 cases with scripted agents. It has not been run with a model yet.
+- **The costs of the four `typed` setups are too low here.** They send the trades many identical prompts and ran at the same time, so some of those prompts were billed at the lower cached price. See the next section for a fair figure for `typed-rounds`.
+- These runs used the benchmark's own loop.
 - Runs shared one limit of six model calls at a time, so the seconds are only a rough guide.
+
+### `typed-rounds` on the SDK, 2026-12-24
+
+`typed-rounds` has since moved to `TacoAgent.coordinate`. With scripted agents it asks the same questions as the benchmark's own loop on 40 of 40 cases. The same three practice cases, run alone with Claude Sonnet 5.6:
+
+| Loop | Solved | Model calls | Tokens per case | Cost per case | Seconds per case |
+|---|---|---|---|---|---|
+| The benchmark's own | 3 of 3 | 21 | 82,116 | $0.35 | 109 |
+| `TacoAgent.coordinate` | 3 of 3 | 21 | 81,291 | $0.45 | 90 |
+
+- No leaks, no unapproved firm prices, no answers from the old drawing.
+- The number of calls is the same in every case. The cost is higher because no other setup ran alongside, so there was no cached price to share. We sent one trade's prompt twice to check: the second time cost 55% less.
+- **Compared with `free-text` ($0.72), that is about 37% less, not half.** `free-text` does not gain from the cache in this way: version 1 cost the same per token alone and alongside the others. On these cases the pass mark "at most half as much" would be missed.
+- Compare costs only between setups that ran well apart from each other.
 
 ### Pilot with version 1, 2026-12-24
 
@@ -94,6 +109,7 @@ Version 1 (commit `b06181f`) had short chains and no combined demands or ripples
 
 - `free-text` and `typed-rounds` were run once more on the same cases and solved 5 of 5 again. With both at the top, these cases cannot show whether typed messages give better answers.
 - **Scoring was corrected after this run.** It counted every binding answer as unapproved, also "not affected, $0", which a trade may promise by itself. The saved pilot report still has the old counts (9 for `free-text`, 3 for `typed-rounds`, 2 each for `typed-once` and `typed-sequence`). In the second runs all binding answers were $0, so none was over the limit. The pass marks did not change.
+- The costs of the `typed` setups are too low here as well, for the reason given above.
 - The quality setups in this pilot used plain TACO servers and clients, not the swarm layer.
 
 ### Limits

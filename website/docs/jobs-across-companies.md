@@ -245,4 +245,4 @@ An agent must refuse a job whose `depth` is above its `maxDepth` or whose `maxDe
 
 ## Does it work?
 
-The [benchmark](https://github.com/pelles-ai/taco/tree/main/benchmarks) breaks things on purpose and counts what happens. The pattern without this layer passes 2 of 8 checks; with it, all 8. These checks use scripted agents. With real language models there are only small practice runs so far, too few for a verdict. In them, asking in rounds from code was as accurate as a model that coordinates in plain text, at about half the cost. The saving came from the code, not from the message types.
+The [benchmark](https://github.com/pelles-ai/taco/tree/main/benchmarks) breaks things on purpose and counts what happens. The pattern without this layer passes 2 of 8 checks; with it, all 8. These checks use scripted agents. With real language models there are only small practice runs so far, too few for a verdict. In them, asking in rounds from code was as accurate as a model that coordinates in plain text, at roughly two thirds of the cost. The saving came from the code, not from the message types.

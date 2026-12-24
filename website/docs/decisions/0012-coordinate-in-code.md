@@ -13,7 +13,7 @@ sidebar_position: 12
 
 One trade's answer often changes what another has to be asked. A larger unit needs more power, the new feeder heats a room, and that room needs a drain. Asking everybody once is not enough: with scripted agents that never make a mistake, one pass solved 0 of 30 [benchmark](https://github.com/pelles-ai/taco/tree/main/benchmarks) cases. Asking again until nothing changes solved all 30.
 
-Somebody has to run those rounds. In a small practice run with a real model (three cases, one run each), a model that coordinated in plain text and code that coordinated with typed messages both solved 3 of 3. The model cost $0.72 per case and the code $0.35. A model that coordinated with typed messages cost $0.83. So the saving came from who coordinates, not from the message types. Three cases are too few for a firm number.
+Somebody has to run those rounds. In a small practice run with a real model (three cases, one run each), a model that coordinated in plain text and code that coordinated with typed messages both solved 3 of 3. The model cost $0.72 per case and the code $0.45. A model that coordinated with typed messages cost at least $0.83. So the saving came from who coordinates, not from the message types. Three cases are too few for a firm number.
 
 [`fan_out`](./swarm-layer) asks once. Everyone who needs rounds would write the same loop, and get the same details wrong: a price that stays in the total although its question changed, one silent agent that uses up all the time, a loop that never ends.
 
@@ -32,7 +32,7 @@ Add `TacoAgent.coordinate(questions)` to the SDK.
 
 ### Let a model coordinate
 
-It needs no rules written down, and it solved the same practice cases. It cost about twice as much, and nobody can test beforehand what it will ask. It stays possible: write it on top of `fan_out`.
+It needs no rules written down, and it solved the same practice cases. It cost about 60% more, and nobody can test beforehand what it will ask. It stays possible: write it on top of `fan_out`.
 
 ### Ask again as soon as each answer arrives
 
