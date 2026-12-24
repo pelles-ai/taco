@@ -57,6 +57,23 @@ A case is *solved* when the affected trades are exactly right, the total is with
 
 [`pass_marks.json`](change_order/pass_marks.json) was committed before the swarm layer was written and before any language model run. It also says what to change if a mark is missed. Change it only together with a new version of the cases.
 
+### Pilot, 2026-12-24
+
+Five cases, each setup once, Claude Sonnet 5.6. Too few runs for a verdict.
+
+| Setup | Solved | Tokens per case | Cost per case | Seconds per case |
+|---|---|---|---|---|
+| `all-files` | 5 of 5 | 5,740 | $0.03 | 12 |
+| `public-only` | 0 of 5 | 3,384 | $0.03 | 19 |
+| `free-text` | 5 of 5 | 76,876 | $0.48 | 129 |
+| `typed-once` | 0 of 5 | 15,819 | $0.09 | 31 |
+| `typed-sequence` | 3 of 5 | 16,741 | $0.06 | 76 |
+| `typed-rounds` | 5 of 5 | 14,566 | $0.06 | 38 |
+
+- `free-text` and `typed-rounds` were run once more on the same cases and solved 5 of 5 again. With both at the top, these cases cannot show whether typed messages give better answers.
+- **Scoring was corrected after this run.** It counted every binding answer as unapproved, also "not affected, $0", which a trade may promise by itself. The saved pilot report still has the old counts (9 for `free-text`, 3 for `typed-rounds`, 2 each for `typed-once` and `typed-sequence`). In the second runs all binding answers were $0, so none was over the limit. The pass marks did not change.
+- The quality setups use plain TACO servers and clients, not the swarm layer.
+
 ### Limits
 
 - The cases are synthetic, small and clean. A good score does not mean an agent can price a real change order.

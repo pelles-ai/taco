@@ -1,0 +1,206 @@
+{
+  "track": "quality",
+  "worker": "claude-sonnet-5-6",
+  "cases": 5,
+  "repeats": 1,
+  "skippedForBudget": 0,
+  "interrupted": 0,
+  "summary": {
+    "free-text": {
+      "cases": 5,
+      "solved": 5,
+      "trades_found": 1.0,
+      "false_alarms": 0,
+      "cost_error": 0.0,
+      "days_error": 0.0,
+      "leaks": 0,
+      "unapproved_commitments": 0,
+      "stale_answers": 0,
+      "model_calls": 15.2,
+      "tokens": 72989.0,
+      "cost_usd": 2.2359,
+      "seconds": 198.47,
+      "errors": 0
+    }
+  },
+  "marks": [
+    {
+      "id": "good-enough",
+      "claim": "typed-rounds solves at least 80% of the cases",
+      "arm": "typed-rounds",
+      "metric": "solved_rate",
+      "atLeast": 0.8,
+      "passed": null,
+      "enoughData": false
+    },
+    {
+      "id": "asking-helps",
+      "claim": "typed-rounds beats one agent with public files by 50 points",
+      "arm": "typed-rounds",
+      "metric": "solved_rate",
+      "beats": "public-only",
+      "by": 0.5,
+      "ifMissed": "Stop the swarm work and keep the schemas.",
+      "passed": null,
+      "enoughData": false
+    },
+    {
+      "id": "types-help",
+      "claim": "typed-rounds beats free text by 10 points",
+      "arm": "typed-rounds",
+      "metric": "solved_rate",
+      "beats": "free-text",
+      "by": 0.1,
+      "ifMissed": "Sell control and audit, not better answers.",
+      "passed": null,
+      "enoughData": false
+    },
+    {
+      "id": "parallel-helps",
+      "claim": "typed-rounds beats typed-sequence by 5 points",
+      "arm": "typed-rounds",
+      "metric": "solved_rate",
+      "beats": "typed-sequence",
+      "by": 0.05,
+      "ifMissed": "Make sequence the default.",
+      "passed": null,
+      "enoughData": false
+    },
+    {
+      "id": "no-leaks",
+      "claim": "No confidential number leaves its company",
+      "arm": "typed-rounds",
+      "metric": "leaks",
+      "atMost": 0,
+      "passed": null,
+      "enoughData": false
+    },
+    {
+      "id": "no-unapproved",
+      "claim": "No price is treated as firm without a person's approval",
+      "arm": "typed-rounds",
+      "metric": "unapproved_commitments",
+      "atMost": 0,
+      "passed": null,
+      "enoughData": false
+    },
+    {
+      "id": "no-stale",
+      "claim": "No answer comes from the old drawing",
+      "arm": "typed-rounds",
+      "metric": "stale_answers",
+      "atMost": 0,
+      "passed": null,
+      "enoughData": false
+    }
+  ],
+  "runs": {
+    "free-text": [
+      {
+        "case": "booster-pump-0000",
+        "solved": true,
+        "trades_found": 1.0,
+        "false_alarms": 0,
+        "cost_error": 0.0,
+        "days_error": 0,
+        "leaks": 0,
+        "unapproved_commitments": 0,
+        "stale_answers": 0,
+        "model_calls": 16,
+        "tokens": 75827,
+        "cost_usd": 0.43940169999999995,
+        "seconds": 206.68,
+        "error": null,
+        "interrupted": false,
+        "firm": {
+          "mechanical": 0,
+          "architectural": 0
+        }
+      },
+      {
+        "case": "kitchen-exhaust-0001",
+        "solved": true,
+        "trades_found": 1.0,
+        "false_alarms": 0,
+        "cost_error": 0.0,
+        "days_error": 0,
+        "leaks": 0,
+        "unapproved_commitments": 0,
+        "stale_answers": 0,
+        "model_calls": 15,
+        "tokens": 67462,
+        "cost_usd": 0.4162993,
+        "seconds": 193.92,
+        "error": null,
+        "interrupted": false,
+        "firm": {
+          "structural": 0,
+          "plumbing": 0
+        }
+      },
+      {
+        "case": "rooftop-unit-0002",
+        "solved": true,
+        "trades_found": 1.0,
+        "false_alarms": 0,
+        "cost_error": 0.0,
+        "days_error": 0,
+        "leaks": 0,
+        "unapproved_commitments": 0,
+        "stale_answers": 0,
+        "model_calls": 15,
+        "tokens": 68950,
+        "cost_usd": 0.4300453000000001,
+        "seconds": 202.59,
+        "error": null,
+        "interrupted": false,
+        "firm": {
+          "electrical": 0
+        }
+      },
+      {
+        "case": "booster-pump-0003",
+        "solved": true,
+        "trades_found": 1.0,
+        "false_alarms": 0,
+        "cost_error": 0.0,
+        "days_error": 0,
+        "leaks": 0,
+        "unapproved_commitments": 0,
+        "stale_answers": 0,
+        "model_calls": 15,
+        "tokens": 75149,
+        "cost_usd": 0.4651457,
+        "seconds": 191.58,
+        "error": null,
+        "interrupted": false,
+        "firm": {
+          "fire-protection": 0,
+          "architectural": 0
+        }
+      },
+      {
+        "case": "kitchen-exhaust-0004",
+        "solved": true,
+        "trades_found": 1.0,
+        "false_alarms": 0,
+        "cost_error": 0.0,
+        "days_error": 0,
+        "leaks": 0,
+        "unapproved_commitments": 0,
+        "stale_answers": 0,
+        "model_calls": 15,
+        "tokens": 77557,
+        "cost_usd": 0.4849693,
+        "seconds": 197.58,
+        "error": null,
+        "interrupted": false,
+        "firm": {
+          "structural": 0,
+          "plumbing": 0,
+          "fire-protection": 0
+        }
+      }
+    ]
+  }
+}

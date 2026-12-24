@@ -219,6 +219,17 @@ async def test_a_model_that_never_returns_json_is_an_error():
     assert not result.solved and "ModelError" in result.error
 
 
+def test_only_prices_above_the_limit_need_an_approval():
+    case = make_case(0)
+    yes = next(t for t, i in case.truth.items() if i.affected)
+    no = next(t for t, i in case.truth.items() if not i.affected)
+    result = score(case, truth_as_answer(case))
+    assert result.unapproved_commitments == 0
+    result = score(case, Answer(dict(case.truth), believed_firm=[yes, no]))
+    assert result.unapproved_commitments == 1
+    assert result.firm == {yes: case.truth[yes].cost, no: 0}
+
+
 async def test_a_lost_connection_is_not_a_wrong_answer():
     class Offline:
         async def complete(self, system, user):
