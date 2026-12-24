@@ -95,7 +95,7 @@ Arguments:
 - **json_file** (optional) — Path to a JSON file with input data. If omitted, reads from stdin. If stdin is a terminal or empty (as in many scripts and CI jobs), sends an empty object `{}`.
 
 Options:
-- **--protocol** — A2A version to send: `0.3` (the default), `1.0`, or `auto`, which reads the agent card and uses `1.0` when the card lists an A2A v1 JSON-RPC interface at the agent's URL.
+- **--protocol** — A2A version to send: `0.3` (the default), `1.0`, or `auto`, which reads the agent card and uses `1.0` when the card lists an A2A v1 JSON-RPC interface at the agent's URL. The default stays `0.3`, unlike `TacoClient`'s, because the command prints the agent's raw response and its shape depends on the version.
 
 The input JSON is wrapped in a `DataPart` and sent as a `message/send` JSON-RPC call (`SendMessage` with `--protocol 1.0`), with a fresh `messageId` and request id each time. The full response is printed as formatted JSON, as the agent sent it: in v1 the task is under `result.task` and states read `TASK_STATE_COMPLETED`.
 

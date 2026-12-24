@@ -11,6 +11,11 @@ been dated yet) as that version's GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+- **`TacoClient` speaks A2A v1 to agents that list it.** `protocol` now defaults to `"auto"` (it was `"0.3"`), and so does `TacoAgent(peer_protocol=...)`. The client reads the agent card once, on its first call, and uses v1 when the card lists an A2A v1 JSON-RPC interface at the agent's endpoint, as TACO agents from 0.7 do. It speaks v0.3 to every other agent, and when the card cannot be read. Results do not change: methods return the same `taco.types` models and `stream_message` the same events in either version. This is step 5 of [ADR-0010](https://taco-protocol.com/docs/decisions/negotiate-v1-wire-format).
+
+  What you may notice: one extra `GET /.well-known/agent-card.json` per client, and v1 method names (`SendMessage`, `GetTask`, ...) in agent logs, proxies and HTTP mocks. Reuse a client rather than creating one per call, and pass `protocol="0.3"` to keep the old behavior. `taco send` still defaults to `0.3`, because it prints the agent's raw response.
+
 ## [0.7.1] — 2026-11-03
 
 ### Added

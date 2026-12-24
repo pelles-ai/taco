@@ -86,7 +86,7 @@ class TestHeaders:
             )
             await send({"type": "http.response.body", "body": body})
 
-        client = _asgi_client(app, headers={"Authorization": "Bearer default"})
+        client = _asgi_client(app, headers={"Authorization": "Bearer default"}, protocol="0.3")
         await client.get_task("t1")
         await client.cancel_task("t1", headers={"Authorization": "Bearer per-call"})
         await client.send_message("estimate", {})

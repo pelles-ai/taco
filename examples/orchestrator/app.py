@@ -265,8 +265,8 @@ async def _send_task_to_agent(
     input_data: dict[str, Any],
     reference_task_ids: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Send a TACO task with ``message/send`` and return the resulting Task."""
-    method = f"message/send ({task_type})"
+    """Send a TACO task and return the resulting Task."""
+    method = f"send task ({task_type})"
     client = TacoClient(agent_url=agent_url, http_client=app.state.task_client)
     try:
         task = await client.send_message(

@@ -152,7 +152,7 @@ The lowest-risk option for 0.7: stock v1 clients keep speaking v0.3, and `TacoCl
 ## Open questions
 
 1. Should servers advertise v1 in 0.7, or only from 1.0? **Resolved:** from 0.7. Servers have advertised v1 since 0.7.0.
-2. Is the default schedule right: `TacoClient` `"auto"` in 0.8, v1 documented as the default in 1.0?
+2. Is the default schedule right: `TacoClient` `"auto"` in 0.8, v1 documented as the default in 1.0? **Resolved for 0.8:** `TacoClient` and `TacoAgent(peer_protocol=...)` default to `"auto"`. `taco send` keeps `0.3`, because it prints the raw response.
 3. How long after 1.0 do servers keep accepting v0.3? Six months, or until 2.0?
 4. Should TACO own its Python wire models (`Task`, `Message`, `Artifact`, `Part`) before 1.0 freezes the API, instead of re-exporting `a2a.compat.v0_3.types`?
 5. Should Python 3.10 (end of life since October) be dropped in 1.0, and does schema v2 belong in 1.0 or its own release?
@@ -165,4 +165,4 @@ Each line is one pull request.
 2. Card: `supportedInterfaces`, `protocolVersion` and extension `params`; TACO readers accept `params`; spec update. **Shipped in 0.7.0** (#73).
 3. `TacoClient(protocol=...)` with conversion of responses and stream events; `TacoAgent` passthrough; CLI `--protocol`. **Shipped in 0.7.1** (#74).
 4. Docs, spec and website: v1 examples, the conformance check and the playground. **Done** (#75).
-5. 0.8: default `"auto"`. 1.0: deprecation notice for v0.3 and the release. Not started.
+5. 0.8: default `"auto"`. **Done in 0.8.0.** 1.0: deprecation notice for v0.3 and the release. Not started.

@@ -67,9 +67,9 @@ class TacoAgent:
             round before the agent starts serving (default 2.0). Discovery
             carries on in the background, so agents that list each other
             as peers find each other once both are up.
-        peer_protocol: A2A version for calls to peers: ``"0.3"`` (the
-            default), ``"1.0"``, or ``"auto"`` to use v1 with peers whose
-            card lists it. See :class:`TacoClient`.
+        peer_protocol: A2A version for calls to peers: ``"auto"`` (the
+            default since 0.8) to use v1 with peers whose card lists it,
+            ``"1.0"`` or ``"0.3"``. See :class:`TacoClient`.
         cors_origins: CORS origins for the server. ``None`` (the default)
             disables CORS middleware entirely.
         enable_monitor: Whether to enable the Agent Monitor UI at
@@ -98,7 +98,7 @@ class TacoAgent:
         peer_retry_attempts: int = 5,
         peer_retry_delay: float = 2.0,
         peer_startup_wait: float = 2.0,
-        peer_protocol: str = "0.3",
+        peer_protocol: str = "auto",
         cors_origins: list[str] | None = None,
         enable_monitor: bool = False,
         monitor_auth_token: str | None = None,
