@@ -105,10 +105,10 @@ async def firm_price(task, data):
 
 agent.register_handler("change-order-analysis", firm_price)
 
-# Call this from your own tool, behind your own login.
-def sign_all(person):
-    for item in agent.pending_approvals():
-        agent.approve(item.approval_id, person=person)
+# Your own screen lists agent.pending_approvals() and, behind
+# your own login, calls this for the one a person approves.
+def approve(approval_id, person):
+    agent.approve(approval_id, person=person)
 
 if __name__ == "__main__":
     uvicorn.run(agent.app, host="127.0.0.1", port=8080)`;

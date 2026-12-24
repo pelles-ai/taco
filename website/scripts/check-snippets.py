@@ -201,7 +201,8 @@ async def main() -> None:
     async with serving(module["agent"].app) as url, TacoClient(agent_url=url) as client:
         task = await client.send_message(CHANGE, {"drawing": "M-201"})
         assert task.status.state.value == "auth-required" and not task.artifacts, task
-        module["sign_all"]("Priya Nair")
+        [waiting] = module["agent"].pending_approvals()
+        module["approve"](waiting.approval_id, "Priya Nair")
         while task.status.state.value != "completed":
             await asyncio.sleep(0.02)
             task = await client.get_task(task.id)

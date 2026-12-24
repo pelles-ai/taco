@@ -52,13 +52,13 @@ for (const you of TRADES) {
   const mine = yourAgent(run, you, eventTime(run, 'your-turn'));
   assert.equal(mine.step, 'waiting');
   const price = turn.agents[you].cost.toLocaleString('en-US');
-  assert.ok(mine.text.includes(`$${price}`), 'the price to sign must be the one on the button');
+  assert.ok(mine.text.includes(`$${price}`), 'the price to approve must be the one on the button');
 
   const last = end(`approve-${you}`);
   assert.ok(last.bound.complete);
   assert.ok(TRADES.every((id) => last.agents[id].state === 'approved'));
   assert.equal(last.cost, last.bound.cost);
-  assert.equal(yourAgent(run, you, duration(run)).step, 'signed');
+  assert.equal(yourAgent(run, you, duration(run)).step, 'done');
 
   const refused = RUNS[`reject-${you}`];
   assert.equal(end(`reject-${you}`).bound.complete, false);

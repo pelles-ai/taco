@@ -60,7 +60,7 @@ function Label({id, yours, deciding, agent, asks, refs}) {
         <span className="pin__name">{yours ? 'Your agent' : NAMES[id]}</span>
         {deciding ? (
           <>
-            <span className="pin__what">Needs your signature</span>
+            <span className="pin__what">Needs your approval</span>
             <span className="pin__cost">{money(agent.cost)}</span>
           </>
         ) : open ? (
@@ -69,7 +69,10 @@ function Label({id, yours, deciding, agent, asks, refs}) {
           </span>
         ) : last ? (
           <>
-            <span className="pin__what">{last[1]}</span>
+            <span className="pin__what">
+              {last[1]}
+              {agent.work.length > 1 ? `, +${agent.work.length - 1}\u00a0more` : ''}
+            </span>
             <span className="pin__cost">{money(agent.cost)}</span>
           </>
         ) : yours ? (
@@ -110,7 +113,7 @@ export default function HeroJob() {
   const run = RUNS[`${decision || 'approve'}-${you}`];
   const turn = eventTime(run, 'your-turn');
   const length = duration(run);
-  // The recording waits for the visitor's signature.
+  // The recording waits for the visitor's decision.
   const clock = useJobClock({end: decision ? length : turn, box});
   const {t, play, seek} = clock;
   const state = useMemo(() => stateAt(run, t), [run, t]);
@@ -135,9 +138,13 @@ export default function HeroJob() {
     if (reducedMotion()) seek(duration(RUNS[`${what}-${you}`]));
     else play();
   };
+  const undecide = () => {
+    setDecision(null);
+    seek(turn);
+  };
   const controls = {
     ...clock,
-    // Nobody can skip past the signature.
+    // Nobody can skip past the decision.
     seek: (to) => seek(decision ? to : Math.min(to, turn)),
     restart() {
       setDecision(null);
@@ -276,14 +283,21 @@ export default function HeroJob() {
           {deciding ? (
             <div className="job__sign">
               <button type="button" className="btn btn--primary btn--sm" onClick={() => decide('approve')}>
-                Sign {money(state.agents[you].cost)}
+                Approve {money(state.agents[you].cost)}
               </button>
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => decide('reject')}>
-                Don’t sign
+                Don’t approve
               </button>
             </div>
           ) : (
-            <p className="job__story">{story}</p>
+            <p className="job__story">
+              {story}
+              {decision && t >= length ? (
+                <button type="button" className="job__again" onClick={undecide}>
+                  Decide again
+                </button>
+              ) : null}
+            </p>
           )}
         </div>
         <dl className="job__facts">

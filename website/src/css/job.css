@@ -116,8 +116,10 @@
 
 .job__still {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  left: 0;
+  width: 105%; /* its labels stand a little outside the drawing */
+  max-width: none;
   height: 100%;
   object-fit: contain;
 }
@@ -237,6 +239,19 @@
   font-size: 0.92rem;
   line-height: 1.5;
   color: var(--taco-ink-2);
+}
+
+.job__again {
+  margin-left: 0.6rem;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--taco-blue);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
 }
 
 .job__sign {
@@ -860,7 +875,7 @@ button.node:not(:disabled):hover {
 }
 
 .lab__note {
-  max-width: 78ch;
+  max-width: 96ch;
   margin: 1rem 0 0;
   font-size: 0.88rem;
   color: var(--taco-ink-2);
@@ -1108,6 +1123,23 @@ button.node:not(:disabled):hover {
 .able__title,
 .able__body {
   display: block;
+}
+
+.able__flag {
+  display: inline-block;
+  margin-left: 0.6rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--taco-ink-3);
+  color: var(--taco-ink-2);
+  font: 500 0.74rem/1.35 var(--taco-font-body);
+  vertical-align: 0.15em;
+}
+
+@media (max-width: 640px) {
+  .able__title .able__flag {
+    display: table;
+    margin: 0.3rem 0 0.35rem;
+  }
 }
 
 .able__title {
@@ -1454,6 +1486,10 @@ details[open] > summary::after {
     width: 100%;
     height: min(60vw, 480px);
     margin-top: 1rem;
+  }
+
+  .job__still {
+    width: 100%;
   }
 
   .job__block {

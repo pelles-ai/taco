@@ -13,6 +13,7 @@
 
 - [Introduction](https://taco-protocol.com/docs/intro): Overview of TACO — the problem it solves, what it adds to A2A, and a quick example.
 - [Why TACO?](https://taco-protocol.com/docs/why-taco): Ecosystem positioning, comparison with raw A2A and proprietary solutions, who benefits.
+- [TACO for Contractors](https://taco-protocol.com/docs/for-contractors): The plain-language version for people who do not write code: what it does, what it does not do, what to ask software vendors, and who to talk to.
 - [Quick Start](https://taco-protocol.com/docs/getting-started/quick-start): Run a TACO agent in two minutes with `pip install "taco-agent[all]"`.
 - [Build Your First Agent](https://taco-protocol.com/docs/getting-started/build-agent): Step-by-step guide to building a TACO-compatible construction agent.
 - [Agent-to-Agent Communication](https://taco-protocol.com/docs/getting-started/multi-agent): Connect agents with `TacoAgent` peer discovery.

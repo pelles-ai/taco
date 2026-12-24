@@ -6,11 +6,11 @@ const PACE = 0.55;
 export const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Plays a recording from 0 to ``end``. Stops by itself at the end or when the box leaves the screen. */
+/** Plays a recording from 0 to ``end``, and only while enough of the box is on the screen to follow it. */
 export default function useJobClock({end, box}) {
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const onScreen = useRef(true);
+  const onScreen = useRef(false);
   const limit = useRef(end);
   limit.current = end;
 
@@ -18,9 +18,11 @@ export default function useJobClock({end, box}) {
     if (!box.current) return undefined;
     const watcher = new IntersectionObserver(
       ([entry]) => {
-        onScreen.current = entry.isIntersecting;
+        // Half of the box, or half a screen of it when the box is taller than that.
+        const seen = entry.intersectionRect.height;
+        onScreen.current = seen >= Math.min(entry.boundingClientRect.height, window.innerHeight) * 0.5;
       },
-      {threshold: 0.1},
+      {threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]},
     );
     watcher.observe(box.current);
     return () => watcher.disconnect();

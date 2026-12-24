@@ -32,7 +32,7 @@ const STATUS = {
   idle: 'Not involved yet',
   asked: 'Working',
   answered: 'Answered',
-  waiting: 'Waiting for a signature',
+  waiting: 'Waiting for approval',
   failed: 'No usable answer',
   late: 'No answer in time',
   stopped: 'Stopped',

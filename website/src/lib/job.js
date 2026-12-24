@@ -2,7 +2,7 @@
  * The recorded change-order job, as pure functions of time.
  *
  * src/data/job-runs.json holds the runs made by scripts/record-job.py with the
- * released SDK: one signed and one refused for each trade, and three that go
+ * released SDK: one approved and one refused for each trade, and three that go
  * wrong. Everything on screen (the building, the one-line diagram,
  * the running total) is worked out from the events up to a moment, so playing,
  * scrubbing and jumping all show the same thing.
@@ -76,10 +76,10 @@ export function yourAgent(run, you, t) {
       text = 'Nothing is left to ask, so the contractor asks everyone for a firm price.';
     }
     if (e.type === 'bound') {
-      step = e.complete ? 'signed' : 'refused';
+      step = e.complete ? 'done' : 'refused';
       text = e.complete
-        ? `You signed. All six prices are firm: ${money(e.cost)}, each with the name of the person who approved it.`
-        : 'You didn’t sign, so there is no firm price from you and no firm total. Your reason stays with you.';
+        ? `You approved. All six prices are firm: ${money(e.cost)}, each with the name of the person who approved it.`
+        : 'You didn’t approve, so there is no firm price from you and no firm total.';
     }
     if (e.to !== you) continue;
     if (e.type === 'ask' && e.firm) firm.add(e.id);
@@ -98,11 +98,11 @@ export function yourAgent(run, you, t) {
     }
     if (e.type === 'approved') {
       step = 'approved';
-      text = 'You signed, so your price goes out as a firm offer with your name on it.';
+      text = 'You approved, so your price goes out as a firm offer with your name on it.';
     }
     if (e.type === 'waiting') {
       step = 'waiting';
-      text = `Your firm price of ${money(e.cost)} is ready. It can’t leave your company until you sign.`;
+      text = `Your firm price of ${money(e.cost)} is ready. It doesn’t go out until you approve it.`;
     }
   }
   return {step, text};

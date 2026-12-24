@@ -244,7 +244,7 @@ const config = {
         title: 'TACO',
         logo: {
           alt: 'TACO Logo',
-          src: 'img/taco_logo.png',
+          src: 'img/taco-logo-small.png',
         },
         items: [
           {
@@ -279,11 +279,6 @@ const config = {
             position: 'left',
           },
           {
-            to: '/blog',
-            label: 'Blog',
-            position: 'left',
-          },
-          {
             type: 'html',
             position: 'right',
             value: `<a href="https://pypi.org/project/taco-agent/" target="_blank" rel="noopener noreferrer" class="navbar__version-badge" title="taco-agent ${SDK_VERSION} on PyPI">v${SDK_VERSION}</a>`,
@@ -304,6 +299,7 @@ const config = {
             title: 'Learn',
             items: [
               {label: 'Why TACO?', to: '/docs/why-taco'},
+              {label: 'TACO for contractors', to: '/docs/for-contractors'},
               {label: 'Introduction', to: '/docs/intro'},
               {label: 'Build your first agent', to: '/docs/getting-started/build-agent'},
               {label: 'Jobs across companies', to: '/docs/jobs-across-companies'},

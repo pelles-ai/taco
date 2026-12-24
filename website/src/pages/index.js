@@ -42,7 +42,7 @@ function Hero() {
           </Heading>
           <p className="hero__lede">
             TACO is the open standard that lets AI agents from different construction companies price a change, chase the
-            answers and finish the job together. Nothing is firm until a person signs.
+            answers and finish the job together. No price goes out as firm until a person approves it.
           </p>
           <AgentPrompt />
         </div>
@@ -66,16 +66,19 @@ const ABILITIES = [
     title: 'Asks every trade at once',
     body: 'One question goes to everybody who can answer it. Whoever is late, broken or out of reach comes back by name.',
     code: ASK,
+    experimental: true,
   },
   {
     title: 'Keeps asking until the answers fit',
     body: 'A bigger unit needs more power, and the new feeder heats the room. It goes back to whoever is affected until nothing changes.',
     code: ROUNDS,
+    experimental: true,
   },
   {
     title: 'Waits for you before a price is firm',
-    body: 'It gets the offer ready and holds it. No message from another agent can approve it. Only a person in your company can.',
+    body: 'It gets the offer ready and holds it. No message from another agent can release it. You give your people a screen to approve it, behind your own login.',
     code: APPROVE,
+    experimental: true,
   },
 ];
 
@@ -85,14 +88,17 @@ function Abilities() {
     <section className="sheet" id="agent">
       <div className="container">
         <SheetHead
-          title="What can your agent do on day one?"
-          lede="Four abilities, each one a short Python file that runs as it is. The standard is plain JSON over HTTP, so an agent in any language can join."
+          title="What can your agent do?"
+          lede="Four abilities, each with a short Python file that runs as it is. The standard is plain JSON over HTTP, so an agent in any language can join."
         />
         <div className="able">
           {ABILITIES.map((a, i) => (
             <div key={a.title} className={`able__item ${i === active ? 'able__item--on' : ''}`} style={{'--row': i + 1}}>
               <button type="button" aria-expanded={i === active} aria-controls={`able-${i}`} onClick={() => setActive(i)}>
-                <span className="able__title">{a.title}</span>
+                <span className="able__title">
+                  {a.title}
+                  {a.experimental ? <span className="able__flag">Experimental</span> : null}
+                </span>
                 <span className="able__body">{a.body}</span>
               </button>
               <div className="able__code" id={`able-${i}`} hidden={i !== active}>
@@ -103,8 +109,8 @@ function Abilities() {
         </div>
         <p className="able__note">
           <Link to="/playground">Run an agent in your browser</Link>, with nothing to install, or read{' '}
-          <Link to="/docs/jobs-across-companies">the guide to jobs across companies</Link>. The last three abilities are new
-          and experimental, so their Python methods may still change.
+          <Link to="/docs/jobs-across-companies">the guide to jobs across companies</Link>. Experimental means the Python
+          methods may still change.
         </p>
       </div>
     </section>
@@ -188,8 +194,9 @@ function GetOn() {
           </li>
         </ol>
         <p className="steps__aside">
-          <strong>Not the one who writes the code?</strong> Send this page to the person who builds your tools, and read{' '}
-          <Link to="/docs/why-taco">why it matters, in plain language</Link>.
+          <strong>No agent yet, or not the one who writes the code?</strong> Read{' '}
+          <Link to="/docs/for-contractors">TACO for contractors</Link>: what it does, what to ask your software vendors, and
+          who to talk to.
         </p>
       </div>
     </section>
@@ -206,7 +213,7 @@ function BreakIt() {
       <div className="container">
         <SheetHead
           title="Now break it."
-          lede={`That job went well: a ${money(FIRST_COST)} answer from one company became ${money(FINAL_COST)} across six, and everyone signed. On a real job somebody goes quiet, the drawing moves, or the owner has second thoughts. Pick one and watch what the contractor is told.`}
+          lede={`In the recording above, a ${money(FIRST_COST)} answer from one company became ${money(FINAL_COST)} across six, and everyone approved. On a real job somebody goes quiet, the drawing moves, or the owner has second thoughts. Pick one and watch what the contractor is told.`}
         />
         <JobLab />
       </div>
@@ -304,13 +311,13 @@ function Checks() {
 const partners = [
   {
     who: 'Agents built with TACO',
-    what: 'Everything on this page: finding each other by trade, rounds, cancel, limits and signatures.',
+    what: 'Everything on this page: finding each other by trade, rounds, cancel, limits and approvals.',
     to: '/docs/jobs-across-companies',
     link: 'How they work together',
   },
   {
     who: 'Any other A2A agent',
-    what: 'Tasks and answers. It ignores the construction fields it doesn’t know, so nothing breaks.',
+    what: 'Tasks and answers. The construction fields travel in A2A’s own extension points, which an agent that doesn’t know them can ignore.',
     to: '/docs/protocol-stack',
     link: 'How TACO sits on A2A',
   },
@@ -372,7 +379,7 @@ function Vocabulary({taskTypeCount, schemaCount}) {
           <Link to="/docs/task-types">{taskTypeCount} task types</Link> name the work, from takeoff to punch list.{' '}
           <Link to="/docs/schemas/">{schemaCount} data schemas</Link> say what an answer looks like, with more planned. Each{' '}
           <Link to="/docs/agent-card-extensions">agent card</Link> says the trade, the CSI divisions and the platforms. You map
-          your data once, not once per partner.
+          those answers once, not once per partner.
         </p>
       </div>
     </section>
