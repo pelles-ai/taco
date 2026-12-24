@@ -111,9 +111,14 @@ export default function HeroJob() {
     if (reducedMotion()) seek(duration(RUNS[`${what}-${you}`]));
     else play();
   };
-  const again = () => {
-    setDecision(null);
-    clock.restart();
+  const controls = {
+    ...clock,
+    // Nobody can skip past the signature.
+    seek: (to) => seek(decision ? to : Math.min(to, turn)),
+    restart() {
+      setDecision(null);
+      clock.restart();
+    },
   };
 
   useEffect(() => {
@@ -249,11 +254,14 @@ export default function HeroJob() {
             <dd>{money(state.cost)}</dd>
           </div>
         </dl>
-        <Transport clock={{...clock, restart: again}} end={length} marks={[...rounds, turn]} label="the recorded job" />
+        <Transport clock={controls} end={length} marks={[...rounds, turn]} label="the recorded job" />
       </div>
       <p className="job__source">
         A real recording: nine agents talking over HTTP with taco-agent {SDK}. The agents are short scripts, the prices are
-        made up, and no AI model is involved.
+        made up, and no AI model is involved.{' '}
+        <a href="https://github.com/pelles-ai/taco/blob/main/website/scripts/record-job.py" target="_blank" rel="noopener noreferrer">
+          Record it yourself
+        </a>
       </p>
     </div>
   );

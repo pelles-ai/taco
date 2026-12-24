@@ -3,6 +3,7 @@ import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 import CodeBlock from '@theme/CodeBlock';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 
 import AgentPrompt from '@site/src/components/AgentPrompt';
@@ -81,7 +82,7 @@ const ABILITIES = [
 function Abilities() {
   const [active, setActive] = useState(0);
   return (
-    <section className="sheet sheet--alt" id="agent">
+    <section className="sheet" id="agent">
       <div className="container">
         <SheetHead
           title="What your agent can do on day one."
@@ -101,8 +102,9 @@ function Abilities() {
           ))}
         </div>
         <p className="able__note">
-          The last three are new and experimental, so their Python methods may still change.{' '}
-          <Link to="/docs/jobs-across-companies">Read the guide to jobs across companies</Link>
+          <Link to="/playground">Run an agent in your browser</Link>, with nothing to install, or read{' '}
+          <Link to="/docs/jobs-across-companies">the guide to jobs across companies</Link>. The last three abilities are new
+          and experimental, so their Python methods may still change.
         </p>
       </div>
     </section>
@@ -200,7 +202,7 @@ function GetOn() {
 
 function BreakIt() {
   return (
-    <section className="sheet sheet--alt" id="break-it">
+    <section className="sheet" id="break-it">
       <div className="container">
         <SheetHead
           title="Now break it."
@@ -328,7 +330,7 @@ const partners = [
 
 function Partners() {
   return (
-    <section className="sheet sheet--alt" id="who">
+    <section className="sheet" id="who">
       <div className="container partners">
         <SheetHead title="Who it can work with." />
         <dl className="partners__list">
@@ -363,103 +365,22 @@ function Vocabulary({taskTypeCount, schemaCount}) {
       <div className="container">
         <SheetHead
           title="One vocabulary, so nobody guesses."
-          lede="Procore’s RFI is not Autodesk’s RFI. Your estimator’s bill of materials is not your supplier’s. A shared job only works when everyone means the same thing, so TACO defines the words first."
+          lede="Procore’s RFI is not Autodesk’s RFI, and your bill of materials is not your supplier’s. Agents can only share a job when they mean the same thing, so TACO defines the words first."
         />
         <SchemaGraph />
-        <div className="pillars">
-          <div className="pillar">
-            <h3 className="pillar__title">{taskTypeCount} task types</h3>
-            <p className="pillar__body">
-              Named construction work, organized by project phase: takeoff, estimate, submittal review,
-              change-order analysis and the rest.
-            </p>
-            <Link to="/docs/task-types">Browse the task types</Link>
-          </div>
-          <div className="pillar">
-            <h3 className="pillar__title">{schemaCount} data schemas</h3>
-            <p className="pillar__body">
-              Typed JSON for bills of materials, estimates, quotes, RFIs, schedules and change orders. You map
-              your data once, not once per partner. More schemas are planned.
-            </p>
-            <Link to="/docs/schemas/">Read the schemas</Link>
-          </div>
-          <div className="pillar">
-            <h3 className="pillar__title">Discovery by trade</h3>
-            <p className="pillar__body">
-              Every agent card says its trade, its CSI divisions and the platforms it works with, so you can
-              pick the right agent among the ones you connect to. There is no public directory yet.
-            </p>
-            <Link to="/docs/agent-card-extensions">See the agent card fields</Link>
-          </div>
-        </div>
+        <p className="words">
+          <Link to="/docs/task-types">{taskTypeCount} task types</Link> name the work, from takeoff to punch list.{' '}
+          <Link to="/docs/schemas/">{schemaCount} data schemas</Link> say what an answer looks like, with more planned. Each{' '}
+          <Link to="/docs/agent-card-extensions">agent card</Link> says the trade, the CSI divisions and the platforms. You map
+          your data once, not once per partner.
+        </p>
       </div>
     </section>
   );
 }
 
 /* ------------------------------------------------------------------
-   8. How TACO fits with A2A and MCP
-   ------------------------------------------------------------------ */
-
-const stackLayers = [
-  {
-    badge: 'TACO',
-    tone: 'taco',
-    analogy: 'the trade vocabulary',
-    body: 'The shared dictionary every construction agent uses: what a takeoff is, what a BOM looks like, what Division 23 means.',
-    href: '/docs/core-concepts',
-    hrefLabel: 'Core concepts',
-  },
-  {
-    badge: 'A2A',
-    tone: 'a2a',
-    analogy: 'the jobsite radio',
-    body: 'The protocol that lets one agent send a task to another. Like a two-way radio, it does not care what trade you are, only that the channel is open.',
-    href: 'https://a2a-protocol.org',
-    hrefLabel: 'A2A protocol',
-  },
-  {
-    badge: 'MCP',
-    tone: 'mcp',
-    analogy: 'the toolbox',
-    body: 'How a single agent picks up tools and reaches into data: Procore, AutoCAD, a database, a calculator. Each agent has its own toolbox.',
-    href: 'https://modelcontextprotocol.io',
-    hrefLabel: 'Model Context Protocol',
-  },
-];
-
-function Stack() {
-  return (
-    <section className="sheet sheet--alt" id="stack">
-      <div className="container">
-        <SheetHead
-          title="Three protocols, three jobs."
-          lede="A2A moves the message between agents. MCP lets each agent reach its own tools. TACO is the shared construction vocabulary the message is written in."
-        />
-        <ol className="stack">
-          {stackLayers.map((l) => (
-            <li className={`stack-note stack-note--${l.tone}`} key={l.badge}>
-              <h3 className="stack-note__title">
-                {l.badge}, {l.analogy}
-              </h3>
-              <p className="stack-note__body">{l.body}</p>
-              {l.href.startsWith('http') ? (
-                <a href={l.href} target="_blank" rel="noopener noreferrer">
-                  {l.hrefLabel}
-                </a>
-              ) : (
-                <Link to={l.href}>{l.hrefLabel}</Link>
-              )}
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------
-   9. Questions people ask
+   8. Questions people ask
    ------------------------------------------------------------------ */
 
 const questions = [
@@ -472,8 +393,8 @@ const questions = [
     a: 'Pelles started TACO and maintains it today. Anyone can propose a change, and proposals are discussed in public.',
   },
   {
-    q: 'Is it another protocol?',
-    a: 'No. TACO uses A2A’s own extension points, so every TACO agent is a valid A2A agent. TACO adds the construction part: trades, task types, data schemas and jobs across companies.',
+    q: 'How does it relate to A2A and MCP?',
+    a: 'A2A carries messages between agents, like a jobsite radio. MCP gives one agent its tools, like a toolbox. TACO is the trade vocabulary the messages are written in. It uses A2A’s own extension points, so every TACO agent is a valid A2A agent.',
   },
   {
     q: 'Does it replace Procore, Autodesk Construction Cloud or Bluebeam?',
@@ -512,7 +433,7 @@ function Questions() {
 }
 
 /* ------------------------------------------------------------------
-   10. The same way in as at the top
+   9. The same way in as at the top
    ------------------------------------------------------------------ */
 
 function Close({protocolVersion}) {
@@ -534,8 +455,12 @@ function Close({protocolVersion}) {
             </a>
             .
           </p>
+          <AgentPrompt />
         </div>
-        <AgentPrompt />
+        <div className="lastcall__job">
+          <img src={useBaseUrl('/img/job-plain.webp')} alt="" loading="lazy" width="1584" height="1066" />
+          <span className="lastcall__tag">Your agent</span>
+        </div>
       </div>
     </section>
   );
@@ -552,6 +477,7 @@ export default function Home() {
 
   return (
     <Layout
+      wrapperClassName="home"
       title="Put your construction agent on the job"
       description="TACO is the open standard that lets AI agents from different construction companies work one job together: shared task types and schemas, rounds, limits, cancel and human approval, on top of the A2A protocol.">
       <Hero />
@@ -562,7 +488,6 @@ export default function Home() {
         <Checks />
         <Partners />
         <Vocabulary {...facts} />
-        <Stack />
         <Questions />
         <Close {...facts} />
       </main>

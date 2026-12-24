@@ -539,6 +539,14 @@
   color: var(--taco-ink-2);
 }
 
+.lab__watch.lab__watch--end {
+  margin: 1rem 1.4rem 0;
+  padding: 0.7rem 0.9rem;
+  background: var(--taco-gold-dim);
+  box-shadow: inset 5px 0 0 var(--taco-gold);
+  color: var(--taco-ink);
+}
+
 .lab__diagram {
   display: grid;
   grid-template-columns: minmax(130px, 0.9fr) 8% minmax(160px, 1.15fr) 7% minmax(130px, 0.95fr);
@@ -699,19 +707,6 @@ button.node:not(:disabled):hover {
 .lab__main .transport {
   margin-top: auto;
   border-top: 1px solid var(--taco-line);
-}
-
-.lab__outcome {
-  display: flex;
-  align-items: center;
-  min-height: 6.6rem;
-  padding: 1rem 1.4rem;
-  border-top: 1px solid var(--taco-line);
-}
-
-.lab__outcome p {
-  max-width: 66ch;
-  margin: 0;
 }
 
 .lab__side {
@@ -927,6 +922,47 @@ button.node:not(:disabled):hover {
   border: 0;
 }
 
+/* ---------- One drawing set: the grid runs down the whole page ---------- */
+
+.home main {
+  background-image:
+    linear-gradient(var(--taco-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--taco-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: center top;
+}
+
+.home .sheet {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.home .sheet > .container {
+  position: relative;
+  padding-top: 4.5rem;
+  padding-bottom: 5rem;
+}
+
+/* A sheet ends with a cut line and its corner marks. */
+.home .sheet + .sheet > .container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--ifm-spacing-horizontal);
+  right: var(--ifm-spacing-horizontal);
+  height: 13px;
+  border: 2px solid var(--taco-ink);
+  border-bottom: 0;
+}
+
+.words {
+  max-width: 78ch;
+  margin: 1.5rem 0 0;
+  font-size: 1.05rem;
+  line-height: 1.7;
+  color: var(--taco-ink-2);
+}
+
 /* ---------- What an agent can do: pick an ability, read its code ---------- */
 
 .able {
@@ -1000,7 +1036,16 @@ button.node:not(:disabled):hover {
 }
 
 .able__code > div {
+  height: 100%;
   margin: 0;
+  border: 2px solid var(--taco-ink);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.able__code pre {
+  height: 100%;
+  border-radius: 0;
 }
 
 .able__code pre {
@@ -1146,7 +1191,8 @@ button.node:not(:disabled):hover {
 /* ---------- The end: the same way in ---------- */
 
 .lastcall {
-  padding: 5rem 0;
+  overflow: hidden;
+  padding: 4rem 0;
   background: var(--taco-gold);
   color: var(--taco-navy);
 }
@@ -1156,6 +1202,41 @@ button.node:not(:disabled):hover {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   gap: 3.5rem;
   align-items: center;
+}
+
+.lastcall__job {
+  position: relative;
+  width: 118%;
+}
+
+.lastcall__job img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The same spot your agent has in the drawing at the top. */
+.lastcall__tag {
+  position: absolute;
+  left: 57.4%;
+  top: 23.8%;
+  margin: -1.1em 0 0 0.9em;
+  padding: 0.35rem 0.75rem;
+  background: var(--taco-navy);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.lastcall__tag::before {
+  content: '';
+  position: absolute;
+  left: -1.35em;
+  top: 50%;
+  width: 0.8em;
+  height: 0.8em;
+  margin-top: -0.4em;
+  border-radius: 50%;
+  background: var(--taco-navy);
 }
 
 .lastcall__title {
@@ -1172,6 +1253,10 @@ button.node:not(:disabled):hover {
 .lastcall p {
   max-width: 48ch;
   margin: 0;
+}
+
+.lastcall .prompt {
+  margin-top: 1.75rem;
 }
 
 .lastcall__inner > div > p a {
@@ -1192,6 +1277,8 @@ button.node:not(:disabled):hover {
 
 /* Links inside a sentence need more than color to be seen. */
 .lab__note a,
+.job__source a,
+.words a,
 .checks__note a,
 .able__note a,
 .steps__aside a,
@@ -1256,7 +1343,12 @@ button.node:not(:disabled):hover {
   }
 
   .lastcall__inner {
-    gap: 2rem;
+    gap: 1.5rem;
+  }
+
+  .lastcall__job {
+    width: 100%;
+    max-width: 620px;
   }
 
   .lab__frame {
@@ -1264,7 +1356,7 @@ button.node:not(:disabled):hover {
   }
 
   .lab__side {
-    min-height: 330px;
+    min-height: 240px;
     border-top: 2px solid var(--taco-ink);
     border-left: 0;
   }
@@ -1358,6 +1450,27 @@ button.node:not(:disabled):hover {
     display: none !important;
   }
 
+  /* Your tag stays on the screen whichever trade you pick. */
+  .pin.pin--yours .pin__note {
+    max-width: 8.4rem;
+  }
+
+  .pin.pin--yours.pin--structural .pin__note,
+  .pin.pin--yours.pin--architectural .pin__note {
+    left: auto;
+    right: 12px;
+  }
+
+  .pin.pin--structural:not(.pin--yours) .pin__note,
+  .pin.pin--architectural:not(.pin--yours) .pin__note {
+    max-width: 5.6rem;
+  }
+
+  .home .sheet > .container {
+    padding-top: 3.25rem;
+    padding-bottom: 3.5rem;
+  }
+
   .lab__stories {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1416,10 +1529,6 @@ button.node:not(:disabled):hover {
 
   .node.node--supplier {
     margin-left: 2.4rem;
-  }
-
-  .lab__outcome {
-    padding: 0.9rem;
   }
 
   .checks__table td {

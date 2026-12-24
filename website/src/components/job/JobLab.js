@@ -187,7 +187,9 @@ export default function JobLab() {
 
       <div className="lab__frame">
         <div className="lab__main">
-          <p className="lab__watch">{info.watch}</p>
+          <p className={`lab__watch ${verdict ? 'lab__watch--end' : ''}`} aria-live="polite">
+            {verdict || info.watch}
+          </p>
           <div className="lab__diagram">
             <div className="node node--contractor">
               <span className="node__name">{NAMES.contractor}</span>
@@ -202,9 +204,6 @@ export default function JobLab() {
             ))}
           </div>
           <Transport clock={clock} end={end} label={info.title.toLowerCase()} />
-          <div className="lab__outcome" aria-live="polite">
-            {verdict ? <p>{verdict}</p> : null}
-          </div>
         </div>
 
         <div className="lab__side">
