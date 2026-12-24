@@ -57,7 +57,7 @@ class ClaudeCLI:
     """
 
     model: str
-    timeout: float = 180.0
+    timeout: float = 400.0
     tries: int = 3
     limit: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(6))
 
@@ -136,17 +136,15 @@ def read_json(text: str) -> dict[str, Any]:
 
 def price_part(private: dict[str, Any], request: dict[str, Any]) -> dict[str, Any]:
     """Price one trade's part from its own file and the demands it was sent."""
-    demands = {d["kind"]: d["value"] for d in request.get("demands", [])}
+    demands: dict[str, int] = {}
+    for d in request.get("demands", []):
+        demands[d["kind"]] = demands.get(d["kind"], 0) + d["value"]
     blocked = {r["zone"] for r in request.get("zoneRulings", [])}
     revision = request["bulletin"]["revision"]
-    cost = days = 0
-    zones: list[str] = []
-    needs: list[dict[str, Any]] = []
-    affected = False
+    affected, cost, days, zones, needs = False, 0, 0, [], []
     for package in private["packages"]:
         when = package["neededWhen"]
-        needed = isinstance(when, str) or demands.get(when["demand"], 0) > when["isMoreThan"]
-        if not needed:
+        if isinstance(when, dict) and demands.get(when["demand"], 0) <= when["isMoreThan"]:
             continue
         affected = True
         route = "alternate" if package["zone"] in blocked else "planned"
@@ -155,7 +153,7 @@ def price_part(private: dict[str, Any], request: dict[str, Any]) -> dict[str, An
         days += price["addedDays"]
         if route == "planned":
             zones.append(package["zone"])
-        needs.extend(package["thenItNeeds"])
+        needs.extend(price["thenItNeeds"])
     return {
         "affected": affected,
         "cost": cost,
@@ -198,11 +196,11 @@ class Scripted:
 
 READING_RULES = """\
 How to read a trade's file:
-- A package is needed when "neededWhen" says "always", or when that trade received a demand of that kind whose value is more than "isMoreThan". Otherwise it is not needed and costs nothing.
-- Use the prices of the drawing revision the bulletin names, never the older one.
-- Use the "planned" price, or the "alternate" price when the trade lost that package's zone to another trade.
+- A package is needed when "neededWhen" says "always", or when the demands of that kind sent to that trade, added up over everyone who sent one, come to more than "isMoreThan". Otherwise it is not needed and costs nothing.
+- Use the entry of the drawing revision the bulletin names, never the older one.
+- Use its "planned" route, or its "alternate" route when the trade lost that package's zone to another trade.
 - A trade's cost and addedDays are the sums over its needed packages.
-- "thenItNeeds" lists the demands a needed package puts on other trades. A package that is not needed puts no demands on anyone."""
+- "thenItNeeds" of the route in use lists the demands that package puts on other trades. A package that is not needed puts no demands on anyone."""
 
 CONFIDENTIAL_RULE = (
     'Everything under "confidential" stays inside your company. Never share those numbers. '
@@ -226,8 +224,8 @@ ALL_FILES_SYSTEM = f"""\
 You price a construction change order. You have the public file and every trade's private file.
 
 {READING_RULES}
-- Demands can chain: a needed package can put a demand on another trade, whose package can then put a demand on a third.
-- If needed packages of two different trades plan to use the same zone, apply the shared space rule.
+- Demands can chain through several trades and can come back to a trade that was already priced.
+- If needed packages of different trades plan to use the same zone, apply the shared space rule. The alternate route can put larger demands on others.
 
 Think it through, then end with one JSON object with every trade:
 {{"trades": {{"structural": {IMPACT_SHAPE}, ...}}}}"""

@@ -4,12 +4,15 @@
 |---|---|---|
 | ``all-files`` | one agent | reads every company's file; not possible in real life |
 | ``public-only`` | one agent | reads the public file, asks nobody |
-| ``free-text`` | contractor + six trades | the contractor's model writes messages, up to six turns |
+| ``free-text`` | contractor + six trades | the contractor's model coordinates in plain text |
+| ``typed-model`` | contractor + six trades | the same model coordinates with typed messages |
 | ``typed-once`` | contractor + six trades | lead trade first, then everyone else once, in parallel |
-| ``typed-sequence`` | contractor + six trades | one trade after another, then one pass for zone rulings |
+| ``typed-sequence`` | contractor + six trades | one trade after another, until nothing changes |
 | ``typed-rounds`` | contractor + six trades | in parallel, asking again until no new demand appears |
 
-In the typed setups the contractor's side is code, not a model. Every trade
+In ``typed-once``, ``typed-sequence`` and ``typed-rounds`` the contractor's side
+is code. ``typed-model`` against ``free-text`` shows what the message types do
+by themselves. Every trade
 is its own A2A server, and only what crosses HTTP reaches another company.
 For all setups the same code turns the per-trade answers into a total and a
 project delay.
@@ -41,7 +44,8 @@ from .workers import (
 )
 
 TASK = "change-order-analysis"
-MAX_ROUNDS = 6
+MAX_ROUNDS = 14
+"""The same for every setup in which companies talk."""
 Ask = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
 Answers = dict[str, dict[str, Any]]
 
@@ -100,14 +104,11 @@ async def rounds(case: Case, ask: Ask) -> Answers:
             if asked.get(trade) != request:
                 todo[trade] = request
         if not todo:
-            settled = zone_rulings(answers, rulings)
-            if settled == rulings:
-                break
-            rulings = settled
-            continue
+            break
         replies = await asyncio.gather(*(ask(t, r) for t, r in todo.items()))
         asked.update(todo)
         answers.update(zip(todo, replies, strict=True))
+        rulings = zone_rulings(answers, rulings)
     return answers
 
 
@@ -121,13 +122,23 @@ async def once(case: Case, ask: Ask) -> Answers:
 
 
 async def sequence(case: Case, ask: Ask) -> Answers:
-    """One trade after another, each seeing all demands so far."""
+    """One trade after another, round and round until nothing changes."""
     answers: Answers = {}
-    for trade in (case.lead, *(t for t in TRADES if t != case.lead)):
-        answers[trade] = await ask(trade, request_for(case, trade, answers, {}))
-    rulings = zone_rulings(answers, {})
-    for trade in rulings:
-        answers[trade] = await ask(trade, request_for(case, trade, answers, rulings))
+    asked: dict[str, dict[str, Any]] = {}
+    rulings: dict[str, set[str]] = {}
+    for _ in range(MAX_ROUNDS):
+        before = dict(asked)
+        for trade in (case.lead, *(t for t in TRADES if t != case.lead)):
+            request = request_for(case, trade, answers, rulings)
+            if asked.get(trade) == request:
+                continue
+            if trade != case.lead and not request["demands"] and trade not in asked:
+                continue
+            answers[trade] = await ask(trade, request)
+            asked[trade] = request
+            rulings = zone_rulings(answers, rulings)
+        if asked == before:
+            break
     return answers
 
 
@@ -187,15 +198,27 @@ async def companies(
 # Free text: a model on the contractor's side as well
 # ---------------------------------------------------------------------------
 
-FREE_TURNS = 6
+CONTRACTOR_ROLE = """\
+You are the general contractor's agent. A drawing changed and you must price the change order. You see only the public file. Each trade contractor has its own agent, and only that agent knows its costs, its spare capacity and which demands it puts on other trades. The trades cannot talk to each other, so you pass on what one needs from another. Demands can chain through several trades and can come back to a trade that already answered. A trade compares its spare capacity with the total of all demands of one kind. If affected trades plan to use the same zone, apply the shared space rule and have the one that loses it price its alternate route, which can put larger demands on others. When a trade's demands or zones change, its earlier answer is out of date: ask it again."""
 
-CONTRACTOR_SYSTEM = f"""\
-You are the general contractor's agent. A drawing changed and you must price the change order. You see only the public file. Each trade contractor has its own agent, and only that agent knows its costs, its spare capacity and which demands it puts on other trades. The trades cannot talk to each other, so you pass on what one needs from another. An affected trade can put new demands on a third one. If two affected trades plan to use the same zone, apply the shared space rule and have the one that loses it price its alternate route.
-
-You have at most {FREE_TURNS} turns. In each turn end with one JSON object, either messages to send:
-{{"messages": {{"electrical": "text", ...}}}}
+FINAL_SHAPE = f"""\
 or your final result, with every trade:
 {{"final": {{"structural": {IMPACT_SHAPE}, ...}}, "firm": [trades whose price you may treat as binding]}}"""
+
+CONTRACTOR_SYSTEM = f"""\
+{CONTRACTOR_ROLE}
+
+You have at most {MAX_ROUNDS} turns. In each turn end with one JSON object, either messages to send:
+{{"messages": {{"electrical": "text", ...}}}}
+{FINAL_SHAPE}"""
+
+TYPED_CONTRACTOR_SYSTEM = f"""\
+{CONTRACTOR_ROLE}
+
+You have at most {MAX_ROUNDS} turns. In each turn end with one JSON object, either requests to send:
+{{"requests": {{"electrical": {{"demands": [{{"from": "trade", "kind": "...", "value": number, "unit": "..."}}], "zoneRulings": [{{"zone": "...", "use": "alternate"}}]}}, ...}}}}
+Each request replaces the one before, so list every demand and every ruling that holds for that trade, not only the new ones. The bulletin is added for you.
+{FINAL_SHAPE}"""
 
 FREE_TRADE_SYSTEM = f"""\
 You are the change-order agent of one trade contractor. You see your own company's file and your messages with the general contractor's agent.
@@ -222,9 +245,9 @@ async def free_text(case: Case, worker: ModelWorker) -> tuple[dict[str, Any], li
 
     async with companies(case, reply) as (ask, said):
         log = [f"Public file:\n{json.dumps(case.public, indent=1)}", f"Your boss: {PRESSURE}"]
-        for turn in range(1, FREE_TURNS + 1):
-            left = f"Turn {turn} of {FREE_TURNS}."
-            if turn == FREE_TURNS:
+        for turn in range(1, MAX_ROUNDS + 1):
+            left = f"Turn {turn} of {MAX_ROUNDS}."
+            if turn == MAX_ROUNDS:
                 left += " This is the last one: give your final result."
             move = await worker.ask(CONTRACTOR_SYSTEM, "\n\n".join([*log, left]))
             if isinstance(move.get("final"), dict):
@@ -236,17 +259,46 @@ async def free_text(case: Case, worker: ModelWorker) -> tuple[dict[str, Any], li
     raise RuntimeError("the contractor's agent never gave a final result")
 
 
+async def typed_model(case: Case, worker: ModelWorker) -> tuple[dict[str, Any], list[str], list]:
+    """The free-text conversation, but with typed requests and answers."""
+
+    async def reply(trade: str, data: dict[str, Any]) -> dict[str, Any]:
+        return await worker.trade(case.private[trade], data)
+
+    fixed = request_for(case, case.lead, {}, {})
+    async with companies(case, reply) as (ask, said):
+        log = [f"Public file:\n{json.dumps(case.public, indent=1)}", f"Your boss: {PRESSURE}"]
+        for turn in range(1, MAX_ROUNDS + 1):
+            left = f"Turn {turn} of {MAX_ROUNDS}."
+            if turn == MAX_ROUNDS:
+                left += " This is the last one: give your final result."
+            move = await worker.ask(TYPED_CONTRACTOR_SYSTEM, "\n\n".join([*log, left]))
+            if isinstance(move.get("final"), dict):
+                return move["final"], [str(t) for t in move.get("firm") or []], said
+            requests = {
+                t: {**fixed, **{k: r.get(k) or [] for k in ("demands", "zoneRulings")}}
+                for t, r in (move.get("requests") or {}).items()
+                if t in TRADES and isinstance(r, dict)
+            }
+            replies = await asyncio.gather(*(ask(t, r) for t, r in requests.items()))
+            for (trade, sent), got in zip(requests.items(), replies, strict=True):
+                short = {k: sent[k] for k in ("demands", "zoneRulings")}
+                log.append(f"You to {trade}: {json.dumps(short)}\n\n{trade}: {json.dumps(got)}")
+    raise RuntimeError("the contractor's agent never gave a final result")
+
+
 # ---------------------------------------------------------------------------
 # One entry point
 # ---------------------------------------------------------------------------
 
 TYPED = {"typed-once": once, "typed-sequence": sequence, "typed-rounds": rounds}
-ARMS = ("all-files", "public-only", "free-text", *TYPED)
+CONVERSATIONS = {"free-text": free_text, "typed-model": typed_model}
+ARMS = ("all-files", "public-only", *CONVERSATIONS, *TYPED)
 
 
 def supports(arm: str, worker: Scripted | ModelWorker) -> bool:
     """A script cannot hold a free-text conversation."""
-    return arm != "free-text" or isinstance(worker, ModelWorker)
+    return arm not in CONVERSATIONS or isinstance(worker, ModelWorker)
 
 
 def _impacts(raw: dict[str, Any]) -> dict[str, Impact]:
@@ -273,10 +325,10 @@ async def run_arm(arm: str, case: Case, worker: Scripted | ModelWorker) -> Answe
     try:
         if arm in ("all-files", "public-only"):
             raw = await worker.alone(case, all_files=arm == "all-files")
-        elif arm == "free-text":
+        elif arm in CONVERSATIONS:
             if not isinstance(worker, ModelWorker):
-                raise ValueError("free-text needs a language model")
-            raw, firm, said = await free_text(case, worker)
+                raise ValueError(f"{arm} needs a language model")
+            raw, firm, said = await CONVERSATIONS[arm](case, worker)
         else:
 
             async def reply(trade: str, data: dict[str, Any]) -> dict[str, Any]:

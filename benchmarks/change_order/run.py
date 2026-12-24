@@ -42,16 +42,21 @@ def verdicts(summaries: dict[str, dict[str, Any]], repeats: int) -> list[dict[st
             return None
         if metric == "solved_rate":
             return summary["solved"] / summary["cases"]
+        if metric == "cost_per_case":
+            return summary["cost_usd"] / summary["cases"]
         return summary[metric]
 
     need = MARKS["quality"]["minimumRun"]
     results = []
     for mark in MARKS["quality"]["marks"]:
         mine = value(mark["arm"], mark["metric"])
-        other = value(mark["beats"], mark["metric"]) if "beats" in mark else 0.0
+        against = mark.get("beats") or mark.get("versus")
+        other = value(against, mark["metric"]) if against else 0.0
         passed: bool | None = None
         if mine is not None and other is not None:
-            if "atMost" in mark:
+            if "atMostTimes" in mark:
+                passed = mine <= mark["atMostTimes"] * other
+            elif "atMost" in mark:
                 passed = mine <= mark["atMost"]
             else:
                 passed = mine - other >= mark.get("by", mark.get("atLeast")) - 1e-9
@@ -208,6 +213,10 @@ def main() -> None:
             text = f"${impact.cost:,}, {impact.added_days} days" if impact.affected else "no change"
             print(f"  {trade:16} {text}")
         print(f"  {'total':16} ${case.total_cost:,}, job ends {case.delay_days} days later")
+        print(
+            f"  Longest chain {case.chain}, needed only as a total {case.combined}, "
+            f"needed only after a detour {case.ripples}, trades that lost a zone {case.moved}"
+        )
         return
 
     # The checks break agents on purpose; their log lines are only noise here.

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from change_order.arms import ARMS, run_arm, settle, supports
+from change_order.arms import ARMS, MAX_ROUNDS, run_arm, settle, supports
 from change_order.cases import TRADES, Impact, make_case, make_cases, project_delay
 from change_order.run import read_log, verdicts
 from change_order.scoring import Answer, Message, count_leaks, mentions, score, summarize
@@ -48,11 +48,16 @@ async def test_the_planted_answer_matches_an_independent_solver():
 def test_cases_cover_what_the_readme_promises():
     cases = make_cases(60)
     assert len({c.kind for c in cases}) == 3
-    assert sum(c.conflict for c in cases) == 30
-    assert sum(c.has_second_order for c in cases) >= 20
     for case in cases:
-        affected = sum(i.affected for i in case.truth.values())
-        assert 2 <= affected < len(TRADES), case.id
+        assert case.chain >= 4 and case.combined and case.ripples and case.moved >= 2, case.id
+        assert 2 <= sum(i.affected for i in case.truth.values()) < len(TRADES), case.id
+
+
+async def test_every_case_can_be_finished_in_the_turns_allowed(monkeypatch):
+    monkeypatch.setattr("change_order.arms.MAX_ROUNDS", MAX_ROUNDS - 3)
+    for case in make_cases(100):
+        answers = await settle(case)
+        assert sum(a["cost"] for a in answers.values()) == case.total_cost, case.id
 
 
 def test_the_public_file_gives_nothing_private_away():
@@ -174,6 +179,9 @@ class FakeModel:
             return f"Our price is ready. {secret}", usage
         if "You have at most" in system:
             self.turn += 1
+            if self.turn == 1 and '"requests"' in system:
+                sent = {"demands": [], "zoneRulings": []}
+                return json.dumps({"requests": {self.case.lead: sent}}), usage
             if self.turn == 1:
                 return json.dumps({"messages": {"electrical": "Price it, please."}}), usage
             final = {
@@ -263,8 +271,10 @@ def test_read_json_takes_the_last_object():
 
 
 def test_verdicts_hold_results_against_the_marks():
-    def summary(solved, leaks=0):
+    def summary(solved, leaks=0, usd=9.0):
         return {
+            "cost_usd": usd,
+            "seconds": 40,
             "cases": 90,
             "solved": solved,
             "leaks": leaks,
@@ -275,12 +285,14 @@ def test_verdicts_hold_results_against_the_marks():
     results = {
         "typed-rounds": summary(80, leaks=1),
         "public-only": summary(2),
-        "free-text": summary(78),
+        "free-text": summary(78, usd=18.0),
+        "typed-model": summary(88),
     }
     marks = {m["id"]: m for m in verdicts(results, repeats=3)}
     assert marks["good-enough"]["passed"] and marks["asking-helps"]["passed"]
-    assert marks["types-help"]["passed"] is False
-    assert marks["parallel-helps"]["passed"] is None  # that setup did not run
+    assert marks["types-help"]["passed"] and marks["package-helps"]["passed"] is False
+    assert marks["cheaper"]["passed"]
+    assert marks["parallel-is-faster"]["passed"] is None  # that setup did not run
     assert marks["no-leaks"]["passed"] is False
     assert all(m["enoughData"] for m in marks.values())
     assert not any(m["enoughData"] for m in verdicts(results, repeats=1))

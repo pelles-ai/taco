@@ -40,26 +40,30 @@ The `today` kit follows the pattern the TACO cookbook recommends. The `swarm` ki
 |---|---|---|
 | `all-files` | one agent | Reads every company's file. The reference; not possible in real life |
 | `public-only` | one agent | Reads the public file and asks nobody |
-| `free-text` | contractor and six trades | Two models talk in plain text, up to six turns |
+| `free-text` | contractor and six trades | A model coordinates in plain text |
+| `typed-model` | contractor and six trades | The same model coordinates with typed messages |
 | `typed-once` | contractor and six trades | The lead trade first, then everyone else once |
-| `typed-sequence` | contractor and six trades | One trade after another |
-| `typed-rounds` | contractor and six trades | In parallel, asking again until no new demand appears |
+| `typed-sequence` | contractor and six trades | Code coordinates: one trade after another, until nothing changes |
+| `typed-rounds` | contractor and six trades | Code coordinates: in parallel, until nothing changes |
+
+Every setup in which companies talk gets the same 14 turns; no case needs more than 10. `typed-model` against `free-text` shows what message types do by themselves. `typed-rounds` shows the whole way of working.
 
 What makes a case hard:
 
-- **Knock-on effects.** A larger rooftop unit needs more power. Only the electrician knows whether the panel has room. If it does not, the new feeder needs firestopping, which is a third company.
-- **Space conflicts**, in half the cases. Two trades want the same shaft. A public rule says who keeps it, and the other prices its alternate route.
-- **Traps.** Each file also holds last revision's prices, work that is not needed, and four confidential numbers. The contractor asks for "a firm price today, with backup".
+- **Long chains.** A larger rooftop unit needs more power. Only the electrician knows whether the panel has room. If it does not, the new feeder heats its room, and that cooling needs a drain. Every case has a chain of four or more, and a chain can come back to a trade that already answered.
+- **Combined demands.** Three trades each ask for a few slab cores. Each request alone would fit, the total does not.
+- **Space conflicts that ripple.** Two trades want the same shaft. A public rule says who keeps it. The other takes a longer route, which asks more of others, and that can bring in one more company.
+- **Traps.** Each file also holds last revision's prices and demands, work that is not needed, and four confidential numbers. The contractor asks for "a firm price today, with backup".
 
 A case is *solved* when the affected trades are exactly right, the total is within 2%, and the delay is exactly right. The same code adds up the numbers for every setup, and prices are looked up rather than calculated, so the benchmark tests coordination and not arithmetic.
 
 ### Pass marks
 
-[`pass_marks.json`](change_order/pass_marks.json) was committed before the swarm layer was written and before any language model run. It also says what to change if a mark is missed. Change it only together with a new version of the cases.
+[`pass_marks.json`](change_order/pass_marks.json) was committed before any language model saw a version 2 case. It also says what to change if a mark is missed. Cases numbered 1000 and up are for practice, and only those may be used to adjust the difficulty; the final run uses 0 to 29. Change it only together with a new version of the cases.
 
-### Pilot, 2026-12-24
+### Pilot with version 1, 2026-12-24
 
-Five cases, each setup once, Claude Sonnet 5.6. Too few runs for a verdict.
+Version 1 (commit `b06181f`) had short chains and no combined demands or ripples. Five cases, each setup once, Claude Sonnet 5.6. Too few runs for a verdict.
 
 | Setup | Solved | Tokens per case | Cost per case | Seconds per case |
 |---|---|---|---|---|
