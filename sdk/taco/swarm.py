@@ -39,6 +39,7 @@ import hashlib
 import json
 import logging
 import time
+import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -169,13 +170,12 @@ class BranchReport(A2ABaseModel):
     """What happened to one branch of a canceled job."""
 
     agent: str
-    """Its name, or "a subcontractor" when the canceled agent keeps it private."""
     outcome: Literal["stopped", "already-finished", "could-not-stop"]
     detail: str | None = None
     all_stopped: bool | None = None
     """Whether everything below it stopped too. ``None``: the agent did not say."""
     branches: list[BranchReport] = Field(default_factory=list)
-    """Only for delegated branches. A subcontractor does not name its own suppliers."""
+    """What it reported itself. Empty when it keeps that private."""
 
 
 class ApprovalRejected(TacoTaskError):
@@ -311,6 +311,15 @@ def get_cancel_report(task: Task) -> list[BranchReport] | None:
     return None
 
 
+def get_all_stopped(task: Task) -> bool | None:
+    """Whether everything a canceled task had started stopped too.
+
+    ``None``: the agent does not know or does not say.
+    """
+    value = _read(task.metadata).get("allStopped")
+    return value if isinstance(value, bool) else None
+
+
 def declare_swarm_extension(card: AgentCard) -> AgentCard:
     """List ``x-swarm`` in the card's extensions. Safe to call twice."""
     if card.capabilities is None:
@@ -340,7 +349,6 @@ class _Child:
     peer: Peer
     client: TacoClient
     task_id: str
-    hop: Hop
     headers: dict[str, str] | None
     finished: bool = False
     abandoned: bool = False
@@ -351,7 +359,6 @@ class _Outgoing:
     """A request on its way. Its task id is not known yet."""
 
     peer: Peer
-    hop: Hop
     abandoned: bool = False
     """Nobody waits any more: cancel the task as soon as its id is known."""
 
@@ -360,6 +367,8 @@ class _Outgoing:
 class PendingApproval:
     """An answer waiting for a person."""
 
+    approval_id: str
+    """New for every request, so a decision can only apply to what was shown."""
     task_id: str
     artifact: Artifact
     commitment: Commitment
@@ -401,7 +410,7 @@ class TaskScope:
     spent: Budget = field(default_factory=Budget)
     canceling: bool = False
     streaming: bool = False
-    name_subcontractors: bool = False
+    share_cancel_report: bool = False
 
     async def cancel_children(self) -> list[BranchReport]:
         """Cancel the tasks this one started, all at once, and say how each went."""
@@ -418,9 +427,7 @@ class TaskScope:
         return [
             *reports,
             *(
-                BranchReport(
-                    agent=self._name(o.peer, o.hop), outcome="could-not-stop", detail=detail
-                )
+                BranchReport(agent=o.peer.name, outcome="could-not-stop", detail=detail)
                 for o, detail in lost
             ),
         ]
@@ -448,14 +455,9 @@ class TaskScope:
         _background.add(job)  # asyncio only keeps weak references
         job.add_done_callback(_background.discard)
 
-    def _name(self, peer: Peer, hop: Hop) -> str:
-        if hop == "delegated" or self.name_subcontractors:
-            return peer.name
-        return "a subcontractor"
-
     async def cancel_child(self, child: _Child, end: float) -> BranchReport:
         """Cancel one branch, by ``end`` on the monotonic clock."""
-        name = self._name(child.peer, child.hop)
+        name = child.peer.name
         if child.finished:
             return BranchReport(agent=name, outcome="already-finished", all_stopped=True)
         from .client import RpcError
@@ -485,12 +487,11 @@ class TaskScope:
             return BranchReport(
                 agent=name, outcome="already-finished", detail=state.value, all_stopped=True
             )
-        below = _read(task.metadata).get("allStopped")
         return BranchReport(
             agent=name,
             outcome="stopped",
-            all_stopped=below if isinstance(below, bool) else None,
-            branches=(get_cancel_report(task) or []) if child.hop == "delegated" else [],
+            all_stopped=get_all_stopped(task),
+            branches=get_cancel_report(task) or [],
         )
 
     def cancel_metadata(self, report: list[BranchReport]) -> dict[str, Any]:
@@ -498,7 +499,8 @@ class TaskScope:
         done = all(r.outcome != "could-not-stop" and r.all_stopped is not False for r in report)
         unknown = any(r.outcome == "stopped" and r.all_stopped is None for r in report)
         values: dict[str, Any] = {} if done and unknown else {"allStopped": done}
-        if self.link is None or self.link.hop == "delegated":
+        # The owner decides, not the caller: "delegated" is only a claim.
+        if self.share_cancel_report and (self.link is None or self.link.hop == "delegated"):
             values["cancelReport"] = [_dump(r) for r in report]
         return _write(None, **values)
 
@@ -587,6 +589,7 @@ async def request_approval(
     artifact = with_commitment(artifact, level)
     shown = _shown(artifact)
     pending = PendingApproval(
+        approval_id=uuid.uuid4().hex,
         task_id=scope.task_id,
         artifact=artifact.model_copy(deep=True),
         commitment=level,
@@ -635,6 +638,8 @@ class Ask:
     task_type: str
     data: dict[str, Any]
     budget: Budget | None = None
+    headers: dict[str, str] | None = field(default=None, repr=False)
+    """Sent to this peer only, for example its credentials."""
 
 
 ReplyState = Literal[
@@ -720,7 +725,6 @@ async def fan_out(
     basis: Basis | None = None,
     hop: Hop = "delegated",
     max_depth: int = DEFAULT_MAX_DEPTH,
-    headers: dict[str, str] | None = None,
 ) -> FanOutResult:
     """See :meth:`taco.TacoAgent.fan_out`."""
     if need is not None and not 1 <= need <= len(asks):
@@ -746,14 +750,15 @@ async def fan_out(
             reply.reason = f"marked {reply.commitment.value} without an approval of this content"
             return reply
         used = {**sent.basis, **(reply.source.basis if reply.source else {})}
-        old = {k: v for k, v in read_basis().items() if used.get(k, v) != v}
+        needed_now = {**sent.basis, **read_basis()}  # also what our own caller asked for
+        old = {k: v for k, v in needed_now.items() if used.get(k, v) != v}
         if old:
             reply.state = "out-of-date"
             reply.reason = ", ".join(f"{k}: used {used[k]}, now {v}" for k, v in old.items())
         return reply
 
     jobs: dict[asyncio.Task[Reply], tuple[Ask, JobLink]] = {
-        asyncio.ensure_future(_ask_one(agent, scope, ask, link, headers, started, waiting)): (
+        asyncio.ensure_future(_ask_one(agent, scope, ask, link, started, waiting)): (
             ask,
             link,
         )
@@ -883,7 +888,6 @@ async def _ask_one(
     scope: TaskScope,
     ask: Ask,
     link: JobLink,
-    headers: dict[str, str] | None,
     started: list[_Child | _Outgoing],
     waiting: set[int],
 ) -> Reply:
@@ -893,9 +897,9 @@ async def _ask_one(
     from .client import EXTENSION_HEADERS
 
     client = agent._get_or_create_client(ask.peer.url)
-    outgoing = _Outgoing(ask.peer, link.hop)
+    outgoing = _Outgoing(ask.peer)
     started.append(outgoing)
-    announced = {**(headers or {}), EXTENSION_HEADERS[0]: SWARM_EXTENSION_URI}
+    announced = {**(ask.headers or {}), EXTENSION_HEADERS[0]: SWARM_EXTENSION_URI}
 
     async def send() -> tuple[Task, _Child]:
         try:
@@ -910,7 +914,7 @@ async def _ask_one(
             if not isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)):
                 scope.unconfirmed.append(outgoing)
             raise
-        child = _Child(ask.peer, client, task.id, link.hop, headers)
+        child = _Child(ask.peer, client, task.id, ask.headers)
         child.finished = task.status.state in _TERMINAL
         scope.children.append(child)
         started.append(child)
@@ -941,7 +945,7 @@ async def _ask_one(
         await asyncio.sleep(pause)
         pause = min(pause * 1.5, _POLL_MAX)
         try:
-            task = await client.get_task(child.task_id, headers=headers)
+            task = await client.get_task(child.task_id, headers=ask.headers)
             failures = 0
         except Exception as exc:
             failures += 1

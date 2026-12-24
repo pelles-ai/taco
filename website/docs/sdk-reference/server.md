@@ -28,7 +28,7 @@ format unchanged.
 #### Constructor
 
 ```python
-A2AServer(agent_card: 'AgentCard | ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, push_config_store: 'PushNotificationConfigStore | None' = None, cors_origins: 'list[str] | None' = None, enable_admin: 'bool' = False, admin_auth_token: 'str | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, allow_private_push_urls: 'bool' = False, name_subcontractors: 'bool' = False) -> 'None'
+A2AServer(agent_card: 'AgentCard | ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, push_config_store: 'PushNotificationConfigStore | None' = None, cors_origins: 'list[str] | None' = None, enable_admin: 'bool' = False, admin_auth_token: 'str | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, allow_private_push_urls: 'bool' = False, share_cancel_report: 'bool' = False) -> 'None'
 ```
 
 #### Methods
@@ -36,18 +36,19 @@ A2AServer(agent_card: 'AgentCard | ConstructionAgentCard', *, task_store: 'TaskS
 ### `approve()`
 
 ```python
-def approve(self, task_id: 'str', *, person: 'str', content_hash: 'str') -> 'Approval'
+def approve(self, approval_id: 'str', *, person: 'str') -> 'Approval'
 ```
 
-Let the waiting answer of ``task_id`` go out as binding.
+Let a waiting answer go out as binding.
 
 Call this from your own tool, after *you* have checked who the person
-is. ``content_hash`` is the one of the content they were shown, so an
-approval never covers something they did not see.
+is. ``approval_id`` is that of the :class:`~taco.PendingApproval` they
+were shown. Every request has a new one, so an old decision never
+applies to a later request.
 
 Raises:
-    KeyError: Nothing is waiting for that task.
-    ValueError: No name, or a different content is waiting.
+    KeyError: That request is not waiting (any more).
+    ValueError: No name.
 
 ### `pending_approvals()`
 
@@ -84,7 +85,7 @@ registered; ``message/send`` requests prefer the regular handler.
 ### `reject()`
 
 ```python
-def reject(self, task_id: 'str', *, person: 'str', reason: 'str' = '') -> 'None'
+def reject(self, approval_id: 'str', *, person: 'str', reason: 'str' = '') -> 'None'
 ```
 
 Say no. The task fails and the caller sees that it was rejected.

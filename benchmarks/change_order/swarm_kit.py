@@ -21,11 +21,25 @@ from taco import (
     with_commitment,
 )
 
-from .faults import Gathered, Kit, _artifact
+from .faults import Gathered, Handler, Kit, _artifact
+from .net import card
 
 
 class SwarmKit(Kit):
     name = "swarm"
+
+    def agent(
+        self, name: str, url: str, task_type: str, handler: Handler, peers: list[str] | None = None
+    ) -> TacoAgent:
+        agent = TacoAgent(
+            card(name, url, task_type),
+            peers=peers,
+            peer_retry_attempts=200,
+            peer_retry_delay=0.05,
+            share_cancel_report=True,  # the checks read which branch did what
+        )
+        agent.register_handler(task_type, handler)
+        return agent
 
     async def ask_all(
         self,
@@ -72,7 +86,7 @@ class SwarmKit(Kit):
     async def approve(self, agent: TacoAgent, person: str) -> bool:
         waiting = agent.pending_approvals()
         for item in waiting:
-            agent.approve(item.task_id, person=person, content_hash=item.content_hash)
+            agent.approve(item.approval_id, person=person)
         return bool(waiting)
 
     def told(self, task: Task) -> dict[str, Any]:

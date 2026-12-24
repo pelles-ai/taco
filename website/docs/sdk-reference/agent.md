@@ -61,9 +61,10 @@ Args:
         ``headers=`` — never forward the caller's token.
     require_task_scope: With ``token_verifier``, require the
         ``taco:task:<taskType>`` scope (default ``True``).
-    name_subcontractors: Name subcontractors when a caller cancels a task
-        (see :class:`A2AServer`). Only for agents that your own company
-        alone can call.
+    share_cancel_report: When a task is canceled, tell the caller the
+        name and outcome of every agent it had asked (see
+        :class:`A2AServer`). Only for agents that your own company alone
+        can call.
     require_project_scope: With ``token_verifier``, require the token
         to cover the request data's ``projectId``. Defaults to the
         card's ``x-construction.security.projectScoped``.
@@ -71,7 +72,7 @@ Args:
 #### Constructor
 
 ```python
-TacoAgent(agent_card: 'ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, peers: 'list[str] | str | None' = None, peer_retry_attempts: 'int' = 5, peer_retry_delay: 'float' = 2.0, peer_startup_wait: 'float' = 2.0, peer_protocol: 'str' = 'auto', cors_origins: 'list[str] | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, name_subcontractors: 'bool' = False) -> 'None'
+TacoAgent(agent_card: 'ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, peers: 'list[str] | str | None' = None, peer_retry_attempts: 'int' = 5, peer_retry_delay: 'float' = 2.0, peer_startup_wait: 'float' = 2.0, peer_protocol: 'str' = 'auto', cors_origins: 'list[str] | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, share_cancel_report: 'bool' = False) -> 'None'
 ```
 
 #### Methods
@@ -79,7 +80,7 @@ TacoAgent(agent_card: 'ConstructionAgentCard', *, task_store: 'TaskStore | None'
 ### `approve()`
 
 ```python
-def approve(self, task_id: 'str', *, person: 'str', content_hash: 'str') -> 'Approval'
+def approve(self, approval_id: 'str', *, person: 'str') -> 'Approval'
 ```
 
 Approve a waiting answer. See :meth:`A2AServer.approve`.
@@ -87,7 +88,7 @@ Approve a waiting answer. See :meth:`A2AServer.approve`.
 ### `fan_out()`
 
 ```python
-async def fan_out(self, asks: 'Sequence[Ask]', *, need: 'int | None' = None, deadline: 'float | None' = None, basis: 'Basis | None' = None, hop: 'Hop' = 'delegated', max_depth: 'int' = 5, headers: 'dict[str, str] | None' = None) -> 'FanOutResult'
+async def fan_out(self, asks: 'Sequence[Ask]', *, need: 'int | None' = None, deadline: 'float | None' = None, basis: 'Basis | None' = None, hop: 'Hop' = 'delegated', max_depth: 'int' = 5) -> 'FanOutResult'
 ```
 
 Ask several agents at once and say exactly what came back.
@@ -96,7 +97,8 @@ Inside a handler, the requests become part of that handler's job: they
 inherit its limits, and canceling the task cancels them too.
 
 Args:
-    asks: One :class:`~taco.Ask` per request.
+    asks: One :class:`~taco.Ask` per request, each with its own
+        credentials in ``headers``. Never send your caller's token.
     need: Stop once this many usable answers are in and cancel the
         rest. By default, wait for all.
     deadline: Seconds from now. Agents that have not answered by then
@@ -111,8 +113,6 @@ Args:
         working in its own name: they get a reference, the deadline
         and the revisions, not your task ids or budget.
     max_depth: How many times the job may be passed on.
-    headers: Sent with every request, for example credentials. Never
-        forward your caller's token.
 
 Raises:
     JobLimitError: The job may not be passed on again, or the budgets
@@ -162,7 +162,7 @@ Delegates to :meth:`A2AServer.register_streaming_handler`.
 ### `reject()`
 
 ```python
-def reject(self, task_id: 'str', *, person: 'str', reason: 'str' = '') -> 'None'
+def reject(self, approval_id: 'str', *, person: 'str', reason: 'str' = '') -> 'None'
 ```
 
 Turn a waiting answer down. See :meth:`A2AServer.reject`.

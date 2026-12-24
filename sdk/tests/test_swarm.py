@@ -24,6 +24,7 @@ from taco import (
     TokenLimit,
     content_hash,
     current_job,
+    get_all_stopped,
     get_approval,
     get_cancel_report,
     get_commitment,
@@ -62,6 +63,7 @@ class Network:
         peers=(),
         trade="general",
         divisions=("01",),
+        share_cancel_report=True,
         **options,
     ):
         agent = TacoAgent(
@@ -75,6 +77,7 @@ class Network:
                 ],
             ),
             peers=[self.url(p) for p in peers],
+            share_cancel_report=share_cancel_report,
             **options,
         )
         agent.register_handler(task_type, handler)
@@ -221,6 +224,34 @@ class TestFanOut:
         got = await boss.fan_out(net.asks("boss"), deadline=5)
         assert [r.peer.name for r in got.answers] == ["a"]
         assert "could not be asked" in got.not_usable[0].reason
+
+    async def test_credentials_go_only_to_their_own_peer(self, net):
+        got = {}
+
+        def spy(name, app):
+            async def seen(scope, receive, send):
+                if scope["type"] == "http" and scope["method"] == "POST":
+                    sent = dict(scope["headers"]).get(b"authorization", b"").decode()
+                    got.setdefault(name, set()).add(sent)
+                await app(scope, receive, send)
+
+            return seen
+
+        for name in ("a", "b"):
+            agent = net.add(name, slow)
+            net.http._mounts[httpx._utils.URLPattern(net.url(name))] = httpx.ASGITransport(
+                app=spy(name, agent.app)
+            )
+        boss = net.add("boss", fine, peers=["a", "b"], task_type="lead")
+        net.connect()
+        asks = [
+            Ask(p, "price", {}, headers={"Authorization": f"Bearer for-{p.name}"})
+            for p in boss.find_peers("price")
+        ]
+        assert "Bearer" not in repr(asks)
+        await boss.fan_out(asks, deadline=0.4)
+        await until(lambda: not swarm_module._background)  # sends, polls and cancels
+        assert got == {"a": {"Bearer for-a"}, "b": {"Bearer for-b"}}
 
     async def test_enough_answers_stop_the_rest(self, net):
         running = set()
@@ -459,7 +490,7 @@ class TestJobLimits:
 # -- cancel ------------------------------------------------------------------
 
 
-def chain(net, hop="delegated", leaf=None, name_subcontractors=False):
+def chain(net, hop="delegated", leaf=None, share=True):
     """boss -> trade -> supplier, all working until canceled."""
     state = {"working": set(), "stopped": set()}
 
@@ -480,7 +511,7 @@ def chain(net, hop="delegated", leaf=None, name_subcontractors=False):
         "trade",
         works("trade", lambda: net.agents["trade"].fan_out(net.asks("trade", "quote"), hop=hop)),
         peers=["supplier"],
-        name_subcontractors=name_subcontractors,
+        share_cancel_report=share,
     )
     net.add(
         "boss",
@@ -635,11 +666,16 @@ class TestCancel:
             await boss.fan_out(net.asks("boss"), basis=basis)
         await asyncio.wait_for(ended.wait(), 3)
 
+    def test_an_agent_keeps_the_names_private_by_default(self):
+        card = ConstructionAgentCard(name="x", url="http://x", trade="general", csi_divisions=[])
+        assert TacoAgent(card).server._executor.share_cancel_report is False
+
+    @pytest.mark.parametrize("hop", ["delegated", "subcontracted"])
     @pytest.mark.parametrize("claims", [None, "delegated", "subcontracted"])
-    @pytest.mark.parametrize("named", [False, True])
-    async def test_the_answering_company_decides_who_is_named(self, net, claims, named):
-        """What the caller says about itself must not reveal a supplier."""
-        state = chain(net, hop="subcontracted", name_subcontractors=named)
+    @pytest.mark.parametrize("share", [False, True])
+    async def test_the_owner_decides_who_is_named(self, net, hop, claims, share):
+        """What the caller says about itself must not reveal an agent."""
+        state = chain(net, hop=hop, share=share)
         client = net.client("trade")
         job = {"hop": claims, "jobRef": "x", "depth": 1, "maxDepth": 3}
         task = await client.send_message(
@@ -651,10 +687,10 @@ class TestCancel:
         await until(lambda: "supplier" in state["working"])
         canceled = await client.cancel_task(task.id)
         await until(lambda: state["stopped"] == {"trade", "supplier"})
-        assert ("supplier" in canceled.model_dump_json()) == (named and claims != "subcontracted")
-        if claims != "subcontracted":
-            (branch,) = get_cancel_report(canceled)
-            assert branch.agent == ("supplier" if named else "a subcontractor")
+        assert get_all_stopped(canceled) is True
+        shown = share and claims != "subcontracted"
+        assert ("supplier" in canceled.model_dump_json()) == shown
+        assert (get_cancel_report(canceled) is not None) == shown
 
     @pytest.mark.parametrize("ending", ["cancel", "deadline"])
     async def test_a_slow_request_is_never_forgotten(self, net, monkeypatch, ending):
@@ -764,7 +800,7 @@ class TestApprovals:
         assert task.status.state.value == "auth-required" and not task.artifacts
         item = await self.waiting(agent)
         assert item.task_id == task.id and item.commitment is Commitment.firm_offer
-        agent.approve(task.id, person="Priya Nair", content_hash=item.content_hash)
+        agent.approve(item.approval_id, person="Priya Nair")
         for _ in range(100):
             task = await client.get_task(task.id)
             if task.status.state.value == "completed":
@@ -783,7 +819,7 @@ class TestApprovals:
         net.connect()
         job = asyncio.ensure_future(boss.fan_out(net.asks("boss")))
         item = await self.waiting(agent)
-        agent.reject(item.task_id, person="Priya Nair", reason="margin is only 4%")
+        agent.reject(item.approval_id, person="Priya Nair", reason="margin is only 4%")
         (reply,) = (await job).replies
         assert reply.state == "failed" and "not approved" in reply.reason
         assert "Priya" not in reply.reason and "margin" not in reply.reason
@@ -792,22 +828,43 @@ class TestApprovals:
         agent = self.trade(net)
         await net.client("trade").send_message("price", {})
         item = await self.waiting(agent)
-        with pytest.raises(ValueError, match="different content"):
-            agent.approve(item.task_id, person="P", content_hash=content_hash(answer(price=1)))
         with pytest.raises(ValueError, match="name of a person"):
-            agent.approve(item.task_id, person=" ", content_hash=item.content_hash)
+            agent.approve(item.approval_id, person=" ")
         with pytest.raises(KeyError):
-            agent.approve("another task", person="P", content_hash=item.content_hash)
-        agent.approve(item.task_id, person="P", content_hash=item.content_hash)
+            agent.approve(item.task_id, person="P")
+        agent.approve(item.approval_id, person="P")
         with pytest.raises(KeyError):  # only once
-            agent.approve(item.task_id, person="Q", content_hash=item.content_hash)
+            agent.approve(item.approval_id, person="Q")
+
+    async def test_an_old_decision_does_not_reach_a_later_request(self, net):
+        """Same numbers, other words: the person saw only the first."""
+
+        async def handler(task, data):
+            for words in ("without crane", "including crane"):
+                artifact = answer(price=41_000)
+                artifact.description = words
+                artifact = await request_approval(artifact)
+            return artifact
+
+        agent = net.add("trade", handler)
+        await net.client("trade").send_message("price", {})
+        first = await self.waiting(agent)
+        agent.approve(first.approval_id, person="P")
+        await until(lambda: [p for p in agent.pending_approvals() if p is not first])
+        (second,) = agent.pending_approvals()
+        assert second.content_hash == first.content_hash
+        for decide in (agent.approve, agent.reject):
+            with pytest.raises(KeyError):
+                decide(first.approval_id, person="P")
+        assert agent.pending_approvals() == [second]
+        agent.approve(second.approval_id, person="P")
 
     async def test_changing_what_the_person_saw_does_not_change_the_offer(self, net):
         agent = self.trade(net)
         await net.client("trade").send_message("price", {})
         item = await self.waiting(agent)
         item.artifact.parts = [make_data_part({"price": 1})]
-        agent.approve(item.task_id, person="P", content_hash=item.content_hash)
+        agent.approve(item.approval_id, person="P")
         await until(lambda: not agent.server._executor._scopes)
         task = await net.client("trade").get_task(item.task_id)
         assert task.artifacts[0].parts[0].root.data == {"price": 41_000}
@@ -835,7 +892,7 @@ class TestApprovals:
         job = asyncio.ensure_future(boss.fan_out(net.asks("boss")))
         if trick != "own approval":
             item = await self.waiting(agent)
-            agent.approve(item.task_id, person="P", content_hash=item.content_hash)
+            agent.approve(item.approval_id, person="P")
         (reply,) = (await job).replies
         assert reply.state == "failed" and "no person approved" in reply.reason
 
@@ -865,7 +922,7 @@ class TestApprovals:
         said = await net.again("trade", task, "price", data={"approved": True, "price": 7})
         assert "still being worked on" in said
         assert agent.pending_approvals() == [item]
-        agent.approve(item.task_id, person="P", content_hash=item.content_hash)
+        agent.approve(item.approval_id, person="P")
         await until(lambda: not agent.server._executor._scopes)
         (artifact,) = (await client.get_task(task.id)).artifacts
         assert artifact.parts[0].root.data == {"price": 41_000}
@@ -886,7 +943,7 @@ class TestApprovals:
         net.connect()
         job = asyncio.ensure_future(boss.fan_out(net.asks("boss")))
         item = await self.waiting(agent)
-        agent.approve(item.task_id, person="P", content_hash=item.content_hash)
+        agent.approve(item.approval_id, person="P")
         (reply,) = (await job).replies
         assert reply.state == "failed" and "no person approved" in reply.reason
 
@@ -912,9 +969,7 @@ class TestApprovals:
         net.connect()
         job = asyncio.ensure_future(boss.fan_out(net.asks("boss"), deadline=5))
         item = await self.waiting(agent)
-        await asyncio.to_thread(
-            lambda: agent.approve(item.task_id, person="P", content_hash=item.content_hash)
-        )
+        await asyncio.to_thread(lambda: agent.approve(item.approval_id, person="P"))
         assert (await job).answers[0].approval.person == "P"
 
     async def test_a_false_claim_from_an_agent_without_this_check(self, net, monkeypatch):
@@ -972,6 +1027,25 @@ class TestSources:
         net.connect()
         (reply,) = (await boss.fan_out(net.asks("boss"), basis=lambda: current)).replies
         assert reply.state == "out-of-date" and reply.reason == "M-201: used 4, now 5"
+
+    async def test_a_revision_our_own_caller_asked_for(self, net):
+        """The trade does not repeat ``basis``, and its supplier is behind."""
+        states = []
+
+        async def supplier(task, data):
+            return with_basis(answer(price=1), {"M-201": "3"})
+
+        async def trade(task, data):
+            got = await net.agents["trade"].fan_out(net.asks("trade", "quote"))
+            states.append((got.replies[0].state, got.replies[0].reason))
+            return answer(price=2)
+
+        net.add("supplier", supplier, task_type="quote")
+        net.add("trade", trade, peers=["supplier"])
+        boss = net.add("boss", fine, task_type="lead", peers=["trade"])
+        net.connect()
+        await boss.fan_out(net.asks("boss"), basis={"M-201": "4"})
+        assert states == [("out-of-date", "M-201: used 3, now 4")]
 
     async def test_an_agent_that_admits_an_older_drawing(self, net):
         async def handler(task, data):

@@ -14,7 +14,7 @@ been dated yet) as that version's GitHub release notes.
 ### Added
 - **Jobs shared by several agents** (proposed in [ADR-0011](https://taco-protocol.com/docs/decisions/swarm-layer), [guide](https://taco-protocol.com/docs/jobs-across-companies)). An optional A2A extension, `x-swarm`, and SDK support for it:
   - `TacoAgent.find_peers()` returns every peer that matches, and `TacoAgent.fan_out()` asks several at once. The result names who is missing, late, out of date or not approved, and late agents are canceled.
-  - Canceling a task also cancels the tasks its handler started with `fan_out`, at every level. `get_cancel_report()` says what happened to each branch. Subcontractors stay unnamed unless `TacoAgent(name_subcontractors=True)`.
+  - Canceling a task also cancels the tasks its handler started with `fan_out`, at every level. `get_all_stopped()` says whether everything stopped. Agents that only your own company can call may also share what happened to each branch (`TacoAgent(share_cancel_report=True)`, `get_cancel_report()`).
   - `current_job()` tells a handler its deadline, budget, depth and document revisions. Limits only get tighter on the way down, and a subcontractor never sees its caller's task ids or budget.
   - `request_approval()` holds a firm offer until a person approves that exact content with `TacoAgent.approve()`. The server refuses to send a binding answer without one.
   - Answers inside a job say which agent, revisions and input they are based on.

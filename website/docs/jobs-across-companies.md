@@ -57,7 +57,6 @@ Choose per request. The difference is what the other agent learns.
 | Deadline, revisions, how many more times the job may be passed on | yes | yes |
 | Your task ids | yes | no, only an opaque reference |
 | Your budget for this branch | yes | no |
-| When it cancels, it tells you what happened to each agent below it | yes | no, only whether they all stopped |
 
 Use `delegated` for agents that work for you, and `subcontracted` for another company.
 
@@ -79,16 +78,17 @@ A budget is what a branch may spend on doing the work, not the price of the work
 Cancel the task you started. Every request made with `fan_out` inside its handler is canceled too, all the way down.
 
 ```python
-from taco import get_cancel_report
+from taco import get_all_stopped, get_cancel_report
 
 task = await client.cancel_task(task_id)
+print(get_all_stopped(task))          # True, False, or None when it does not say
 for branch in get_cancel_report(task) or []:
     print(branch.agent, branch.outcome, branch.all_stopped)
 ```
 
 The outcome is `stopped`, `already-finished` or `could-not-stop`. `all_stopped` is `None` when the agent does not say what happened below it.
 
-Subcontractors appear as "a subcontractor", so that a caller cannot learn who your suppliers are. If only your own company can call the agent, `TacoAgent(name_subcontractors=True)` shows their names. A request made with `send_to_peer` is not part of the job and is not canceled.
+By default a caller only learns whether everything stopped, so it cannot find out who your agents and suppliers are. The report with names needs `TacoAgent(share_cancel_report=True)`. Set that only on agents that nobody outside your company can call. A request made with `send_to_peer` is not part of the job and is not canceled.
 
 ## Nothing binds without a person
 
@@ -108,8 +108,8 @@ The task waits in A2A's `auth-required` state. Your own tool shows the person wh
 for item in agent.pending_approvals():
     show(item.artifact, item.reason)
 
-agent.approve(item.task_id, person="Priya Nair", content_hash=item.content_hash)
-agent.reject(item.task_id, person="Priya Nair", reason="margin too low")  # reason stays with you
+agent.approve(item.approval_id, person="Priya Nair")
+agent.reject(item.approval_id, person="Priya Nair", reason="margin too low")  # reason stays with you
 ```
 
 - The approval covers exactly what was shown, including the name and description. If the handler changes any of it afterwards, the task fails.
@@ -135,7 +135,7 @@ The server adds the agent's name itself. If you pass on an answer you got from a
 
 - Pending approvals and running jobs are kept in memory. A restart loses them.
 - Another company's agent can ignore a budget or a cancel. You will see `could-not-stop`, or a late answer.
-- Credentials are up to you, as with any TACO call. Never pass on your caller's token ([security](./security#token-delegation)).
+- Credentials are up to you: give each request its own with `Ask(..., headers={...})`. Never pass on your caller's token ([security](./security#token-delegation)).
 
 ## On the wire
 
@@ -148,7 +148,7 @@ For agents that do not use the Python SDK. Everything is optional and lives in `
 | Artifact | `approval` | `person`, `contentHash`, `approvedAt` |
 | Artifact | `source` | `agent`, `basis`, `inputHash` |
 | Canceled task | `allStopped` | Whether everything below stopped. Left out when unknown |
-| Canceled task | `cancelReport` | A list of `agent`, `outcome`, `detail`, `allStopped`, `branches` |
+| Canceled task | `cancelReport` | Only if the agent's owner shares it. A list of `agent`, `outcome`, `detail`, `allStopped`, `branches` |
 
 ```json
 {

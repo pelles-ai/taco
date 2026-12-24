@@ -296,7 +296,7 @@ class _TacoAgentExecutor(AgentExecutor):
         # Swarm state of the running tasks: job limits, child tasks, approvals.
         self._scopes: dict[str, TaskScope] = {}
         self.agent_name = "agent"
-        self.name_subcontractors = False
+        self.share_cancel_report = False
 
     def _resolve_task_type(self, metadata: dict[str, Any] | None) -> str:
         """Determine task_type from request metadata, or auto-select sole handler."""
@@ -446,7 +446,7 @@ class _TacoAgentExecutor(AgentExecutor):
             link=link,
             input_hash=_hash(input_data) if link else None,
             emit=emit,
-            name_subcontractors=self.name_subcontractors,
+            share_cancel_report=self.share_cancel_report,
         )
         self._scopes[task_id] = scope
         enter_scope(scope)
@@ -650,7 +650,7 @@ class A2AServer:
         require_task_scope: bool = True,
         require_project_scope: bool | None = None,
         allow_private_push_urls: bool = False,
-        name_subcontractors: bool = False,
+        share_cancel_report: bool = False,
     ) -> None:
         """Create the server.
 
@@ -668,10 +668,11 @@ class A2AServer:
         (``taco:project:<id>:write``), or the request gets HTTP 403. Declare the scheme in the
         card's ``security_schemes`` / ``security`` so callers know to send it.
 
-        When a task is canceled, the caller learns what happened to each task
-        it had started (see :mod:`taco.swarm`). Subcontractors are left
-        unnamed, unless ``name_subcontractors`` is set. Only set it on an
-        agent whose callers are all from your own company.
+        When a task is canceled, the caller learns whether everything it had
+        started stopped too (see :mod:`taco.swarm`). With
+        ``share_cancel_report`` it also learns the name of each agent and
+        what happened to it. Only set that on an agent whose callers are all
+        from your own company.
 
         ``agent_card`` may be a :class:`ConstructionAgentCard`; it is
         converted with ``to_a2a()``.
@@ -689,7 +690,7 @@ class A2AServer:
             )
         self._executor = _TacoAgentExecutor()
         self._executor.agent_name = agent_card.name
-        self._executor.name_subcontractors = name_subcontractors
+        self._executor.share_cancel_report = share_cancel_report
         self._start_time = time.monotonic()
         self._admin_auth_token = admin_auth_token
 
@@ -872,42 +873,43 @@ class A2AServer:
         waiting = [s.pending for s in list(self._executor._scopes.values())]
         return [p for p in waiting if p is not None and not p.decided]
 
-    def approve(self, task_id: str, *, person: str, content_hash: str) -> Approval:
-        """Let the waiting answer of ``task_id`` go out as binding.
+    def approve(self, approval_id: str, *, person: str) -> Approval:
+        """Let a waiting answer go out as binding.
 
         Call this from your own tool, after *you* have checked who the person
-        is. ``content_hash`` is the one of the content they were shown, so an
-        approval never covers something they did not see.
+        is. ``approval_id`` is that of the :class:`~taco.PendingApproval` they
+        were shown. Every request has a new one, so an old decision never
+        applies to a later request.
 
         Raises:
-            KeyError: Nothing is waiting for that task.
-            ValueError: No name, or a different content is waiting.
+            KeyError: That request is not waiting (any more).
+            ValueError: No name.
         """
-        pending = self._waiting_for(task_id)
+        pending = self._waiting_for(approval_id)
         if not person.strip():
             raise ValueError("an approval needs the name of a person")
-        if content_hash != pending.content_hash:
-            raise ValueError("a different content is waiting than the one that was shown")
         approval = Approval(
-            person=person, content_hash=content_hash, approved_at=datetime.now(timezone.utc)
+            person=person,
+            content_hash=pending.content_hash,
+            approved_at=datetime.now(timezone.utc),
         )
         pending._decide(approval)
         return approval
 
-    def reject(self, task_id: str, *, person: str, reason: str = "") -> None:
+    def reject(self, approval_id: str, *, person: str, reason: str = "") -> None:
         """Say no. The task fails and the caller sees that it was rejected.
 
         ``person`` and ``reason`` go to this server's log, not to the caller.
         """
-        pending = self._waiting_for(task_id)
-        logger.info("%s rejected the answer of task %s: %s", person, task_id, reason)
+        pending = self._waiting_for(approval_id)
+        logger.info("%s rejected the answer of task %s: %s", person, pending.task_id, reason)
         pending._decide(ApprovalRejected("The answer was not approved"))
 
-    def _waiting_for(self, task_id: str) -> PendingApproval:
+    def _waiting_for(self, approval_id: str) -> PendingApproval:
         for pending in self.pending_approvals():
-            if pending.task_id == task_id and not pending.decided:
+            if pending.approval_id == approval_id:
                 return pending
-        raise KeyError(f"no answer is waiting for approval in task {task_id}")
+        raise KeyError(f"no answer is waiting for approval {approval_id}")
 
     # ------------------------------------------------------------------
     # Health endpoint

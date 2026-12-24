@@ -95,9 +95,10 @@ class TacoAgent:
             ``headers=`` — never forward the caller's token.
         require_task_scope: With ``token_verifier``, require the
             ``taco:task:<taskType>`` scope (default ``True``).
-        name_subcontractors: Name subcontractors when a caller cancels a task
-            (see :class:`A2AServer`). Only for agents that your own company
-            alone can call.
+        share_cancel_report: When a task is canceled, tell the caller the
+            name and outcome of every agent it had asked (see
+            :class:`A2AServer`). Only for agents that your own company alone
+            can call.
         require_project_scope: With ``token_verifier``, require the token
             to cover the request data's ``projectId``. Defaults to the
             card's ``x-construction.security.projectScoped``.
@@ -119,7 +120,7 @@ class TacoAgent:
         token_verifier: TokenVerifier | None = None,
         require_task_scope: bool = True,
         require_project_scope: bool | None = None,
-        name_subcontractors: bool = False,
+        share_cancel_report: bool = False,
     ) -> None:
         if peer_protocol not in ("auto", "1.0", "0.3"):
             raise ValueError(f"peer_protocol must be one of auto, 1.0, 0.3, not {peer_protocol!r}")
@@ -134,7 +135,7 @@ class TacoAgent:
             token_verifier=token_verifier,
             require_task_scope=require_task_scope,
             require_project_scope=require_project_scope,
-            name_subcontractors=name_subcontractors,
+            share_cancel_report=share_cancel_report,
         )
 
         # Peer communication (lazy imports to avoid requiring [client] extra)
@@ -345,7 +346,6 @@ class TacoAgent:
         basis: Basis | None = None,
         hop: Hop = "delegated",
         max_depth: int = DEFAULT_MAX_DEPTH,
-        headers: dict[str, str] | None = None,
     ) -> FanOutResult:
         """Ask several agents at once and say exactly what came back.
 
@@ -353,7 +353,8 @@ class TacoAgent:
         inherit its limits, and canceling the task cancels them too.
 
         Args:
-            asks: One :class:`~taco.Ask` per request.
+            asks: One :class:`~taco.Ask` per request, each with its own
+                credentials in ``headers``. Never send your caller's token.
             need: Stop once this many usable answers are in and cancel the
                 rest. By default, wait for all.
             deadline: Seconds from now. Agents that have not answered by then
@@ -368,8 +369,6 @@ class TacoAgent:
                 working in its own name: they get a reference, the deadline
                 and the revisions, not your task ids or budget.
             max_depth: How many times the job may be passed on.
-            headers: Sent with every request, for example credentials. Never
-                forward your caller's token.
 
         Raises:
             JobLimitError: The job may not be passed on again, or the budgets
@@ -383,7 +382,6 @@ class TacoAgent:
             basis=basis,
             hop=hop,
             max_depth=max_depth,
-            headers=headers,
         )
 
     # ------------------------------------------------------------------
@@ -394,13 +392,13 @@ class TacoAgent:
         """Answers waiting for a person. See :func:`taco.request_approval`."""
         return self._server.pending_approvals()
 
-    def approve(self, task_id: str, *, person: str, content_hash: str) -> Approval:
+    def approve(self, approval_id: str, *, person: str) -> Approval:
         """Approve a waiting answer. See :meth:`A2AServer.approve`."""
-        return self._server.approve(task_id, person=person, content_hash=content_hash)
+        return self._server.approve(approval_id, person=person)
 
-    def reject(self, task_id: str, *, person: str, reason: str = "") -> None:
+    def reject(self, approval_id: str, *, person: str, reason: str = "") -> None:
         """Turn a waiting answer down. See :meth:`A2AServer.reject`."""
-        self._server.reject(task_id, person=person, reason=reason)
+        self._server.reject(approval_id, person=person, reason=reason)
 
     # ------------------------------------------------------------------
     # Private helpers

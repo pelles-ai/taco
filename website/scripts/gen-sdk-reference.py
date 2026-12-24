@@ -214,6 +214,7 @@ GROUPS: list[GroupSpec] = [
             SymbolSpec("ApprovalRejected", "class"),
             SymbolSpec("Source", "class"),
             SymbolSpec("BranchReport", "class"),
+            SymbolSpec("get_all_stopped", "function"),
             SymbolSpec("get_cancel_report", "function"),
             SymbolSpec("get_commitment", "function"),
             SymbolSpec("get_approval", "function"),
