@@ -63,7 +63,7 @@ A signature would let a company prove later what another one approved. It needs 
 
 ### Scope
 
-This stays inside [what TACO is](../scope): it defines what agents say to each other. It does not plan work, choose agents, run workflows or give an approval legal force.
+This stays inside [what TACO is](../scope): it defines what agents say to each other. [ADR-0012](./coordinate-in-code) adds an SDK method for asking in rounds, on top of this layer. It does not plan work, choose agents, run workflows or give an approval legal force.
 
 ## How we will judge it
 

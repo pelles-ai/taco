@@ -201,6 +201,7 @@ GROUPS: list[GroupSpec] = [
             SymbolSpec("Peer", "class"),
             SymbolSpec("Reply", "class"),
             SymbolSpec("FanOutResult", "class"),
+            SymbolSpec("Coordination", "class"),
             SymbolSpec("JobLink", "class"),
             SymbolSpec("current_job", "function"),
             SymbolSpec("Budget", "class"),
@@ -226,6 +227,7 @@ GROUPS: list[GroupSpec] = [
         see_also=[
             SeeAlsoLink("Jobs across companies", "/docs/jobs-across-companies"),
             SeeAlsoLink("ADR-0011: A control layer for shared jobs", "/docs/decisions/swarm-layer"),
+            SeeAlsoLink("ADR-0012: Code runs the rounds", "/docs/decisions/coordinate-in-code"),
         ],
     ),
     GroupSpec(

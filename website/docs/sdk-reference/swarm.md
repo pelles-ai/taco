@@ -45,7 +45,7 @@ Peer(url: 'str', card: 'AgentCard') -> None
 ## `Reply`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L656)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L657)
 
 What came back for one :class:`Ask`.
 
@@ -59,7 +59,7 @@ Reply(ask: 'Ask', state: 'ReplyState', reason: 'str | None' = None, task: 'Task 
 ## `FanOutResult`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L695)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L696)
 
 Every reply, sorted into the ones to use and the ones not to.
 
@@ -67,6 +67,20 @@ Every reply, sorted into the ones to use and the ones not to.
 
 ```python
 FanOutResult(replies: 'list[Reply]', needed: 'int') -> None
+```
+
+
+## `Coordination`
+
+
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/coordination.py#L65)
+
+How a :meth:`~taco.TacoAgent.coordinate` ended.
+
+#### Constructor
+
+```python
+Coordination(replies: 'list[Reply]', stopped: 'Stopped', rounds: 'int', requests: 'int') -> None
 ```
 
 
@@ -409,4 +423,5 @@ person approved them.)
 
 - [Jobs across companies](/docs/jobs-across-companies)
 - [ADR-0011: A control layer for shared jobs](/docs/decisions/swarm-layer)
+- [ADR-0012: Code runs the rounds](/docs/decisions/coordinate-in-code)
 

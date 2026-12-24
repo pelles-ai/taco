@@ -16,11 +16,9 @@ from taco import (
     Budget,
     Commitment,
     ConstructionAgentCard,
-    ConstructionSkill,
     Cost,
     JobLimitError,
     TacoAgent,
-    TacoClient,
     TokenLimit,
     content_hash,
     current_job,
@@ -38,109 +36,7 @@ from taco import (
 )
 from taco import swarm as swarm_module
 
-
-def answer(**data):
-    return make_artifact(parts=[make_data_part(data)], name="answer")
-
-
-class Network:
-    """Agents that reach each other by name, without opening a port."""
-
-    def __init__(self, protocol: str = "auto") -> None:
-        self.protocol = protocol
-        self.agents: dict[str, TacoAgent] = {}
-        self.http = httpx.AsyncClient(mounts={}, timeout=30)
-
-    def url(self, name: str) -> str:
-        return f"http://{name}"
-
-    def add(
-        self,
-        name,
-        handler,
-        *,
-        task_type="price",
-        peers=(),
-        trade="general",
-        divisions=("01",),
-        share_cancel_report=True,
-        **options,
-    ):
-        agent = TacoAgent(
-            ConstructionAgentCard(
-                name=name,
-                url=self.url(name),
-                trade=trade,
-                csi_divisions=list(divisions),
-                skills=[
-                    ConstructionSkill(id=task_type, task_type=task_type, output_schema="quote-v1")
-                ],
-            ),
-            peers=[self.url(p) for p in peers],
-            share_cancel_report=share_cancel_report,
-            **options,
-        )
-        agent.register_handler(task_type, handler)
-        self.agents[name] = agent
-        self.http._mounts[httpx._utils.URLPattern(self.url(name))] = httpx.ASGITransport(
-            app=agent.app
-        )
-        return agent
-
-    async def again(self, name, task, task_type, method="message/send", data=None) -> str:
-        """Send another message to a task that exists. Returns the raw reply."""
-        message = {
-            "role": "user",
-            "messageId": "again",
-            "taskId": task.id,
-            "contextId": task.context_id,
-            "parts": [{"kind": "data", "data": data or {}}],
-        }
-        params = {"message": message, "metadata": {"taskType": task_type}}
-        body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
-        return (await asyncio.wait_for(self.http.post(self.url(name), json=body), 3)).text
-
-    def client(self, name: str) -> TacoClient:
-        return TacoClient(agent_url=self.url(name), http_client=self.http, protocol=self.protocol)
-
-    def connect(self) -> None:
-        """What discovery does, plus clients that stay inside this network."""
-        for agent in self.agents.values():
-            for url in agent._peer_urls:
-                peer = self.agents[url.removeprefix("http://")]
-                agent.registry.register_card(url, peer.agent_card.to_a2a())
-                agent._client_pool[url] = self.client(url.removeprefix("http://"))
-
-    def asks(self, name: str, task_type="price", **data) -> list[Ask]:
-        return [Ask(p, task_type, data) for p in self.agents[name].find_peers(task_type)]
-
-
-@pytest.fixture(params=["1.0", "0.3"])
-async def net(request):
-    network = Network(request.param)
-    yield network
-    for _ in range(200):  # let background cancels end before the loop closes
-        if not swarm_module._background:
-            break
-        await asyncio.sleep(0.01)
-    await network.http.aclose()
-
-
-async def fine(task, data):
-    return answer(price=100)
-
-
-async def slow(task, data):
-    await asyncio.sleep(30)
-    return answer(price=1)
-
-
-async def until(condition, seconds=3.0):
-    end = time.monotonic() + seconds
-    while not condition():
-        assert time.monotonic() < end, "it never happened"
-        await asyncio.sleep(0.01)
-
+from ._network import Network, answer, fine, slow, until
 
 # -- choosing agents ---------------------------------------------------------
 
@@ -305,6 +201,18 @@ class TestFanOut:
             await asyncio.wait_for(boss.fan_out(net.asks("boss")), 0.5)
         assert started.is_set()
         await asyncio.wait_for(ended.wait(), 3)
+
+    async def test_an_agent_without_peers_says_what_to_do(self, net):
+        net.add("a", fine)
+        boss = net.add("boss", fine, peers=["a"], task_type="lead")
+        net.connect()
+        alone = TacoAgent(
+            ConstructionAgentCard(
+                name="x", url="http://x", trade="general", csi_divisions=["01"], skills=[]
+            )
+        )
+        with pytest.raises(ValueError, match="peers="):
+            await alone.fan_out([Ask(boss.find_peers("price")[0], "price", {})])
 
     async def test_no_asks(self, net):
         got = await net.add("boss", fine).fan_out([])

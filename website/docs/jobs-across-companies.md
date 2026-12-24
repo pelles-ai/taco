@@ -39,14 +39,85 @@ for reply in result.not_usable:   # nobody goes missing silently
 | State | Meaning |
 |---|---|
 | `answered` | Use it |
-| `failed` | The agent said no, broke, or could not be reached |
+| `failed` | The agent said no, broke, or could not be reached. In [rounds](#ask-in-rounds) also: its answer did not pass your check |
 | `late` | No answer before the deadline |
 | `waiting-for-approval` | The deadline came while a person there was still deciding |
 | `out-of-date` | Based on a revision that is no longer current |
 | `not-approved` | Claims to be binding, but no person approved this content |
 | `not-needed` | Enough others had answered |
+| `not-asked` | Only in [rounds](#ask-in-rounds): they ended before this question was sent |
 
 Drawings can change while agents work. Pass a function, `basis=lambda: register.current()`, and each answer is checked against the revisions that are current when it arrives.
+
+## Ask in rounds
+
+Often one answer changes the next question. Mechanical needs more power, so electrical has to be asked, and the new feeder's room needs a drain. `coordinate` asks again until nothing changes. You write one function: given the answers so far, what should everyone be asked?
+
+```python
+from pydantic import BaseModel
+from taco import Ask
+
+class Need(BaseModel):
+    trade: str
+    kind: str
+    amount: float
+
+class Impact(BaseModel):
+    cost: float
+    needs: list[Need] = []
+
+trades = {peer.trade: peer for peer in agent.find_peers("change-order")}  # one per trade
+lead = trades["mechanical"]                     # fails here if nobody does mechanical
+
+def check(reply):
+    for need in Impact.model_validate(reply.data).needs:
+        if need.trade not in trades:
+            raise ValueError(f"no agent for {need.trade}")
+
+def questions(answers):
+    needs = {trade: [] for trade in trades}
+    for reply in answers:                       # empty the first time
+        for need in Impact.model_validate(reply.data).needs:
+            needs[need.trade].append({"kind": need.kind, "amount": need.amount})
+    return [
+        Ask(peer, "change-order", {"change": change, "needs": needs[trade]})
+        for trade, peer in trades.items()
+        if peer is lead or needs[trade]
+    ]
+
+result = await agent.coordinate(
+    questions,
+    check=check,
+    hop="subcontracted",
+    basis={"M-201": "4"},
+    deadline=600,          # seconds for all rounds together
+    round_deadline=120,    # one silent agent cannot use up all of it
+)
+if result.complete:
+    total = sum(reply.data["cost"] for reply in result.answers)
+```
+
+- Return **every** question that should stand now, not only the new ones. TACO sends the ones that changed.
+- Leave an agent out, and its question and its answer are dropped.
+- `check` runs on each new answer. If it raises, that agent counts as `failed` and the others go on. An error in `questions` ends the whole job, so let `check` cover everything that `questions` relies on.
+- Always set a deadline. Without one, a silent agent holds the round open for good.
+- Build the same question the same way every time. A list in another order counts as a change.
+- Each answer comes from another company. Pass on the fields a trade needs, never the whole answer: it may hold a price the others should not see, or text that tries to instruct their agents.
+- Ask for proposals while rounds are running, and for firm offers once the result is complete. Otherwise a person has to approve every new version.
+
+`result.stopped` says how it ended:
+
+| Stopped | Meaning |
+|---|---|
+| `settled` | No question was left to ask |
+| `in-circles` | The same set of questions came up again |
+| `out-of-rounds` | `max_rounds` (10 by default) was reached |
+| `out-of-time` | The deadline passed |
+| `out-of-budget` | The next round does not fit this job's budget |
+
+Use a total only when `result.complete` is true: it settled and nobody who was asked is missing. It cannot know about a trade you never asked, which is why the example refuses a need nobody can take. `result.not_usable` names the rest and why. Here `out-of-date` also covers an answer whose question changed later without being asked again.
+
+An agent that fails or is late is not asked again while its question and the drawing revisions stay the same.
 
 ## Delegated or subcontracted
 
@@ -174,4 +245,4 @@ An agent must refuse a job whose `depth` is above its `maxDepth` or whose `maxDe
 
 ## Does it work?
 
-The [benchmark](https://github.com/pelles-ai/taco/tree/main/benchmarks) breaks things on purpose and counts what happens. The pattern without this layer passes 2 of 8 checks; with it, all 8. These checks use scripted agents. Results with real language models are not in yet.
+The [benchmark](https://github.com/pelles-ai/taco/tree/main/benchmarks) breaks things on purpose and counts what happens. The pattern without this layer passes 2 of 8 checks; with it, all 8. These checks use scripted agents. With real language models there are only small practice runs so far, too few for a verdict. In them, asking in rounds from code was as accurate as a model that coordinates in plain text, at about half the cost. The saving came from the code, not from the message types.

@@ -33,6 +33,9 @@ from .agent_card import ConstructionAgentCard, ConstructionSkill
 
 # Auth (no server dependencies at import time)
 from .auth import AuthContext, TokenVerifier, current_auth, project_scope, task_scope
+
+# Swarm layer (no server or client dependencies at import time)
+from .coordination import Coordination
 from .errors import TacoTaskError
 
 # TACO data schemas
@@ -71,8 +74,6 @@ from .schemas import (
     ScheduleV1,
     get_schema_model,
 )
-
-# Swarm layer (no server or client dependencies at import time)
 from .swarm import (
     SWARM_EXTENSION_URI,
     Approval,
@@ -166,6 +167,7 @@ __all__ = [
     "BranchReport",
     "Budget",
     "Commitment",
+    "Coordination",
     "Cost",
     "FanOutResult",
     "JobLimitError",

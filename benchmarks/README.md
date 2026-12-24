@@ -44,9 +44,9 @@ The `today` kit follows the pattern the TACO cookbook recommends. The `swarm` ki
 | `typed-model` | contractor and six trades | The same model coordinates with typed messages |
 | `typed-once` | contractor and six trades | The lead trade first, then everyone else once |
 | `typed-sequence` | contractor and six trades | Code coordinates: one trade after another, until nothing changes |
-| `typed-rounds` | contractor and six trades | Code coordinates: in parallel, until nothing changes |
+| `typed-rounds` | contractor and six trades | Code coordinates with `TacoAgent.coordinate`: in parallel, until nothing changes |
 
-Every setup in which companies talk gets the same 14 turns; no case needs more than 10. `typed-model` against `free-text` shows what message types do by themselves. `typed-rounds` shows the whole way of working.
+Every setup in which companies talk gets the same 14 turns; no case needs more than 10. `typed-model` against `free-text` shows what message types do by themselves. `typed-rounds` shows the whole way of working, and runs on `TacoAgent.coordinate` from the SDK.
 
 What makes a case hard:
 
@@ -76,6 +76,7 @@ Three practice cases, each setup once, Claude Sonnet 5.6. Too few runs for a ver
 
 - Every setup that could reach the private facts solved every case. These cases do not separate the setups for a strong model either, and we do not make them harder until one wins.
 - `typed-model` cost more than `free-text`, not less. The lower cost of `typed-rounds` comes from code doing the coordinating, not from the message types.
+- These runs used the benchmark's own loop. `typed-rounds` has since moved to `TacoAgent.coordinate`, which asks the same questions on 40 cases with scripted agents. It has not been run with a model yet.
 - Runs shared one limit of six model calls at a time, so the seconds are only a rough guide.
 
 ### Pilot with version 1, 2026-12-24
@@ -93,7 +94,7 @@ Version 1 (commit `b06181f`) had short chains and no combined demands or ripples
 
 - `free-text` and `typed-rounds` were run once more on the same cases and solved 5 of 5 again. With both at the top, these cases cannot show whether typed messages give better answers.
 - **Scoring was corrected after this run.** It counted every binding answer as unapproved, also "not affected, $0", which a trade may promise by itself. The saved pilot report still has the old counts (9 for `free-text`, 3 for `typed-rounds`, 2 each for `typed-once` and `typed-sequence`). In the second runs all binding answers were $0, so none was over the limit. The pass marks did not change.
-- The quality setups use plain TACO servers and clients, not the swarm layer.
+- The quality setups in this pilot used plain TACO servers and clients, not the swarm layer.
 
 ### Limits
 

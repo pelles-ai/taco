@@ -17,7 +17,7 @@ this MDX by hand.
 ## `TacoAgent`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L55)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L57)
 
 A TACO agent that can both receive and send A2A requests.
 
@@ -84,6 +84,58 @@ def approve(self, approval_id: 'str', *, person: 'str') -> 'Approval'
 ```
 
 Approve a waiting answer. See :meth:`A2AServer.approve`.
+
+### `coordinate()`
+
+```python
+async def coordinate(self, questions: 'Questions', *, check: 'Check | None' = None, deadline: 'float | None' = None, round_deadline: 'float | None' = None, max_rounds: 'int' = 10, basis: 'Basis | None' = None, hop: 'Hop' = 'delegated', max_depth: 'int' = 5) -> 'Coordination'
+```
+
+Ask agents in rounds until their answers fit together.
+
+Use it when one agent's answer changes what another has to be asked.
+Each round asks everyone whose question changed, all at once, with
+:meth:`fan_out`. It ends when no question changes.
+
+An agent that fails or is late is not asked again while its question
+and the revisions stay the same. Meanwhile *questions* keeps seeing its
+last usable answer. It is not told who failed; the result is.
+
+Set a ``deadline`` or a ``round_deadline``. Without one, a silent
+agent, or a person who never approves, holds a round open for good.
+
+Args:
+    questions: Gets the usable answers so far (none at first) and
+        returns every question that should stand now, also the ones
+        already asked. Leaving an agent out withdraws its question and
+        drops its answer. It may be called more than once per round,
+        and an error in it ends the job. Build the same question the same way every
+        time, with lists in a fixed order: any difference counts as a
+        change and costs another request.
+    check: Called with each new answer. If it raises, that agent counts
+        as ``failed`` and the others go on. Answers come from other
+        companies, so check here what *questions* relies on.
+    deadline: Seconds for all rounds together. A job's own deadline
+        applies when it is earlier.
+    round_deadline: Seconds for one round, so that a silent agent
+        cannot use up the time of all the others.
+    max_rounds: The most rounds before giving up.
+    basis: The document revisions to work from, as in :meth:`fan_out`.
+        When a function returns new ones, everyone is asked again.
+    hop: As in :meth:`fan_out`.
+    max_depth: As in :meth:`fan_out`.
+
+Returns:
+    The last reply to every question that still stood. Check
+    ``complete`` before using a total: it is false when the rounds
+    stopped early or an agent that was asked is missing. It cannot
+    know about an agent that *questions* never asked.
+
+Raises:
+    JobLimitError: The first round does not fit the job's limits. A
+        later one ends the rounds with ``out-of-budget`` instead.
+    ValueError: *questions* returned two asks of the same task type
+        for one agent.
 
 ### `fan_out()`
 

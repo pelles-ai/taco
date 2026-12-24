@@ -15,12 +15,14 @@ been dated yet) as that version's GitHub release notes.
 - **Jobs shared by several agents** (proposed in [ADR-0011](https://taco-protocol.com/docs/decisions/swarm-layer), [guide](https://taco-protocol.com/docs/jobs-across-companies)). An optional A2A extension, `x-swarm`, and SDK support for it:
   - `TacoAgent.find_peers()` returns every peer that matches, and `TacoAgent.fan_out()` asks several at once. The result names who is missing, late, out of date or not approved, and late agents are canceled.
   - Canceling a task also cancels the tasks its handler started with `fan_out`, at every level. `get_all_stopped()` says whether everything stopped. Agents that only your own company can call may also share what happened to each branch (`TacoAgent(share_cancel_report=True)`, `get_cancel_report()`).
+  - `TacoAgent.coordinate()` asks agents in rounds until their answers fit together (proposed in [ADR-0012](https://taco-protocol.com/docs/decisions/coordinate-in-code)). You write a function that says what to ask given the answers so far; only changed questions are sent. The result says why it stopped, who is missing and which answers are outdated. An optional `check` turns down malformed answers one by one.
   - `current_job()` tells a handler its deadline, budget, depth and document revisions. Limits only get tighter on the way down, and a subcontractor never sees its caller's task ids or budget.
   - `request_approval()` holds a firm offer until a person approves that exact content with `TacoAgent.approve()`. The server refuses to send a binding answer without one.
   - Answers inside a job say which agent, revisions and input they are based on.
 - `TacoClient.send_message(metadata=...)` sends extension metadata with a request.
 
 ### Changed
+- A `TacoAgent` created without `peers=` raises a clear `ValueError` when it is told to ask another agent.
 - `TacoAgent.send_to_peer` picks the first match in the order of `peers=`. It used to pick whichever peer had answered discovery first, so the choice could differ between restarts.
 - A message to a task whose handler is still running is refused with JSON-RPC `-32004`. It used to start the handler a second time for the same task, and the first run could then no longer be canceled. Messages to a task that waits for input work as before.
 - Agent cards with `x-construction` also declare the `x-swarm` extension.

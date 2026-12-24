@@ -6,7 +6,16 @@ import json
 
 import pytest
 
-from change_order.arms import ARMS, MAX_ROUNDS, run_arm, settle, supports
+from change_order.arms import (
+    ARMS,
+    MAX_ROUNDS,
+    companies,
+    coordinate,
+    rounds,
+    run_arm,
+    settle,
+    supports,
+)
 from change_order.cases import TRADES, Impact, make_case, make_cases, project_delay
 from change_order.run import read_log, verdicts
 from change_order.scoring import Answer, Message, count_leaks, mentions, score, summarize
@@ -159,6 +168,26 @@ async def test_perfect_agents_solve_every_case_only_with_enough_information():
     assert solved["all-files"] == solved["typed-rounds"] == 6
     assert solved["public-only"] == 0
     assert solved["typed-once"] < 6
+
+
+async def test_the_sdk_loop_asks_exactly_what_the_reference_loop_asks():
+    for case in make_cases(8):
+
+        async def reply(trade, data, case=case):
+            return price_part(case.private[trade], data)
+
+        asked = []
+
+        async def ask(trade, request, reply=reply, asked=asked):
+            asked.append((trade, request))
+            return await reply(trade, request)
+
+        expected = await rounds(case, ask)
+        async with companies(case, reply) as c:
+            assert await coordinate(case, c.contractor, c.peers) == expected
+        sent = [(m.receiver, json.loads(m.text)) for m in c.said if m.sender == "contractor"]
+        for trade in TRADES:  # in one round, the order between trades may differ
+            assert [r for t, r in sent if t == trade] == [r for t, r in asked if t == trade]
 
 
 class FakeModel:

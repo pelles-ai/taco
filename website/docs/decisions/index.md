@@ -32,6 +32,7 @@ The format follows the [Michael Nygard ADR template](https://github.com/joelpark
 | [0009](./extension-uri-naming) | Construction extension URI naming convention | Accepted |
 | [0010](./negotiate-v1-wire-format) | Negotiate the A2A v1 wire format: advertise both versions, keep the Python API (refines 0007, Phase 3) | Accepted (in flight) |
 | [0011](./swarm-layer) | A control layer for jobs shared by several agents: limits, tree cancel, strict fan-out, approval, sources | Proposed |
+| [0012](./coordinate-in-code) | Code, not a model, runs the rounds: `TacoAgent.coordinate` | Proposed |
 
 ## When to write a new ADR
 

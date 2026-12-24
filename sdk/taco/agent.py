@@ -31,6 +31,8 @@ from typing import TYPE_CHECKING, Any
 
 from .agent_card import ConstructionAgentCard
 from .auth import TokenVerifier
+from .coordination import DEFAULT_MAX_ROUNDS, Check, Coordination, Questions
+from .coordination import coordinate as _coordinate
 from .server import A2AServer, StreamingTaskHandler, TaskHandler
 from .swarm import (
     DEFAULT_MAX_DEPTH,
@@ -140,6 +142,7 @@ class TacoAgent:
 
         # Peer communication (lazy imports to avoid requiring [client] extra)
         self._registry: AgentRegistry | None = None
+        self._client_cls: type[TacoClient] | None = None
         self._client_pool: dict[str, TacoClient] = {}
         self._peer_urls: list[str] = []
         self._peer_retry_attempts = peer_retry_attempts
@@ -384,6 +387,76 @@ class TacoAgent:
             max_depth=max_depth,
         )
 
+    async def coordinate(
+        self,
+        questions: Questions,
+        *,
+        check: Check | None = None,
+        deadline: float | None = None,
+        round_deadline: float | None = None,
+        max_rounds: int = DEFAULT_MAX_ROUNDS,
+        basis: Basis | None = None,
+        hop: Hop = "delegated",
+        max_depth: int = DEFAULT_MAX_DEPTH,
+    ) -> Coordination:
+        """Ask agents in rounds until their answers fit together.
+
+        Use it when one agent's answer changes what another has to be asked.
+        Each round asks everyone whose question changed, all at once, with
+        :meth:`fan_out`. It ends when no question changes.
+
+        An agent that fails or is late is not asked again while its question
+        and the revisions stay the same. Meanwhile *questions* keeps seeing its
+        last usable answer. It is not told who failed; the result is.
+
+        Set a ``deadline`` or a ``round_deadline``. Without one, a silent
+        agent, or a person who never approves, holds a round open for good.
+
+        Args:
+            questions: Gets the usable answers so far (none at first) and
+                returns every question that should stand now, also the ones
+                already asked. Leaving an agent out withdraws its question and
+                drops its answer. It may be called more than once per round,
+                and an error in it ends the job. Build the same question the same way every
+                time, with lists in a fixed order: any difference counts as a
+                change and costs another request.
+            check: Called with each new answer. If it raises, that agent counts
+                as ``failed`` and the others go on. Answers come from other
+                companies, so check here what *questions* relies on.
+            deadline: Seconds for all rounds together. A job's own deadline
+                applies when it is earlier.
+            round_deadline: Seconds for one round, so that a silent agent
+                cannot use up the time of all the others.
+            max_rounds: The most rounds before giving up.
+            basis: The document revisions to work from, as in :meth:`fan_out`.
+                When a function returns new ones, everyone is asked again.
+            hop: As in :meth:`fan_out`.
+            max_depth: As in :meth:`fan_out`.
+
+        Returns:
+            The last reply to every question that still stood. Check
+            ``complete`` before using a total: it is false when the rounds
+            stopped early or an agent that was asked is missing. It cannot
+            know about an agent that *questions* never asked.
+
+        Raises:
+            JobLimitError: The first round does not fit the job's limits. A
+                later one ends the rounds with ``out-of-budget`` instead.
+            ValueError: *questions* returned two asks of the same task type
+                for one agent.
+        """
+        return await _coordinate(
+            self,
+            questions,
+            check=check,
+            deadline=deadline,
+            round_deadline=round_deadline,
+            max_rounds=max_rounds,
+            basis=basis,
+            hop=hop,
+            max_depth=max_depth,
+        )
+
     # ------------------------------------------------------------------
     # Approvals
     # ------------------------------------------------------------------
@@ -501,6 +574,11 @@ class TacoAgent:
     def _get_or_create_client(self, agent_url: str) -> TacoClient:
         """Return a pooled TacoClient, creating and instrumenting if needed."""
         if agent_url not in self._client_pool:
+            if self._client_cls is None:
+                raise ValueError(
+                    "This agent cannot ask others: create it with TacoAgent(..., peers=[...]). "
+                    "An empty list is enough if you make each Peer yourself."
+                )
             client = self._client_cls(agent_url=agent_url, protocol=self._peer_protocol)
             if self._has_monitor:
                 from .monitor import _instrument_client

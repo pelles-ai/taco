@@ -226,7 +226,7 @@ def _hash(value: Any) -> str:
     text = json.dumps(
         restore_integers(value), sort_keys=True, separators=(",", ":"), ensure_ascii=False
     )
-    return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
+    return "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def content_hash(artifact: Artifact) -> str:
@@ -650,6 +650,7 @@ ReplyState = Literal[
     "out-of-date",
     "not-approved",
     "not-needed",
+    "not-asked",
 ]
 
 
@@ -725,8 +726,12 @@ async def fan_out(
     basis: Basis | None = None,
     hop: Hop = "delegated",
     max_depth: int = DEFAULT_MAX_DEPTH,
+    job_ref: str | None = None,
 ) -> FanOutResult:
-    """See :meth:`taco.TacoAgent.fan_out`."""
+    """See :meth:`taco.TacoAgent.fan_out`.
+
+    ``job_ref`` keeps one reference over several rounds of the same job.
+    """
     if need is not None and not 1 <= need <= len(asks):
         raise ValueError(f"need must be between 1 and {len(asks)}, not {need}")
     needed = len(asks) if need is None else need
@@ -734,7 +739,7 @@ async def fan_out(
         raise ValueError("deadline is in seconds from now and must be positive")
     scope = _scope.get() or TaskScope(agent=agent.agent_card.name)
     read_basis = basis if callable(basis) else lambda: basis or {}
-    links = _links(scope, asks, deadline, dict(read_basis()), hop, max_depth)
+    links = _links(scope, asks, deadline, dict(read_basis()), hop, max_depth, job_ref)
     wait = _seconds_left(links[0].deadline) if links else None
     if wait == 0:  # do not start work nobody can use
         late = [Reply(ask, "late", reason="the deadline had already passed") for ask in asks]
@@ -743,7 +748,8 @@ async def fan_out(
     waiting: set[int] = set()
 
     def judge(reply: Reply, sent: JobLink) -> Reply:
-        if reply.state != "answered" or reply.artifact is None:
+        # "out-of-date" is looked at again: the drawing may have changed back.
+        if reply.state not in ("answered", "out-of-date") or reply.artifact is None:
             return reply
         if reply.commitment.binding and reply.approval is None:
             reply.state = "not-approved"
@@ -755,6 +761,8 @@ async def fan_out(
         if old:
             reply.state = "out-of-date"
             reply.reason = ", ".join(f"{k}: used {used[k]}, now {v}" for k, v in old.items())
+        else:
+            reply.state, reply.reason = "answered", None
         return reply
 
     jobs: dict[asyncio.Task[Reply], tuple[Ask, JobLink]] = {
@@ -820,6 +828,7 @@ def _links(
     basis: dict[str, str],
     hop: Hop,
     max_depth: int,
+    job_ref: str | None,
 ) -> list[JobLink]:
     """The job link for each request. Limits only ever get tighter."""
     above = scope.link
@@ -836,7 +845,7 @@ def _links(
     # Within one company's limits the reference stays the same. A
     # subcontractor gets a new one that says nothing about ours.
     kept = above.job_ref if above and delegated else None
-    reference = kept or _hash([scope.task_id, id(scope), time.time_ns()])[7:23]
+    reference = kept or job_ref or _hash([scope.task_id, id(scope), time.time_ns()])[7:23]
     return [
         JobLink(
             hop=hop,
