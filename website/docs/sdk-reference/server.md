@@ -17,7 +17,7 @@ Run a TACO-compatible A2A server. Register typed handlers per task type, fail ta
 ## `A2AServer`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L509)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L630)
 
 Reusable FastAPI application implementing the A2A protocol.
 
@@ -28,10 +28,34 @@ format unchanged.
 #### Constructor
 
 ```python
-A2AServer(agent_card: 'AgentCard | ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, push_config_store: 'PushNotificationConfigStore | None' = None, cors_origins: 'list[str] | None' = None, enable_admin: 'bool' = False, admin_auth_token: 'str | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, allow_private_push_urls: 'bool' = False) -> 'None'
+A2AServer(agent_card: 'AgentCard | ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, push_config_store: 'PushNotificationConfigStore | None' = None, cors_origins: 'list[str] | None' = None, enable_admin: 'bool' = False, admin_auth_token: 'str | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, allow_private_push_urls: 'bool' = False, name_subcontractors: 'bool' = False) -> 'None'
 ```
 
 #### Methods
+
+### `approve()`
+
+```python
+def approve(self, task_id: 'str', *, person: 'str', content_hash: 'str') -> 'Approval'
+```
+
+Let the waiting answer of ``task_id`` go out as binding.
+
+Call this from your own tool, after *you* have checked who the person
+is. ``content_hash`` is the one of the content they were shown, so an
+approval never covers something they did not see.
+
+Raises:
+    KeyError: Nothing is waiting for that task.
+    ValueError: No name, or a different content is waiting.
+
+### `pending_approvals()`
+
+```python
+def pending_approvals(self) -> 'list[PendingApproval]'
+```
+
+Answers waiting for a person at this company.
 
 ### `register_handler()`
 
@@ -56,6 +80,16 @@ Handler signature: async def handler(task: Task, input_data: dict) -> AsyncItera
 Marks the agent card as streaming-capable. ``message/stream`` requests
 for ``task_type`` use this handler even when a regular handler is also
 registered; ``message/send`` requests prefer the regular handler.
+
+### `reject()`
+
+```python
+def reject(self, task_id: 'str', *, person: 'str', reason: 'str' = '') -> 'None'
+```
+
+Say no. The task fails and the caller sees that it was rejected.
+
+``person`` and ``reason`` go to this server's log, not to the caller.
 
 
 ## `TacoTaskError`

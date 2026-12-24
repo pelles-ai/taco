@@ -189,6 +189,45 @@ GROUPS: list[GroupSpec] = [
         ],
     ),
     GroupSpec(
+        slug="swarm",
+        label="Jobs across companies",
+        description=(
+            "Ask several agents at once, cancel a whole job, pass limits on, and "
+            "get a person's approval before an answer binds your company."
+        ),
+        sidebar_position=5,
+        symbols=[
+            SymbolSpec("Ask", "class"),
+            SymbolSpec("Peer", "class"),
+            SymbolSpec("Reply", "class"),
+            SymbolSpec("FanOutResult", "class"),
+            SymbolSpec("JobLink", "class"),
+            SymbolSpec("current_job", "function"),
+            SymbolSpec("Budget", "class"),
+            SymbolSpec("Cost", "class"),
+            SymbolSpec("TokenLimit", "class"),
+            SymbolSpec("JobLimitError", "class"),
+            SymbolSpec("Commitment", "enum"),
+            SymbolSpec("request_approval", "function"),
+            SymbolSpec("PendingApproval", "class"),
+            SymbolSpec("Approval", "class"),
+            SymbolSpec("ApprovalRejected", "class"),
+            SymbolSpec("Source", "class"),
+            SymbolSpec("BranchReport", "class"),
+            SymbolSpec("get_cancel_report", "function"),
+            SymbolSpec("get_commitment", "function"),
+            SymbolSpec("get_approval", "function"),
+            SymbolSpec("get_source", "function"),
+            SymbolSpec("with_commitment", "function"),
+            SymbolSpec("with_basis", "function"),
+            SymbolSpec("content_hash", "function"),
+        ],
+        see_also=[
+            SeeAlsoLink("Jobs across companies", "/docs/jobs-across-companies"),
+            SeeAlsoLink("ADR-0011: A control layer for shared jobs", "/docs/decisions/swarm-layer"),
+        ],
+    ),
+    GroupSpec(
         slug="registry",
         label="Registry",
         description=(

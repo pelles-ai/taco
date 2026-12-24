@@ -11,7 +11,13 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from taco import AgentRegistry, ConstructionAgentCard, ConstructionSkill, TacoClient
+from taco import (
+    SWARM_EXTENSION_URI,
+    AgentRegistry,
+    ConstructionAgentCard,
+    ConstructionSkill,
+    TacoClient,
+)
 from taco.server import A2AServer
 from taco.types import (
     X_CONSTRUCTION_EXTENSION_URI,
@@ -121,7 +127,7 @@ class TestServedCard:
         ).to_a2a()
         served = await _served(A2AServer(card))
         uris = [e["uri"] for e in served["capabilities"]["extensions"]]
-        assert uris == [X_CONSTRUCTION_EXTENSION_URI]
+        assert uris == [X_CONSTRUCTION_EXTENSION_URI, SWARM_EXTENSION_URI]
         assert _extension(served)["params"]["skills"] == {
             "est": {"taskType": "estimate", "outputSchema": "estimate-v1"}
         }

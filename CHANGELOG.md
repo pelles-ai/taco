@@ -11,7 +11,19 @@ been dated yet) as that version's GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+- **Jobs shared by several agents** (proposed in [ADR-0011](https://taco-protocol.com/docs/decisions/swarm-layer), [guide](https://taco-protocol.com/docs/jobs-across-companies)). An optional A2A extension, `x-swarm`, and SDK support for it:
+  - `TacoAgent.find_peers()` returns every peer that matches, and `TacoAgent.fan_out()` asks several at once. The result names who is missing, late, out of date or not approved, and late agents are canceled.
+  - Canceling a task also cancels the tasks its handler started with `fan_out`, at every level. `get_cancel_report()` says what happened to each branch. Subcontractors stay unnamed unless `TacoAgent(name_subcontractors=True)`.
+  - `current_job()` tells a handler its deadline, budget, depth and document revisions. Limits only get tighter on the way down, and a subcontractor never sees its caller's task ids or budget.
+  - `request_approval()` holds a firm offer until a person approves that exact content with `TacoAgent.approve()`. The server refuses to send a binding answer without one.
+  - Answers inside a job say which agent, revisions and input they are based on.
+- `TacoClient.send_message(metadata=...)` sends extension metadata with a request.
+
 ### Changed
+- `TacoAgent.send_to_peer` picks the first match in the order of `peers=`. It used to pick whichever peer had answered discovery first, so the choice could differ between restarts.
+- A message to a task whose handler is still running is refused with JSON-RPC `-32004`. It used to start the handler a second time for the same task, and the first run could then no longer be canceled. Messages to a task that waits for input work as before.
+- Agent cards with `x-construction` also declare the `x-swarm` extension.
 - **`TacoClient` speaks A2A v1 to agents that list it.** `protocol` now defaults to `"auto"` (it was `"0.3"`), and so does `TacoAgent(peer_protocol=...)`. The client reads the agent card once, on its first call, and uses v1 when the card lists an A2A v1 JSON-RPC interface at the agent's endpoint, as TACO agents from 0.7 do. It speaks v0.3 to every other agent, and when the card cannot be read. Results do not change: methods return the same `taco.types` models and `stream_message` the same events in either version. This is step 5 of [ADR-0010](https://taco-protocol.com/docs/decisions/negotiate-v1-wire-format).
 
   What you may notice: one extra `GET /.well-known/agent-card.json` per client, and v1 method names (`SendMessage`, `GetTask`, ...) in agent logs, proxies and HTTP mocks. Reuse a client rather than creating one per call, and pass `protocol="0.3"` to keep the old behavior. `taco send` still defaults to `0.3`, because it prints the agent's raw response.

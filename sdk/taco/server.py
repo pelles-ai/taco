@@ -30,7 +30,8 @@ import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, cast
 
 from a2a.compat.v0_3 import conversions
 from a2a.server.agent_execution import AgentExecutor
@@ -43,6 +44,7 @@ from a2a.server.tasks import (
     PushNotificationConfigStore,
     TaskStore,
 )
+from a2a.utils.errors import UnsupportedOperationError
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -57,6 +59,17 @@ from .agent_card import ConstructionAgentCard
 from .auth import BearerAuthMiddleware, TokenVerifier, _set_current_auth, auth_from_call_context
 from .errors import TacoTaskError
 from .push import TacoPushNotificationSender
+from .swarm import (
+    Approval,
+    ApprovalRejected,
+    JobLimitError,
+    PendingApproval,
+    TaskScope,
+    _hash,
+    declare_swarm_extension,
+    enter_scope,
+    read_job_link,
+)
 from .types import (
     SERVED_PROTOCOL_VERSIONS,
     X_CONSTRUCTION_EXTENSION_URI,
@@ -238,6 +251,38 @@ async def _enqueue(event_queue: EventQueue, event: object) -> None:
         await event_queue.enqueue_event(event)  # type: ignore[arg-type]
 
 
+_STILL_RUNNING = "This task is still being worked on. Wait for it, or cancel it first."
+
+
+class _RequestHandler(LegacyRequestHandler):
+    """Refuses a message to a task whose handler is still running.
+
+    a2a-sdk would start the handler a second time for the same task. The first
+    run could then no longer be canceled, and an answer in it that waits for a
+    person could no longer be approved.
+    """
+
+    async def _refuse_if_running(self, params: Any, context: Any) -> None:
+        task_id = params.message.task_id
+        executor = cast(_TacoAgentExecutor, self.agent_executor)
+        # Asking the store first keeps "not yours" the same as "not found".
+        if (
+            task_id
+            and executor.is_running(task_id)
+            and await self.task_store.get(task_id, context) is not None
+        ):
+            raise UnsupportedOperationError(_STILL_RUNNING)
+
+    async def on_message_send(self, params: Any, context: Any) -> Any:
+        await self._refuse_if_running(params, context)
+        return await super().on_message_send(params, context)
+
+    async def on_message_send_stream(self, params: Any, context: Any) -> Any:
+        await self._refuse_if_running(params, context)
+        async for event in super().on_message_send_stream(params, context):
+            yield event
+
+
 class _TacoAgentExecutor(AgentExecutor):
     """Bridge between TACO task handlers and the A2A SDK AgentExecutor ABC."""
 
@@ -246,7 +291,12 @@ class _TacoAgentExecutor(AgentExecutor):
         self._streaming_handlers: dict[str, StreamingTaskHandler] = {}
         # Running handler jobs by task id, so cancel() can stop them.
         self._running: dict[str, asyncio.Future[None]] = {}
-        self._canceled: set[str] = set()
+        # Tasks being canceled, and whether cancel() has finished with them.
+        self._canceled: dict[str, asyncio.Event] = {}
+        # Swarm state of the running tasks: job limits, child tasks, approvals.
+        self._scopes: dict[str, TaskScope] = {}
+        self.agent_name = "agent"
+        self.name_subcontractors = False
 
     def _resolve_task_type(self, metadata: dict[str, Any] | None) -> str:
         """Determine task_type from request metadata, or auto-select sole handler."""
@@ -319,21 +369,34 @@ class _TacoAgentExecutor(AgentExecutor):
 
     # ------------------------------------------------------------------
 
+    def is_running(self, task_id: str) -> bool:
+        """Whether a handler is working on this task right now."""
+        return task_id in self._running
+
     async def execute(self, context, event_queue: EventQueue) -> None:
         """Run the handler for this task as a job :meth:`cancel` can stop."""
         task_id = context.task_id or str(uuid.uuid4())
+        if self.is_running(task_id):  # two messages at the same moment
+            raise UnsupportedOperationError(_STILL_RUNNING)
         work = asyncio.ensure_future(self._run(context, event_queue, task_id))
         self._running[task_id] = work
         try:
             await work
         except asyncio.CancelledError:
             work.cancel()
-            if task_id in self._canceled:
-                return  # cancel() already reported the task as canceled
+            reported = self._canceled.get(task_id)
+            if reported is not None:
+                # cancel() reports the task as canceled once its child tasks
+                # have stopped. Returning earlier would close the event queue.
+                await reported.wait()
+                return
             raise
         finally:
             self._running.pop(task_id, None)
-            self._canceled.discard(task_id)
+            scope = self._scopes.pop(task_id, None)
+            if scope is not None and not scope.canceling:
+                scope.abandon()  # a failed handler may leave some running
+            self._canceled.pop(task_id, None)
 
     async def _run(self, context, event_queue: EventQueue, task_id: str) -> None:
         """Dispatch to the registered TACO handler for this task type."""
@@ -351,6 +414,42 @@ class _TacoAgentExecutor(AgentExecutor):
             return
 
         input_data = self._extract_input(message) if message else {}
+
+        async def emit(state: TaskState, text: str) -> None:
+            await _enqueue(
+                event_queue,
+                TaskStatusUpdateEvent(
+                    task_id=task_id,
+                    context_id=context_id,
+                    status=TaskStatus(
+                        state=state,
+                        message=Message(
+                            role=Role.agent,
+                            parts=[make_text_part(text)],
+                            message_id=str(uuid.uuid4()),
+                        ),
+                    ),
+                    final=False,
+                ),
+            )
+
+        try:
+            link = read_job_link(metadata)
+            if link is not None and link.depth > link.max_depth:
+                raise JobLimitError(f"This job may be passed on {link.max_depth} times")
+        except TacoTaskError as exc:
+            await self._emit_failure(event_queue, task_id, context_id, str(exc))
+            return
+        scope = TaskScope(
+            agent=self.agent_name,
+            task_id=task_id,
+            link=link,
+            input_hash=_hash(input_data) if link else None,
+            emit=emit,
+            name_subcontractors=self.name_subcontractors,
+        )
+        self._scopes[task_id] = scope
+        enter_scope(scope)
 
         # Report the task as working before the handler runs. Without an
         # early event, return_immediately callers and streaming clients saw
@@ -383,10 +482,11 @@ class _TacoAgentExecutor(AgentExecutor):
         has_regular = task_type in self._handlers
         is_stream_request = _is_streaming_request(context)
         use_streaming = has_streaming and (is_stream_request or not has_regular)
+        scope.streaming = use_streaming
 
         if has_regular and not use_streaming:
             try:
-                artifact = await self._handlers[task_type](task, input_data)
+                artifact = scope.finish(await self._handlers[task_type](task, input_data))
                 await _enqueue(
                     event_queue,
                     TaskArtifactUpdateEvent(
@@ -437,9 +537,11 @@ class _TacoAgentExecutor(AgentExecutor):
                         TaskArtifactUpdateEvent(
                             task_id=task_id,
                             context_id=context_id,
-                            artifact=make_artifact(
-                                parts=collected_parts,
-                                name=f"{task_type}-stream-result",
+                            artifact=scope.finish(
+                                make_artifact(
+                                    parts=collected_parts,
+                                    name=f"{task_type}-stream-result",
+                                )
                             ),
                             append=False,
                         ),
@@ -458,22 +560,39 @@ class _TacoAgentExecutor(AgentExecutor):
             )
 
     async def cancel(self, context, event_queue: EventQueue) -> None:
-        """Stop the task's handler, if it is still running, and report it canceled."""
+        """Stop the task's handler and the tasks it started, and report it canceled.
+
+        The canceled status carries what happened to each child task, under
+        the ``x-swarm`` extension's metadata key.
+        """
         task_id = context.task_id or str(uuid.uuid4())
         context_id = context.context_id or str(uuid.uuid4())
         work = self._running.get(task_id)
+        scope = self._scopes.get(task_id)
+        reported = asyncio.Event()
+        report_metadata = None
         if work is not None and not work.done():
-            self._canceled.add(task_id)
+            self._canceled[task_id] = reported
+            if scope is not None:
+                scope.canceling = True
             work.cancel()
-        await _enqueue(
-            event_queue,
-            TaskStatusUpdateEvent(
-                task_id=task_id,
-                context_id=context_id,
-                status=TaskStatus(state=TaskState.canceled),
-                final=True,
-            ),
-        )
+        try:
+            if scope is not None and (scope.children or scope.sending or scope.unconfirmed):
+                report_metadata = scope.cancel_metadata(await scope.cancel_children())
+            elif scope is not None and scope.link is not None:
+                report_metadata = scope.cancel_metadata([])
+            await _enqueue(
+                event_queue,
+                TaskStatusUpdateEvent(
+                    task_id=task_id,
+                    context_id=context_id,
+                    status=TaskStatus(state=TaskState.canceled),
+                    metadata=report_metadata,
+                    final=True,
+                ),
+            )
+        finally:
+            reported.set()
 
 
 def _advertised_card(card: AgentCard, base_url: str) -> dict[str, Any]:
@@ -487,6 +606,8 @@ def _advertised_card(card: AgentCard, base_url: str) -> dict[str, Any]:
     the card itself are kept.
     """
     card = apply_construction_extension_declaration(card.model_copy(deep=True))
+    if card.x_construction is not None:  # a plain A2A card is served as it is
+        declare_swarm_extension(card)
     data = card.model_dump(mode="json", by_alias=True, exclude_none=True)
     url = data.get("url") or base_url
     data["url"] = url
@@ -529,6 +650,7 @@ class A2AServer:
         require_task_scope: bool = True,
         require_project_scope: bool | None = None,
         allow_private_push_urls: bool = False,
+        name_subcontractors: bool = False,
     ) -> None:
         """Create the server.
 
@@ -546,6 +668,11 @@ class A2AServer:
         (``taco:project:<id>:write``), or the request gets HTTP 403. Declare the scheme in the
         card's ``security_schemes`` / ``security`` so callers know to send it.
 
+        When a task is canceled, the caller learns what happened to each task
+        it had started (see :mod:`taco.swarm`). Subcontractors are left
+        unnamed, unless ``name_subcontractors`` is set. Only set it on an
+        agent whose callers are all from your own company.
+
         ``agent_card`` may be a :class:`ConstructionAgentCard`; it is
         converted with ``to_a2a()``.
         """
@@ -561,6 +688,8 @@ class A2AServer:
                 agent_card.name,
             )
         self._executor = _TacoAgentExecutor()
+        self._executor.agent_name = agent_card.name
+        self._executor.name_subcontractors = name_subcontractors
         self._start_time = time.monotonic()
         self._admin_auth_token = admin_auth_token
 
@@ -587,7 +716,7 @@ class A2AServer:
         url_filter = _HandledMissingUrlFilter()
         card_logger.addFilter(url_filter)
         try:
-            self._request_handler = LegacyRequestHandler(
+            self._request_handler = _RequestHandler(
                 agent_executor=self._executor,
                 task_store=self._task_store,
                 agent_card=self._a2a_card_pb,
@@ -733,6 +862,52 @@ class A2AServer:
         # The a2a-sdk request handler checks the protobuf card's capabilities
         # before accepting ``message/stream``, so it must be rebuilt too.
         self._sync_a2a_card()
+
+    # ------------------------------------------------------------------
+    # Approvals (see taco.swarm.request_approval)
+    # ------------------------------------------------------------------
+
+    def pending_approvals(self) -> list[PendingApproval]:
+        """Answers waiting for a person at this company."""
+        waiting = [s.pending for s in list(self._executor._scopes.values())]
+        return [p for p in waiting if p is not None and not p.decided]
+
+    def approve(self, task_id: str, *, person: str, content_hash: str) -> Approval:
+        """Let the waiting answer of ``task_id`` go out as binding.
+
+        Call this from your own tool, after *you* have checked who the person
+        is. ``content_hash`` is the one of the content they were shown, so an
+        approval never covers something they did not see.
+
+        Raises:
+            KeyError: Nothing is waiting for that task.
+            ValueError: No name, or a different content is waiting.
+        """
+        pending = self._waiting_for(task_id)
+        if not person.strip():
+            raise ValueError("an approval needs the name of a person")
+        if content_hash != pending.content_hash:
+            raise ValueError("a different content is waiting than the one that was shown")
+        approval = Approval(
+            person=person, content_hash=content_hash, approved_at=datetime.now(timezone.utc)
+        )
+        pending._decide(approval)
+        return approval
+
+    def reject(self, task_id: str, *, person: str, reason: str = "") -> None:
+        """Say no. The task fails and the caller sees that it was rejected.
+
+        ``person`` and ``reason`` go to this server's log, not to the caller.
+        """
+        pending = self._waiting_for(task_id)
+        logger.info("%s rejected the answer of task %s: %s", person, task_id, reason)
+        pending._decide(ApprovalRejected("The answer was not approved"))
+
+    def _waiting_for(self, task_id: str) -> PendingApproval:
+        for pending in self.pending_approvals():
+            if pending.task_id == task_id and not pending.decided:
+                return pending
+        raise KeyError(f"no answer is waiting for approval in task {task_id}")
 
     # ------------------------------------------------------------------
     # Health endpoint

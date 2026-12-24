@@ -430,6 +430,7 @@ class TacoClient:
         reference_task_ids: list[str] | None = None,
         return_immediately: bool = False,
         protocol: str = "0.3",
+        metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Build the common params dict for sending and streaming a message."""
         msg = make_message(
@@ -442,7 +443,7 @@ class TacoClient:
         v1 = protocol == "1.0"
         params: dict[str, Any] = {
             "message": _to_v1_message(message) if v1 else message,
-            "metadata": {"taskType": task_type},
+            "metadata": {**(metadata or {}), "taskType": task_type},
         }
         if return_immediately:
             # Tell the server not to wait for a terminal task state: v1's
@@ -459,6 +460,7 @@ class TacoClient:
         reference_task_ids: list[str] | None = None,
         return_immediately: bool = False,
         headers: dict[str, str] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> Task:
         """Send a message to the agent and return the resulting Task.
 
@@ -473,10 +475,19 @@ class TacoClient:
         caller plans to poll via :meth:`get_task` / :meth:`list_tasks`,
         or where progress is observed elsewhere (push notifications,
         the Monitor UI, an event bus).
+
+        ``metadata`` is sent with the request next to ``taskType``, for A2A
+        extensions that carry data there (key it by the extension's URI).
         """
         protocol = await self.wire_protocol()
         params = self._message_params(
-            task_type, input_data, context_id, reference_task_ids, return_immediately, protocol
+            task_type,
+            input_data,
+            context_id,
+            reference_task_ids,
+            return_immediately,
+            protocol,
+            metadata,
         )
         result = await self._call(protocol, "message/send", params, headers)
         return self._task_result(result, protocol)

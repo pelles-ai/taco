@@ -36,6 +36,11 @@
             }
           }
         }
+      },
+      {
+        "description": "Job limits, tree cancel, approvals and sources across agents",
+        "required": false,
+        "uri": "https://taco.construction/extensions/x-swarm/v1"
       }
     ],
     "streaming": false

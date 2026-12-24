@@ -152,7 +152,7 @@ converted, so callers see ``"state": "completed"`` either way.
 ### `send_message()`
 
 ```python
-async def send_message(self, task_type: 'str', input_data: 'dict[str, Any]', *, context_id: 'str | None' = None, reference_task_ids: 'list[str] | None' = None, return_immediately: 'bool' = False, headers: 'dict[str, str] | None' = None) -> 'Task'
+async def send_message(self, task_type: 'str', input_data: 'dict[str, Any]', *, context_id: 'str | None' = None, reference_task_ids: 'list[str] | None' = None, return_immediately: 'bool' = False, headers: 'dict[str, str] | None' = None, metadata: 'dict[str, Any] | None' = None) -> 'Task'
 ```
 
 Send a message to the agent and return the resulting Task.
@@ -168,6 +168,9 @@ terminal state. Useful for fire-and-forget workflows where the
 caller plans to poll via :meth:`get_task` / :meth:`list_tasks`,
 or where progress is observed elsewhere (push notifications,
 the Monitor UI, an event bus).
+
+``metadata`` is sent with the request next to ``taskType``, for A2A
+extensions that carry data there (key it by the extension's URI).
 
 ### `stream_message()`
 

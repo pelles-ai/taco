@@ -25,14 +25,25 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
 from .agent_card import ConstructionAgentCard
 from .auth import TokenVerifier
 from .server import A2AServer, StreamingTaskHandler, TaskHandler
-from .types import AgentCard, Task, TaskStore
+from .swarm import (
+    DEFAULT_MAX_DEPTH,
+    Approval,
+    Ask,
+    Basis,
+    FanOutResult,
+    Hop,
+    Peer,
+    PendingApproval,
+)
+from .swarm import fan_out as _fan_out
+from .types import AgentCard, Task, TaskStore, get_construction_ext
 
 if TYPE_CHECKING:
     from .client import TacoClient
@@ -84,6 +95,9 @@ class TacoAgent:
             ``headers=`` — never forward the caller's token.
         require_task_scope: With ``token_verifier``, require the
             ``taco:task:<taskType>`` scope (default ``True``).
+        name_subcontractors: Name subcontractors when a caller cancels a task
+            (see :class:`A2AServer`). Only for agents that your own company
+            alone can call.
         require_project_scope: With ``token_verifier``, require the token
             to cover the request data's ``projectId``. Defaults to the
             card's ``x-construction.security.projectScoped``.
@@ -105,6 +119,7 @@ class TacoAgent:
         token_verifier: TokenVerifier | None = None,
         require_task_scope: bool = True,
         require_project_scope: bool | None = None,
+        name_subcontractors: bool = False,
     ) -> None:
         if peer_protocol not in ("auto", "1.0", "0.3"):
             raise ValueError(f"peer_protocol must be one of auto, 1.0, 0.3, not {peer_protocol!r}")
@@ -119,6 +134,7 @@ class TacoAgent:
             token_verifier=token_verifier,
             require_task_scope=require_task_scope,
             require_project_scope=require_project_scope,
+            name_subcontractors=name_subcontractors,
         )
 
         # Peer communication (lazy imports to avoid requiring [client] extra)
@@ -229,9 +245,12 @@ class TacoAgent:
         return_immediately: bool = False,
         headers: dict[str, str] | None = None,
     ) -> Task:
-        """Send a message to whichever peer agent handles *task_type*.
+        """Send a message to the first peer agent that handles *task_type*.
 
-        Looks up the peer by skill ID/tag match, gets or creates a pooled
+        The request is not part of a job: it carries no limits, and canceling
+        your task does not cancel it. "First" is the order of ``peers=``; use :meth:`find_peers` and
+        :meth:`fan_out` to choose or to ask several. Looks up the peer by
+        skill ID/tag match, gets or creates a pooled
         :class:`TacoClient`, and calls ``send_message()``. When
         ``return_immediately`` is ``True``, the peer returns the Task as
         soon as it accepts the message rather than waiting for the
@@ -289,6 +308,99 @@ class TacoAgent:
             headers=headers,
         ):
             yield event
+
+    def find_peers(
+        self,
+        task_type: str,
+        *,
+        trade: str | None = None,
+        csi_division: str | None = None,
+        project_type: str | None = None,
+    ) -> list[Peer]:
+        """Every discovered peer that handles *task_type*, in the order of ``peers=``.
+
+        :meth:`send_to_peer` asks the first match. Use this to choose yourself
+        or to ask all of them with :meth:`fan_out`. Only the card's structured
+        fields are compared, never its name or description: that text is
+        written by the other company.
+        """
+        found = []
+        for url, card in self._peers_by_skill(task_type):
+            ext = get_construction_ext(card)
+            if trade is not None and (ext is None or ext.trade != trade):
+                continue
+            if csi_division is not None and (ext is None or csi_division not in ext.csi_divisions):
+                continue
+            if project_type is not None and (ext is None or project_type not in ext.project_types):
+                continue
+            found.append(Peer(url, card))
+        return found
+
+    async def fan_out(
+        self,
+        asks: Sequence[Ask],
+        *,
+        need: int | None = None,
+        deadline: float | None = None,
+        basis: Basis | None = None,
+        hop: Hop = "delegated",
+        max_depth: int = DEFAULT_MAX_DEPTH,
+        headers: dict[str, str] | None = None,
+    ) -> FanOutResult:
+        """Ask several agents at once and say exactly what came back.
+
+        Inside a handler, the requests become part of that handler's job: they
+        inherit its limits, and canceling the task cancels them too.
+
+        Args:
+            asks: One :class:`~taco.Ask` per request.
+            need: Stop once this many usable answers are in and cancel the
+                rest. By default, wait for all.
+            deadline: Seconds from now. Agents that have not answered by then
+                are canceled and listed as ``late``. A job's own deadline
+                applies when it is earlier.
+            basis: The document revisions to work from, such as
+                ``{"M-201": "4"}``. Pass a function to have answers checked
+                against the revisions that are current when they arrive;
+                outdated ones are listed as ``out-of-date``.
+            hop: ``"delegated"`` when the agents work on your behalf, inside
+                your limits. ``"subcontracted"`` when they are another company
+                working in its own name: they get a reference, the deadline
+                and the revisions, not your task ids or budget.
+            max_depth: How many times the job may be passed on.
+            headers: Sent with every request, for example credentials. Never
+                forward your caller's token.
+
+        Raises:
+            JobLimitError: The job may not be passed on again, or the budgets
+                in *asks* exceed this job's own.
+        """
+        return await _fan_out(
+            self,
+            asks,
+            need=need,
+            deadline=deadline,
+            basis=basis,
+            hop=hop,
+            max_depth=max_depth,
+            headers=headers,
+        )
+
+    # ------------------------------------------------------------------
+    # Approvals
+    # ------------------------------------------------------------------
+
+    def pending_approvals(self) -> list[PendingApproval]:
+        """Answers waiting for a person. See :func:`taco.request_approval`."""
+        return self._server.pending_approvals()
+
+    def approve(self, task_id: str, *, person: str, content_hash: str) -> Approval:
+        """Approve a waiting answer. See :meth:`A2AServer.approve`."""
+        return self._server.approve(task_id, person=person, content_hash=content_hash)
+
+    def reject(self, task_id: str, *, person: str, reason: str = "") -> None:
+        """Turn a waiting answer down. See :meth:`A2AServer.reject`."""
+        self._server.reject(task_id, person=person, reason=reason)
 
     # ------------------------------------------------------------------
     # Private helpers
@@ -362,24 +474,31 @@ class TacoAgent:
             raise ValueError(f"No peer agent found for task type: {task_type}")
         return found[0]
 
-    def _find_peer_by_skill(self, task_type: str) -> tuple[str, AgentCard] | None:
-        """Find the first peer with a skill for *task_type*.
+    def _peers_by_skill(self, task_type: str) -> list[tuple[str, AgentCard]]:
+        """Every peer with a skill for *task_type*, with the URL it was found at.
 
         Matches the skill's x-construction ``taskType``, its ``id`` or its
-        ``tags``. Returns ``(url, card)`` with the URL the peer was found at.
+        ``tags``. The order is that of ``peers=``. The registry's own order is
+        whoever answered discovery first, which changes from start to start.
         """
         if self._registry is None:
-            return None
-        for url, card in self._registry.entries():
-            for skill in card.skills:
-                xc = skill.x_construction
-                if (
-                    (xc is not None and xc.task_type == task_type)
-                    or skill.id == task_type
-                    or task_type in (skill.tags or [])
-                ):
-                    return url, card
-        return None
+            return []
+        listed = {url.rstrip("/"): n for n, url in enumerate(self._peer_urls)}
+        entries = sorted(self._registry.entries(), key=lambda e: listed.get(e[0], len(listed)))
+        return [
+            (url, card)
+            for url, card in entries
+            if any(
+                (s.x_construction is not None and s.x_construction.task_type == task_type)
+                or s.id == task_type
+                or task_type in (s.tags or [])
+                for s in card.skills
+            )
+        ]
+
+    def _find_peer_by_skill(self, task_type: str) -> tuple[str, AgentCard] | None:
+        """The first peer, in the order of ``peers=``, that handles *task_type*."""
+        return next(iter(self._peers_by_skill(task_type)), None)
 
     def _get_or_create_client(self, agent_url: str) -> TacoClient:
         """Return a pooled TacoClient, creating and instrumenting if needed."""

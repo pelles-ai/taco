@@ -125,7 +125,7 @@ OAuth 2.0 Token Exchange ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc86
 1. GC orchestrator authenticates to the auth server with `client_credentials`; receives a token scoped to `taco:trade:mechanical taco:project:PRJ-0042:write`.
 2. Before calling the mechanical estimating agent, the orchestrator exchanges its token for one scoped to `taco:task:estimate taco:project:PRJ-0042:write` (narrowed: no longer full trade scope, only the estimate task).
 3. Estimating agent validates the narrow token; executes the estimate; returns `estimate-v1`.
-4. If the estimating agent needs to call the supplier quote agent, it exchanges again: requests `taco:task:material-procurement taco:project:PRJ-0042:write`.
+4. If the estimating agent needs to call the supplier quote agent, it cannot use this token: `taco:task:material-procurement` is new authority, not a narrower form of `taco:task:estimate`. It authenticates to the supplier's auth server as its own company and requests `taco:task:material-procurement taco:project:PRJ-0042:write`.
 5. Each agent only ever holds authority for its own task, on this specific project.
 
 ```
