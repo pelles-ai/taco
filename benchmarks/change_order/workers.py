@@ -44,15 +44,33 @@ class ModelError(RuntimeError):
     """The model could not be reached or did not return usable JSON."""
 
 
+class NoReply(ModelError):
+    """The model could not be reached. Says nothing about how good it is."""
+
+
 @dataclass
 class ClaudeCLI:
-    """Runs ``claude -p`` with no tools, settings or memory. Needs a login."""
+    """Runs ``claude -p`` with no tools, settings or memory. Needs a login.
+
+    A call that brings no reply at all (no network, computer asleep) is made
+    again. A reply is never thrown away, however wrong it is.
+    """
 
     model: str
     timeout: float = 180.0
+    tries: int = 3
     limit: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(6))
 
     async def complete(self, system: str, user: str) -> tuple[str, Usage]:
+        for attempt in range(1, self.tries + 1):
+            try:
+                return await self._call(system, user)
+            except NoReply:
+                if attempt == self.tries:
+                    raise
+        raise AssertionError("unreachable")
+
+    async def _call(self, system: str, user: str) -> tuple[str, Usage]:
         command = [
             "claude", "-p", "--model", self.model, "--tools", "", "--setting-sources", "",
             "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
@@ -74,13 +92,13 @@ class ClaudeCLI:
                 except asyncio.TimeoutError:
                     process.kill()
                     await process.wait()
-                    raise ModelError(f"no reply within {self.timeout:.0f} s") from None
+                    raise NoReply(f"no reply within {self.timeout:.0f} s") from None
         try:
             reply = json.loads(out)
         except ValueError:
-            raise ModelError((err or out).decode(errors="replace")[:300]) from None
+            raise NoReply((err or out).decode(errors="replace")[:300]) from None
         if reply.get("is_error"):
-            raise ModelError(str(reply.get("result"))[:300])
+            raise NoReply(str(reply.get("result"))[:300])
         usage = reply.get("usage", {})
         tokens = sum(
             usage.get(k, 0)
@@ -229,12 +247,22 @@ class ModelWorker:
     def __init__(self, model: Model) -> None:
         self.model = model
         self.usage = Usage()
+        self.unreachable = False
+        """A call never got a reply, so this run says nothing about the model."""
+
+    async def complete(self, system: str, user: str) -> str:
+        try:
+            text, usage = await self.model.complete(system, user)
+        except NoReply:
+            self.unreachable = True
+            raise
+        self.usage.add(usage)
+        return text
 
     async def ask(self, system: str, user: str) -> dict[str, Any]:
         """One question, one JSON answer. Asks again once if the JSON is broken."""
         for attempt in (1, 2):
-            text, usage = await self.model.complete(system, user)
-            self.usage.add(usage)
+            text = await self.complete(system, user)
             try:
                 return read_json(text)
             except ModelError:

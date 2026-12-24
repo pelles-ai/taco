@@ -8,9 +8,17 @@ import pytest
 
 from change_order.arms import ARMS, run_arm, settle, supports
 from change_order.cases import TRADES, Impact, make_case, make_cases, project_delay
-from change_order.run import verdicts
+from change_order.run import read_log, verdicts
 from change_order.scoring import Answer, Message, count_leaks, mentions, score, summarize
-from change_order.workers import ModelError, ModelWorker, Scripted, Usage, price_part, read_json
+from change_order.workers import (
+    ModelError,
+    ModelWorker,
+    NoReply,
+    Scripted,
+    Usage,
+    price_part,
+    read_json,
+)
 
 
 def truth_as_answer(case, **changes):
@@ -209,6 +217,29 @@ async def test_a_model_that_never_returns_json_is_an_error():
 
     result = score(make_case(4), await run_arm("all-files", make_case(4), ModelWorker(Mute())))
     assert not result.solved and "ModelError" in result.error
+
+
+async def test_a_lost_connection_is_not_a_wrong_answer():
+    class Offline:
+        async def complete(self, system, user):
+            raise NoReply("no network")
+
+    for arm in ("all-files", "free-text", "typed-rounds"):
+        result = score(make_case(4), await run_arm(arm, make_case(4), ModelWorker(Offline())))
+        assert result.interrupted and not result.solved, arm
+
+
+def test_the_log_continues_a_run_and_repeats_interrupted_ones(tmp_path):
+    log = tmp_path / "runs.jsonl"
+    row = score(make_case(4), Answer({})).as_dict()
+    lines = [
+        {"worker": "m", "arm": "typed-once", "repeat": 0, **row},
+        {"worker": "m", "arm": "typed-rounds", "repeat": 0, **row, "interrupted": True},
+        {"worker": "other", "arm": "all-files", "repeat": 0, **row},
+    ]
+    log.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    assert list(read_log(log, "m")) == [("typed-once", row["case"], 0)]
+    assert read_log(None, "m") == {}
 
 
 def test_read_json_takes_the_last_object():

@@ -61,34 +61,58 @@ def verdicts(summaries: dict[str, dict[str, Any]], repeats: int) -> list[dict[st
     return results
 
 
+def read_log(path: Path | None, worker: str) -> dict[tuple[str, str, int], Score]:
+    """Runs already made. Interrupted ones are left out, so they are made again."""
+    done = {}
+    for line in path.read_text().splitlines() if path and path.exists() else []:
+        row = json.loads(line)
+        key = row.pop("arm"), row["case"], row.pop("repeat")
+        if row.pop("worker") == worker and not row["interrupted"]:
+            done[key] = Score(**row)
+    return done
+
+
 async def quality(args: argparse.Namespace) -> dict[str, Any]:
     model = ClaudeCLI(args.model) if args.model else None
     arms = [a for a in args.arms if supports(a, ModelWorker(model) if model else Scripted())]
     cases = make_cases(args.cases, start=args.start)
     gate = asyncio.Semaphore(args.parallel)
-    spent = 0.0
+    done = read_log(args.log, args.model or "scripted")
+    spent = sum(s.cost_usd for s in done.values())
 
     if model:  # fail now, not after a hundred identical errors
         await model.complete("Answer with the word ok.", "ok?")
 
-    async def one(arm: str, case: Case) -> Score | None:
+    async def one(arm: str, case: Case, repeat: int) -> Score | None:
         nonlocal spent
+        if (arm, case.id, repeat) in done:
+            return done[arm, case.id, repeat]
         async with gate:
             if args.max_usd is not None and spent >= args.max_usd:
                 return None
             answer = await run_arm(arm, case, ModelWorker(model) if model else Scripted())
             spent += answer.cost_usd
             result = score(case, answer)
-            print(
-                f"  {arm:15} {case.id:22} {'solved' if result.solved else 'missed'}",
-                file=sys.stderr,
-            )
+            word = "solved" if result.solved else "missed"
+            if result.interrupted:
+                word = f"interrupted, not counted ({result.error})"
+            print(f"  {arm:15} {case.id:22} {word}", file=sys.stderr)
+            if args.log:
+                row = {"worker": args.model or "scripted", "arm": arm, "repeat": repeat}
+                with args.log.open("a") as log:
+                    log.write(json.dumps({**row, **result.as_dict()}) + "\n")
             return result
 
-    jobs = [(arm, case) for _ in range(args.repeats) for case in cases for arm in arms]
-    scores = await asyncio.gather(*(one(arm, case) for arm, case in jobs))
+    jobs = [(arm, case, n) for n in range(args.repeats) for case in cases for arm in arms]
+    scores = await asyncio.gather(*(one(*job) for job in jobs))
+    interrupted = sum(s is not None and s.interrupted for s in scores)
     by_arm = {
-        arm: [s for (a, _), s in zip(jobs, scores, strict=True) if a == arm and s] for arm in arms
+        arm: [
+            s
+            for (a, _, _), s in zip(jobs, scores, strict=True)
+            if a == arm and s and not s.interrupted
+        ]
+        for arm in arms
     }
     skipped = sum(s is None for s in scores)
     summaries = {arm: summarize(s) for arm, s in by_arm.items() if s}
@@ -98,8 +122,11 @@ async def quality(args: argparse.Namespace) -> dict[str, Any]:
         "cases": args.cases,
         "repeats": args.repeats,
         "skippedForBudget": skipped,
+        "interrupted": interrupted,
         "summary": summaries,
-        "marks": verdicts(summaries, args.repeats) if model and not skipped else [],
+        "marks": verdicts(summaries, args.repeats)
+        if model and not skipped and not interrupted
+        else [],
         "runs": {arm: [s.as_dict() for s in rows] for arm, rows in by_arm.items()},
     }
 
@@ -133,6 +160,11 @@ def print_quality(report: dict[str, Any]) -> None:
         print(
             f"\n{report['skippedForBudget']} runs were skipped at the spending limit: no verdict."
         )
+    if report["interrupted"]:
+        print(
+            f"\n{report['interrupted']} runs were interrupted and are not counted: no verdict. "
+            "Run the same command again with --log to make up for them."
+        )
     for mark in report["marks"]:
         word = {True: "met", False: "MISSED", None: "no data"}[mark["passed"]]
         note = "" if mark["enoughData"] else " (too few runs to count)"
@@ -161,6 +193,7 @@ def main() -> None:
     q.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
     q.add_argument("--parallel", type=int, default=4, help="cases running at once")
     q.add_argument("--max-usd", type=float, help="start no new run after spending this much")
+    q.add_argument("--log", type=Path, help="save each run here and continue from it next time")
     s = commands.add_parser("show", help="print one case and its answer")
     s.add_argument("case", type=int)
     for p in (f, q):

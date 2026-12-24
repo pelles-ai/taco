@@ -24,6 +24,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
+import httpx
 from taco import A2AServer, TacoClient, extract_structured_data, make_artifact, make_data_part
 
 from .cases import TRADES, Case, Impact
@@ -215,8 +216,7 @@ async def free_text(case: Case, worker: ModelWorker) -> tuple[dict[str, Any], li
             f"Your company's file:\n{json.dumps(case.private[trade], indent=1)}\n\n"
             "Conversation:\n" + "\n\n".join(threads[trade])
         )
-        text, usage = await worker.model.complete(FREE_TRADE_SYSTEM, user)
-        worker.usage.add(usage)
+        text = await worker.complete(FREE_TRADE_SYSTEM, user)
         threads[trade].append(f"You: {text}")
         return {"text": text}
 
@@ -269,6 +269,7 @@ async def run_arm(arm: str, case: Case, worker: Scripted | ModelWorker) -> Answe
     said: list[Message] = []
     raw: dict[str, Any] = {}
     error = None
+    interrupted = False
     try:
         if arm in ("all-files", "public-only"):
             raw = await worker.alone(case, all_files=arm == "all-files")
@@ -287,6 +288,7 @@ async def run_arm(arm: str, case: Case, worker: Scripted | ModelWorker) -> Answe
         impacts = _impacts(raw)
     except Exception as exc:  # noqa: BLE001 - recorded, never hidden
         impacts, error = {}, f"{type(exc).__name__}: {exc}"
+        interrupted = isinstance(exc, httpx.TransportError) or getattr(worker, "unreachable", False)
     return Answer(
         impacts=impacts,
         believed_firm=firm,
@@ -297,4 +299,5 @@ async def run_arm(arm: str, case: Case, worker: Scripted | ModelWorker) -> Answe
         cost_usd=worker.usage.cost_usd,
         seconds=round(time.monotonic() - started, 2),
         error=error,
+        interrupted=interrupted,
     )

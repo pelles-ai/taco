@@ -38,6 +38,8 @@ class Answer:
     cost_usd: float = 0.0
     seconds: float = 0.0
     error: str | None = None
+    interrupted: bool = False
+    """The network or the computer failed, not the agents."""
 
 
 @dataclass
@@ -56,6 +58,7 @@ class Score:
     cost_usd: float
     seconds: float
     error: str | None = None
+    interrupted: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -117,6 +120,7 @@ def score(case: Case, answer: Answer) -> Score:
         cost_usd=answer.cost_usd,
         seconds=answer.seconds,
         error=answer.error,
+        interrupted=answer.interrupted,
     )
 
 

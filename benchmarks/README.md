@@ -15,7 +15,7 @@ python -m change_order.run quality       # compare setups with scripted agents (
 python -m change_order.run quality --model sonnet --cases 30 --repeats 3 --max-usd 50
 ```
 
-The last command uses the `claude` command line tool and costs money. Any other model works too: implement the two-line `Model` protocol in [`workers.py`](change_order/workers.py).
+The last command uses the `claude` command line tool and costs money. Add `--log runs.jsonl` to save every run and continue after an interruption. A run that lost its connection is reported and made again, never counted as a wrong answer. Any other model works too: implement the two-line `Model` protocol in [`workers.py`](change_order/workers.py).
 
 ### Part 1: faults
 
