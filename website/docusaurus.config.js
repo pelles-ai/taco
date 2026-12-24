@@ -185,7 +185,18 @@ const config = {
     ],
   ],
 
-  plugins: ['./plugins/taco-spec'],
+  plugins: [
+    './plugins/taco-spec',
+    [
+      '@docusaurus/plugin-client-redirects',
+      /** @type {import('@docusaurus/plugin-client-redirects').Options} */
+      ({
+        // No doc lives at /docs itself, but people type it. Keep this on the
+        // first page of the sidebar.
+        redirects: [{from: '/docs', to: '/docs/why-taco'}],
+      }),
+    ],
+  ],
 
   themes: [
     [
