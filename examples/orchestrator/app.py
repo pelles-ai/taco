@@ -58,6 +58,10 @@ AGENT_URLS: list[str] = list(
 DISCOVERY_TIMEOUT = httpx.Timeout(10.0)
 # LLM-backed tasks can take minutes; the estimator may also wait on the supplier.
 TASK_TIMEOUT = httpx.Timeout(300.0, connect=5.0)
+# The agents (uvicorn) close a connection after 5 idle seconds, which is also
+# httpx's default for reusing one. Stop reusing earlier, so that a request
+# never goes out on a connection that is being closed.
+HTTP_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=1.0)
 ADMIN_TIMEOUT = 10.0
 MAX_LOG_ENTRIES = 200
 MAX_LOGGED_BODY_BYTES = 256 * 1024
@@ -150,8 +154,10 @@ async def _log_exchange(response: httpx.Response) -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     hooks = {"response": [_log_exchange]}
     async with (
-        httpx.AsyncClient(timeout=DISCOVERY_TIMEOUT, event_hooks=hooks) as discovery,
-        httpx.AsyncClient(timeout=TASK_TIMEOUT, event_hooks=hooks) as tasks,
+        httpx.AsyncClient(
+            timeout=DISCOVERY_TIMEOUT, limits=HTTP_LIMITS, event_hooks=hooks
+        ) as discovery,
+        httpx.AsyncClient(timeout=TASK_TIMEOUT, limits=HTTP_LIMITS, event_hooks=hooks) as tasks,
     ):
         app.state.discovery_client = discovery
         app.state.task_client = tasks

@@ -11,6 +11,11 @@ been dated yet) as that version's GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+- **Requests to an agent no longer fail now and then after a few idle seconds.** `TacoClient`, and so `TacoAgent`'s calls to peers, reused a connection that had been idle for up to 5 seconds. That is also when an agent running on uvicorn closes one, so a request sent at that moment could fail with `httpx.ReadError` or `httpx.RemoteProtocolError`. A connection is now reused only within 1 second. If you pass your own `http_client`, set `limits=httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=1.0)` on it.
+
+## [0.8.0] — 2026-12-24
+
 ### Changed
 - **`TacoClient` speaks A2A v1 to agents that list it.** `protocol` now defaults to `"auto"` (it was `"0.3"`), and so does `TacoAgent(peer_protocol=...)`. The client reads the agent card once, on its first call, and uses v1 when the card lists an A2A v1 JSON-RPC interface at the agent's endpoint, as TACO agents from 0.7 do. It speaks v0.3 to every other agent, and when the card cannot be read. Results do not change: methods return the same `taco.types` models and `stream_message` the same events in either version. This is step 5 of [ADR-0010](https://taco-protocol.com/docs/decisions/negotiate-v1-wire-format).
 

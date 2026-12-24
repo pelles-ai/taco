@@ -17,13 +17,18 @@ Call another TACO agent over A2A. Async HTTP, JSON-RPC and streaming, push notif
 ## `TacoClient`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L262)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L268)
 
 Async client for sending tasks to a TACO-compatible agent.
 
 ``headers`` are sent on every request (for example an
 ``Authorization`` header for an agent that requires a token);
 per-call ``headers`` arguments are merged on top of them.
+
+``http_client`` shares one ``httpx.AsyncClient`` between clients. Create it
+with a ``keepalive_expiry`` shorter than the agent's keep-alive timeout, as
+``TacoClient`` does for its own (1 second): with httpx's default of 5
+seconds, a request can fail because the agent is closing the connection.
 
 ``protocol`` picks the A2A wire version (ADR-0010):
 
@@ -202,7 +207,7 @@ again on the next call.
 ## `TacoClientError`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L127)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L133)
 
 Base exception for TACO client errors.
 
@@ -216,7 +221,7 @@ TacoClientError(*args)
 ## `RpcError`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L131)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L137)
 
 *Extends:* `TacoClientError`
 
@@ -232,7 +237,7 @@ RpcError(code: 'int', message: 'str', data: 'Any' = None) -> 'None'
 ## `ProtocolVersionError`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L141)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L147)
 
 *Extends:* `RpcError`
 
@@ -253,7 +258,7 @@ ProtocolVersionError(code: 'int', message: 'str', data: 'Any' = None, *, protoco
 ## `MessageReplyError`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L167)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/client.py#L173)
 
 *Extends:* `TacoClientError`
 

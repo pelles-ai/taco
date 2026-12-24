@@ -43,6 +43,12 @@ A2A_PROTOCOL_VERSION = "0.3"
 # a2a-sdk client does.
 EXTENSION_HEADERS = ("A2A-Extensions", "X-A2A-Extensions")
 
+# Reuse a connection only if it was idle for at most a second. httpx's default
+# is 5 seconds, which is also when uvicorn closes an idle connection (gunicorn
+# does after 2), so a request sent at that moment could go out on a connection
+# the server was closing and fail. The other two values are httpx's defaults.
+_HTTP_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=1.0)
+
 #: Values for ``TacoClient(protocol=...)``. ``"0.3"`` and ``"1.0"`` pick the
 #: A2A wire version; ``"auto"`` reads the agent card and uses v1 when the card
 #: lists a v1 JSON-RPC interface at the agent's endpoint (ADR-0010).
@@ -266,6 +272,11 @@ class TacoClient:
     ``Authorization`` header for an agent that requires a token);
     per-call ``headers`` arguments are merged on top of them.
 
+    ``http_client`` shares one ``httpx.AsyncClient`` between clients. Create it
+    with a ``keepalive_expiry`` shorter than the agent's keep-alive timeout, as
+    ``TacoClient`` does for its own (1 second): with httpx's default of 5
+    seconds, a request can fail because the agent is closing the connection.
+
     ``protocol`` picks the A2A wire version (ADR-0010):
 
     - ``"auto"`` (the default since 0.8) reads the agent card (fetched once,
@@ -295,7 +306,7 @@ class TacoClient:
         self.agent_url = agent_url.rstrip("/")
         self.protocol = _check_protocol(protocol)
         self._owns_client = http_client is None
-        self._client = http_client or httpx.AsyncClient(timeout=timeout)
+        self._client = http_client or httpx.AsyncClient(timeout=timeout, limits=_HTTP_LIMITS)
         self._agent_card: AgentCard | None = None
         self._card_unavailable = False
         self._default_headers = dict(headers or {})

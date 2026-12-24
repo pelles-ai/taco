@@ -307,7 +307,7 @@ async with TacoClient(agent_url="http://localhost:8001") as client:
 |-----------|---------|-------------|
 | `agent_url` | (required) | Agent base URL |
 | `timeout` | `120.0` | HTTP timeout in seconds |
-| `http_client` | `None` | Optional shared `httpx.AsyncClient` |
+| `http_client` | `None` | Optional shared `httpx.AsyncClient`. Give it a `keepalive_expiry` shorter than the agent's keep-alive timeout, for example `limits=httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=1.0)` |
 | `headers` | `None` | Headers sent on every request, for example `{"Authorization": "Bearer ..."}`. Per-call `headers=` are merged on top. |
 | `protocol` | `"auto"` | A2A wire version: `"auto"` to use v1 when the agent card lists it, `"1.0"` or `"0.3"`. See [Protocol versions](#protocol-versions). |
 
