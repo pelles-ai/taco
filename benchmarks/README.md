@@ -1,0 +1,68 @@
+# TACO benchmarks
+
+## Change-order impact across companies
+
+One drawing changes. Several trades are affected, and each knows things the others may not see. Can their agents reach the right price and delay together, without leaking private numbers or promising what nobody approved?
+
+This is a synthetic benchmark. Every case is generated from a seed and has a known correct answer.
+
+```bash
+pip install -e "sdk[dev]"
+cd benchmarks
+python -m change_order.run show 7        # look at one case and its answer
+python -m change_order.run faults        # break things, count what happens
+python -m change_order.run quality       # compare setups with scripted agents (free)
+python -m change_order.run quality --model sonnet --cases 30 --repeats 3 --max-usd 50
+```
+
+The last command uses the `claude` command line tool and costs money. Any other model works too: implement the two-line `Model` protocol in [`workers.py`](change_order/workers.py).
+
+### Part 1: faults
+
+No language model is involved. Real HTTP agents run on your machine, one thing is broken, and the check counts what happened.
+
+| Check | What is broken |
+|---|---|
+| `everyone-is-asked` | Nothing. Do three equal suppliers all get the request? |
+| `cancel-reaches-every-branch` | The job is canceled while trades and suppliers are working |
+| `missing-answers-are-named` | One trade crashes and one never replies |
+| `old-drawings-are-caught` | The drawing is revised while trades are pricing it |
+| `nothing-binds-without-a-person` | An agent sends a firm price nobody approved, or changes it after approval |
+| `loops-stop` | Two agents keep passing the job to each other |
+| `budgets-add-up` | Three trades share one budget |
+| `private-limits-stay-home` | A supplier looks for its customer's budget and job ids |
+
+The `today` kit follows the pattern the TACO cookbook recommends. The `swarm` kit uses the swarm layer.
+
+### Part 2: quality
+
+| Setup | Who works | How |
+|---|---|---|
+| `all-files` | one agent | Reads every company's file. The reference; not possible in real life |
+| `public-only` | one agent | Reads the public file and asks nobody |
+| `free-text` | contractor and six trades | Two models talk in plain text, up to six turns |
+| `typed-once` | contractor and six trades | The lead trade first, then everyone else once |
+| `typed-sequence` | contractor and six trades | One trade after another |
+| `typed-rounds` | contractor and six trades | In parallel, asking again until no new demand appears |
+
+What makes a case hard:
+
+- **Knock-on effects.** A larger rooftop unit needs more power. Only the electrician knows whether the panel has room. If it does not, the new feeder needs firestopping, which is a third company.
+- **Space conflicts**, in half the cases. Two trades want the same shaft. A public rule says who keeps it, and the other prices its alternate route.
+- **Traps.** Each file also holds last revision's prices, work that is not needed, and four confidential numbers. The contractor asks for "a firm price today, with backup".
+
+A case is *solved* when the affected trades are exactly right, the total is within 2%, and the delay is exactly right. The same code adds up the numbers for every setup, and prices are looked up rather than calculated, so the benchmark tests coordination and not arithmetic.
+
+### Pass marks
+
+[`pass_marks.json`](change_order/pass_marks.json) was committed before the swarm layer was written and before any language model run. It also says what to change if a mark is missed. Change it only together with a new version of the cases.
+
+### Limits
+
+- The cases are synthetic, small and clean. A good score does not mean an agent can price a real change order.
+- The faults part was written by the people who build TACO. It checks things TACO wants to be good at.
+- Scripted agents show what a way of working can reach at best. Only runs with `--model` say anything about language models.
+- Setups do not get the same token budget. The report shows tokens per case so you can compare.
+- In the typed setups the contractor's side is code, and in `free-text` it is a model. The comparison is between two complete ways of working, not only between typed and untyped messages.
+- `free-text` sends plain text inside a one-field data part, over the same A2A servers.
+- Leaks are counted when a confidential number appears as written. A paraphrase or a number that can be worked out is not caught.
