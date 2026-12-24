@@ -17,7 +17,7 @@ Run a TACO-compatible A2A server. Register typed handlers per task type, fail ta
 ## `A2AServer`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L630)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L636)
 
 Reusable FastAPI application implementing the A2A protocol.
 
@@ -47,7 +47,8 @@ were shown. Every request has a new one, so an old decision never
 applies to a later request.
 
 Raises:
-    KeyError: That request is not waiting (any more).
+    KeyError: That request is not waiting (any more), or somebody
+        else decided it first.
     ValueError: No name.
 
 ### `pending_approvals()`

@@ -13,7 +13,7 @@ The format follows the [Michael Nygard ADR template](https://github.com/joelpark
 ## Status legend
 
 - **Accepted** — the decision is in effect and reflected in the current SDK
-- **Proposed** — under discussion, not yet implemented
+- **Proposed** — under discussion. It may already ship, marked as experimental
 - **Superseded** — replaced by a later ADR (linked)
 - **Deprecated** — no longer in effect; documented for historical reasoning
 

@@ -25,7 +25,7 @@ Add one optional A2A extension, `https://taco.construction/extensions/x-swarm/v1
 2. **Two kinds of hop.** *Delegated* work is done on the caller's behalf, inside the caller's limits. *Subcontracted* work is done by another company in its own name: it gets a reference, the deadline and the revisions, and never the caller's task ids or budget.
 3. **Cancel reaches the whole tree** and reports each branch as stopped, already finished, or could not be stopped. A branch that may have started counts as could not be stopped. By default the caller only learns whether everything stopped. The agent's owner can turn on a report with names; what the caller says about itself does not matter.
 4. **Code joins the answers, not a model.** `fan_out` returns who answered and, by name, who is missing, late, out of date or not approved.
-5. **Nothing binds without a person.** Every answer is information unless it says otherwise. A firm offer needs an approval that names a person and the hash of the exact content. Approval is a local call at the answering company; no A2A message can give it.
+5. **Nothing binds without a person.** Every answer is information unless it says otherwise. A firm offer needs an approval that names a person and the hash of the exact content. The hash has [one written form](../jobs-across-companies#the-content-hash) that any language can repeat. Approval is a local call at the answering company; no A2A message can give it.
 6. **Every answer says what it was based on**: the agent, the document revisions and a hash of the input.
 
 ## Alternatives considered
@@ -67,4 +67,6 @@ This stays inside [what TACO is](../scope): it defines what agents say to each o
 
 ## How we will judge it
 
-The benchmark's [pass marks](https://github.com/pelles-ai/taco/blob/main/benchmarks/change_order/pass_marks.json) were committed before this layer was written. The fault checks are the first half. The second half compares ways of working with real language models and has not been run yet. This ADR should not be accepted before it has.
+The benchmark's [pass marks](https://github.com/pelles-ai/taco/blob/main/benchmarks/change_order/pass_marks.json) were committed before this layer was written. The fault checks are the first half, and they pass. The second half compares ways of working with real language models. So far there are only small practice runs, described in [ADR-0012](./coordinate-in-code). They show no better answers from typed messages.
+
+This ADR should not be accepted before the second half has been run in full. Until then the layer ships as experimental: it is optional, the Python methods may change in a minor version, and what is already sent under the extension URI keeps its meaning.

@@ -8,8 +8,8 @@ sidebar_position: 7
 
 A drawing changes. The general contractor's agent asks six trades, and two of them ask their suppliers. This page shows how to run such a job so that it can be stopped, stays inside its limits and never commits a company by accident.
 
-:::note Proposed
-This is an optional A2A extension, [`x-swarm`](./decisions/swarm-layer). It is new and may still change. Agents that do not know it keep working.
+:::note Experimental
+This is an optional A2A extension, [`x-swarm`](./decisions/swarm-layer). The Python methods may still change in a minor version. Agents that do not know the extension keep working.
 :::
 
 ## Ask several agents
@@ -34,12 +34,12 @@ for reply in result.not_usable:   # nobody goes missing silently
     print(reply.peer.name, reply.state, reply.reason)
 ```
 
-`result.complete` says whether everyone answered. Pass `need=3` to stop after three usable answers.
+`result.complete` says whether everyone you asked answered. An agent that was down when yours started is not in `find_peers` yet: `agent.missing_peers` lists those addresses, and your agent keeps trying them. Pass `need=3` to stop after three usable answers.
 
 | State | Meaning |
 |---|---|
 | `answered` | Use it |
-| `failed` | The agent said no, broke, or could not be reached. In [rounds](#ask-in-rounds) also: its answer did not pass your check |
+| `failed` | The agent said no, broke, could not be reached, or sent something that cannot be read. In [rounds](#ask-in-rounds) also: its answer did not pass your check |
 | `late` | No answer before the deadline |
 | `waiting-for-approval` | The deadline came while a person there was still deciding |
 | `out-of-date` | Based on a revision that is no longer current |
@@ -177,11 +177,13 @@ The task waits in A2A's `auth-required` state. Your own tool shows the person wh
 
 ```python
 for item in agent.pending_approvals():
-    show(item.artifact, item.reason)
-
-agent.approve(item.approval_id, person="Priya Nair")
-agent.reject(item.approval_id, person="Priya Nair", reason="margin too low")  # reason stays with you
+    if ask_person(item.artifact, item.reason):
+        agent.approve(item.approval_id, person="Priya Nair")
+    else:  # the reason stays with you
+        agent.reject(item.approval_id, person="Priya Nair", reason="margin too low")
 ```
+
+The first decision counts. A second one raises `KeyError`.
 
 - The approval covers exactly what was shown, including the name and description. If the handler changes any of it afterwards, the task fails.
 - `request_approval` does not work in a streaming handler, because its parts have already been sent.
@@ -201,6 +203,17 @@ return with_basis(artifact, {"M-201": "3"})
 ```
 
 The server adds the agent's name itself. If you pass on an answer you got from a supplier, the supplier's name and source are removed first.
+
+## In a script
+
+A served agent finishes its cancels when it shuts down. A script that uses `fan_out` without serving the agent has to wait for them itself, or late agents may keep working:
+
+```python
+try:
+    result = await agent.fan_out(asks, deadline=60)
+finally:
+    await agent.close()
+```
 
 ## Limits of this version
 
@@ -239,7 +252,27 @@ For agents that do not use the Python SDK. Everything is optional and lives in `
 }
 ```
 
-`contentHash` is the SHA-256 of the artifact's parts as JSON: sorted keys, no spaces, whole numbers written without a decimal point, and part metadata left out.
+Read an `outcome` you do not know as `could-not-stop`: a later version may add some.
+
+### The content hash
+
+`contentHash` is `sha256:` and the SHA-256, in lowercase hex, of a JSON array with one object per part, in order:
+
+| Part | Object |
+|---|---|
+| Text | `text` |
+| Data | `data` |
+| File | `url` or `raw` (base64), and `filename` and `mediaType` when they are set |
+
+These are the field names of A2A v1. An agent that speaks v0.3 uses them too. Leave out everything else, such as `kind`, the part's metadata and the `mediaType` of a text or data part. Write the array in the canonical form of [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) and encode it as UTF-8. In that form keys are sorted, there are no spaces, and numbers look as they do in JavaScript. `null` values inside `data` stay. `inputHash` is made the same way from the request's data.
+
+To check your code, this array:
+
+```json
+[{"text":"Prix ferme: 41 000 €"},{"data":{"huge":1e+21,"note":null,"rate":0.000001,"tiny":1e-7,"total":41000}},{"filename":"quote.pdf","mediaType":"application/pdf","url":"https://trade.example/quote.pdf"}]
+```
+
+has the hash `sha256:4dafd0064fbcdd0d435ba3d5cbf1b1c608026e4b570f353962ec09354b7437b5`.
 
 An agent must refuse a job whose `depth` is above its `maxDepth` or whose `maxDepth` is above 32, and must not pass on a higher `maxDepth`, a later `deadline` or a larger `budget` than it was given.
 

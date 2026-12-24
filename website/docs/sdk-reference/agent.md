@@ -17,7 +17,7 @@ this MDX by hand.
 ## `TacoAgent`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L57)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L60)
 
 A TACO agent that can both receive and send A2A requests.
 
@@ -84,6 +84,18 @@ def approve(self, approval_id: 'str', *, person: 'str') -> 'Approval'
 ```
 
 Approve a waiting answer. See :meth:`A2AServer.approve`.
+
+### `close()`
+
+```python
+async def close(self, timeout: 'float' = 5.0) -> 'None'
+```
+
+Finish canceling late agents, then close the connections to peers.
+
+The server does this when it shuts down. Call it yourself at the end
+of a script that uses :meth:`fan_out` or :meth:`coordinate` without
+serving the agent; otherwise agents that were late may keep working.
 
 ### `coordinate()`
 
@@ -182,6 +194,9 @@ Every discovered peer that handles *task_type*, in the order of ``peers=``.
 or to ask all of them with :meth:`fan_out`. Only the card's structured
 fields are compared, never its name or description: that text is
 written by the other company.
+
+A peer that has not answered yet is not in the list, whatever it does.
+Check :attr:`missing_peers` when everybody has to be asked.
 
 ### `pending_approvals()`
 
