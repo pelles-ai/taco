@@ -85,7 +85,7 @@ function Abilities() {
     <section className="sheet" id="agent">
       <div className="container">
         <SheetHead
-          title="What your agent can do on day one."
+          title="What can your agent do on day one?"
           lede="Four abilities, each one a short Python file that runs as it is. The standard is plain JSON over HTTP, so an agent in any language can join."
         />
         <div className="able">
@@ -151,7 +151,7 @@ function GetOn() {
   return (
     <section className="sheet" id="start">
       <div className="container">
-        <SheetHead title="Three steps to its first job." />
+        <SheetHead title="Three steps to its first job" />
         <ol className="steps">
           <li className="step">
             <h3 className="step__title">Hand over the prompt</h3>
@@ -244,18 +244,18 @@ function Checks() {
   const {today, swarm} = faults.kits;
   const count = (kit) => kit.filter((c) => c.passed).length;
   return (
-    <section className="sheet" id="checks">
+    <section className="sheet sheet--night" id="checks">
       <div className="container checks">
         <SheetHead
-          title="Eight ways a shared job goes wrong."
-          lede="We broke each one on purpose, with real agents over HTTP. Left: agents that simply ask each other, the way our own cookbook showed it. Right: the same agents with TACO’s shared jobs."
+          title="Eight ways a shared job goes wrong"
+          lede="We broke each one on purpose, with real agents over HTTP. First with agents that simply ask each other, the way our own cookbook showed it. Then with the same agents on a TACO shared job."
         />
         <table className="checks__table">
           <thead>
             <tr>
               <th scope="col">What has to hold</th>
               <th scope="col">Just asking</th>
-              <th scope="col">Shared job</th>
+              <th scope="col">TACO shared job</th>
             </tr>
           </thead>
           <tbody>
@@ -332,7 +332,7 @@ function Partners() {
   return (
     <section className="sheet" id="who">
       <div className="container partners">
-        <SheetHead title="Who it can work with." />
+        <SheetHead title="Who can it work with?" />
         <dl className="partners__list">
           {partners.map((p) => (
             <div key={p.who}>
@@ -418,7 +418,7 @@ function Questions() {
   return (
     <section className="sheet" id="questions">
       <div className="container faq">
-        <SheetHead title="Fair questions." />
+        <SheetHead title="Fair questions" />
         <div>
           {questions.map((x) => (
             <details className="faq__item" key={x.q}>

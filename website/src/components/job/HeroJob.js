@@ -2,7 +2,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {useColorMode} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 
-import {NAMES, RUNS, SDK, TRADES, duration, eventTime, money, needText, stateAt, yourAgent} from '@site/src/lib/job';
+import {NAMES, RUNS, TRADES, duration, eventTime, money, needText, stateAt, yourAgent} from '@site/src/lib/job';
 import Transport from './Transport';
 import useJobClock, {reducedMotion} from './useJobClock';
 
@@ -22,6 +22,27 @@ const STORY = [
 ];
 const LAST = `What looked like ${money(FIRST_COST)} for one company is ${money(FINAL_COST)} across six.`;
 
+/** These two stand to the left of what they name. */
+const LEFT = ['electrical', 'plumbing'];
+
+/**
+ * Where each label stands around the building, and which of its sides the
+ * leader line leaves from. ``b`` is the outline of the building.
+ */
+function placeLabels(b, room) {
+  const w = b.right - b.left;
+  const h = b.bottom - b.top;
+  const column = b.right + 20;
+  return {
+    electrical: {right: b.left + w * 0.17, top: b.top - 26, width: 170},
+    mechanical: {left: b.left + w * 0.7, top: b.top - 20, width: 190},
+    structural: {left: column, top: b.top + h * 0.26, width: room - column},
+    architectural: {left: column, top: b.top + h * 0.48, width: room - column},
+    'fire-protection': {left: column, top: b.top + h * 0.7, width: room - column},
+    plumbing: {right: b.left + w * 0.255, top: b.bottom - 53, width: 150},
+  };
+}
+
 function Label({id, yours, deciding, agent, asks, refs}) {
   const open = asks.find((a) => a.to === id && !a.firm);
   const last = agent.work[agent.work.length - 1];
@@ -31,7 +52,10 @@ function Label({id, yours, deciding, agent, asks, refs}) {
       ref={(el) => {
         refs.current[id] = el;
       }}
-      className={`pin pin--${id} ${shown ? 'pin--shown' : ''} ${yours ? 'pin--yours' : ''} ${open ? 'pin--open' : ''}`}>
+      className={`pin pin--${id} ${shown ? 'pin--shown' : ''} ${yours ? 'pin--yours' : ''} ${LEFT.includes(id) ? 'pin--left' : ''} ${open ? 'pin--open' : ''}`}>
+      <svg className="pin__leader" aria-hidden="true">
+        <polyline />
+      </svg>
       <div className="pin__note">
         <span className="pin__name">{yours ? 'Your agent' : NAMES[id]}</span>
         {deciding ? (
@@ -125,20 +149,42 @@ export default function HeroJob() {
     let gone = false;
     const turn = eventTime(RUN, 'your-turn');
     let observer;
+    let places = null;
     const load = async () => {
       const {createBuilding, supported} = await import('./building');
       if (gone) return;
       if (!supported()) throw new Error('This browser has no WebGL 2');
       building.current = createBuilding(canvas.current, {
-        onLabels(spots) {
-          for (const [id, [x, y]] of Object.entries(spots)) {
+        onLabels(spots, sprinkler, outline) {
+          // On a phone the labels stay on the drawing: there is no room around it.
+          const around = window.innerWidth > 640;
+          if (around && !places) {
+            places = placeLabels(outline(), box.current.getBoundingClientRect().right - canvas.current.getBoundingClientRect().left);
+          }
+          for (const id of TRADES) {
             const el = labels.current[id];
-            if (el) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+            if (!el) continue;
+            const [x, y] = around && id === 'fire-protection' ? sprinkler : spots[id];
+            el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+            if (!around) continue;
+            const at = places[id];
+            const toLeft = LEFT.includes(id);
+            const dx = (toLeft ? at.right : at.left) - x;
+            const dy = at.top - y;
+            const shelf = toLeft ? 14 : -14;
+            el.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+            el.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+            el.style.setProperty('--room', `${Math.floor(at.width)}px`);
+            el.querySelector('polyline').setAttribute(
+              'points',
+              `${dx.toFixed(1)},${(dy + 11).toFixed(1)} ${(dx + shelf).toFixed(1)},${(dy + 11).toFixed(1)} 0,0`,
+            );
           }
         },
       });
       observer = new ResizeObserver(() => {
         building.current?.resize();
+        places = null;
         setYaw((v) => v + 1e-9); // draw again at the new size
       });
       observer.observe(canvas.current);
@@ -257,8 +303,7 @@ export default function HeroJob() {
         <Transport clock={controls} end={length} marks={[...rounds, turn]} label="the recorded job" />
       </div>
       <p className="job__source">
-        A real recording: nine agents talking over HTTP with taco-agent {SDK}. The agents are short scripts, the prices are
-        made up, and no AI model is involved.{' '}
+        Recorded from nine scripted agents talking over HTTP. The prices are made up.{' '}
         <a href="https://github.com/pelles-ai/taco/blob/main/website/scripts/record-job.py" target="_blank" rel="noopener noreferrer">
           Record it yourself
         </a>

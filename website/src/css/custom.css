@@ -536,6 +536,10 @@ h1, h2 {
    Navbar version badge and announcement bar
    ============================================================ */
 
+.header-github-link svg {
+  display: block;
+}
+
 .navbar__version-badge {
   font-family: var(--taco-font-mono);
   font-size: 0.72rem;
@@ -1670,33 +1674,44 @@ h1, h2 {
   margin: 1.25rem 0 2rem;
 }
 
-.sgraph__scroll {
-  overflow-x: auto;
-  border: 1px solid var(--taco-line-2);
+.sgraph__frame {
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--taco-ink);
   background: var(--taco-card);
-  background-image:
-    linear-gradient(var(--taco-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--taco-grid) 1px, transparent 1px);
-  background-size: 30px 30px;
 }
 
 .sgraph__svg {
   display: block;
   width: 100%;
-  min-width: 640px;
   height: auto;
+}
+
+.sgraph__svg.sgraph__svg--tall {
+  display: none;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+@media (max-width: 640px) {
+  .sgraph__svg.sgraph__svg--wide {
+    display: none;
+  }
+
+  .sgraph__svg.sgraph__svg--tall {
+    display: block;
+  }
 }
 
 .sgraph__box {
   fill: var(--taco-card);
   stroke: var(--taco-ink);
-  stroke-width: 1.25;
+  stroke-width: 2;
 }
 
 .sgraph__node:hover .sgraph__box,
 .sgraph__node:focus-visible .sgraph__box {
   stroke: var(--taco-gold);
-  stroke-width: 2;
+  stroke-width: 3.5;
 }
 
 .sgraph__node:focus-visible {
@@ -1711,15 +1726,15 @@ h1, h2 {
 }
 
 .sgraph__via {
-  font-family: var(--taco-font-mono);
-  font-size: 9.5px;
-  fill: var(--taco-gold-ink);
+  font-family: var(--taco-font-body);
+  font-size: 12px;
+  fill: var(--taco-ink-2);
 }
 
 .sgraph__edge {
   fill: none;
   stroke: var(--taco-ink-3);
-  stroke-width: 1.4;
+  stroke-width: 1.8;
 }
 
 .sgraph__edge--source {
@@ -1731,11 +1746,9 @@ h1, h2 {
 }
 
 .sgraph__source {
-  font-family: var(--taco-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  fill: var(--taco-ink-3);
+  font-family: var(--taco-font-body);
+  font-size: 13px;
+  fill: var(--taco-ink-2);
 }
 
 .sgraph__caption {
