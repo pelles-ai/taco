@@ -1366,11 +1366,6 @@ button.node:not(:disabled):hover {
     row-gap: 1.5rem;
   }
 
-  .stack {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.75rem;
-  }
-
   .checks__table {
     grid-row: auto;
     grid-column: 1;
