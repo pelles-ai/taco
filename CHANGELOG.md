@@ -27,6 +27,11 @@ been dated yet) as that version's GitHub release notes.
 - A message to a task whose handler is still running is refused with JSON-RPC `-32004`. It used to start the handler a second time for the same task, and the first run could then no longer be canceled. Messages to a task that waits for input work as before.
 - Agent cards with `x-construction` also declare the `x-swarm` extension.
 
+## [0.8.1] — 2026-12-24
+
+### Fixed
+- **Requests to an agent no longer fail now and then after a few idle seconds.** `TacoClient`, and so `TacoAgent`'s calls to peers, reused a connection that had been idle for up to 5 seconds. That is also when an agent running on uvicorn closes one, so a request sent at that moment could fail with `httpx.ReadError` or `httpx.RemoteProtocolError`. A connection is now reused only within 1 second. If you pass your own `http_client`, set `limits=httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=1.0)` on it.
+
 ## [0.8.0] — 2026-12-24
 
 ### Changed
