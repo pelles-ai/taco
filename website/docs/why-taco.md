@@ -34,6 +34,7 @@ A2A is domain-agnostic by design. TACO fills the gap:
 | Task semantics | Freeform strings | **Typed task types** (takeoff, estimate, rfi-generation, ...) |
 | Data interchange | Unstructured artifacts | **Typed schemas** (bom-v1, rfi-v1, estimate-v1, schedule-v1, ...) |
 | Security scopes | Generic OAuth | **Construction-scoped** (taco:trade:mechanical, taco:project:PRJ-0042:write) |
+| Several agents on one job | Left to each agent | **[Shared jobs](/docs/jobs-across-companies)**: rounds, limits, cancel and approvals (experimental) |
 | Registry | Not defined | **Trade-aware registry** with trust tiers |
 
 Every TACO agent is a valid A2A agent. Zero lock-in — you can always drop back to raw A2A.
@@ -68,4 +69,5 @@ TACO turns construction AI from a collection of isolated tools into a connected 
 - [Quick Start](/docs/getting-started/quick-start) — run a TACO agent in under 2 minutes
 - [Build a custom agent](/docs/getting-started/build-agent) — define trades, schemas, and handlers
 - [Agent-to-agent communication](/docs/getting-started/multi-agent) — connect agents with peer discovery
+- [Jobs across companies](/docs/jobs-across-companies): ask several agents, in rounds, with a person approving what binds
 - [CLI Reference](/docs/cli) — interact with agents from the terminal

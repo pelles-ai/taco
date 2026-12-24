@@ -56,12 +56,37 @@ const TASK_TYPE_COUNT = countTaskTypes();
 const SCHEMA_COUNT = countSchemas();
 
 const SITE_DESCRIPTION =
-  'TACO is the open standard that lets construction AI agents hand work to each other: typed task types, typed data schemas and discovery by trade and CSI division, on top of the A2A protocol.';
+  'TACO is the open standard that lets AI agents from different construction companies work one job together: shared task types and data schemas, discovery by trade, and jobs with rounds, limits, cancel and human approval, on top of the A2A protocol.';
+
+/**
+ * Fonts. The @font-face rules are written into the page rather than the
+ * stylesheet: webpack gives files named in CSS a hashed copy, so the browser
+ * would download the preloaded file and then the same font again.
+ */
+const FONTS = [
+  {family: 'Archivo', file: '/fonts/archivo-variable.woff2', weight: '100 900', stretch: '62% 125%'},
+  {family: 'Inter', file: '/fonts/inter-variable.woff2', weight: '400 800'},
+  {family: 'JetBrains Mono', file: '/fonts/jetbrains-mono-variable.woff2', weight: '400 600'},
+];
+const FONT_FACES = FONTS.map(
+  ({family, file, weight, stretch}) =>
+    `@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};${stretch ? `font-stretch:${stretch};` : ''}font-display:swap;src:url('${file}') format('woff2')}`,
+).join('');
+
+/** The GitHub code theme, with the three colors that are too pale to read darkened. */
+const READABLE = {'#e3116c': '#bf0f5b', '#999988': '#67675a', '#36acaa': '#16706e'};
+const lightCode = {
+  ...prismThemes.github,
+  styles: prismThemes.github.styles.map((rule) => ({
+    ...rule,
+    style: {...rule.style, ...(READABLE[rule.style.color] && {color: READABLE[rule.style.color]})},
+  })),
+};
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'TACO',
-  tagline: 'One vocabulary for every construction agent',
+  tagline: 'One change. Every trade answers.',
   favicon: 'img/favicon.ico',
 
   customFields: {
@@ -100,42 +125,17 @@ const config = {
   },
 
   headTags: [
-    {
+    ...FONTS.map(({file}) => ({
       tagName: 'link',
-      attributes: {
-        rel: 'preload',
-        href: '/fonts/archivo-variable.woff2',
-        as: 'font',
-        type: 'font/woff2',
-        crossorigin: 'anonymous',
-      },
-    },
-    {
-      tagName: 'link',
-      attributes: {
-        rel: 'preload',
-        href: '/fonts/inter-variable.woff2',
-        as: 'font',
-        type: 'font/woff2',
-        crossorigin: 'anonymous',
-      },
-    },
-    {
-      tagName: 'link',
-      attributes: {
-        rel: 'preload',
-        href: '/fonts/jetbrains-mono-variable.woff2',
-        as: 'font',
-        type: 'font/woff2',
-        crossorigin: 'anonymous',
-      },
-    },
+      attributes: {rel: 'preload', href: file, as: 'font', type: 'font/woff2', crossorigin: 'anonymous'},
+    })),
+    {tagName: 'style', attributes: {}, innerHTML: FONT_FACES},
     {
       tagName: 'meta',
       attributes: {
         name: 'keywords',
         content:
-          'construction, AI, agent, A2A, protocol, agent-to-agent, open standard, construction technology, BIM, takeoff, estimating, RFI, CSI division',
+          'construction, AI, agent, A2A, protocol, agent-to-agent, open standard, construction technology, BIM, takeoff, estimating, RFI, change order, multi-agent, agent swarm, CSI division',
       },
     },
     {
@@ -179,7 +179,7 @@ const config = {
           onInlineAuthors: 'ignore',
         },
         theme: {
-          customCss: './src/css/custom.css',
+          customCss: ['./src/css/custom.css', './src/css/job.css'],
         },
       }),
     ],
@@ -226,8 +226,8 @@ const config = {
         {property: 'og:description', content: SITE_DESCRIPTION},
       ],
       announcementBar: {
-        id: 'active_development_0_3',
-        content: `TACO ${PROTOCOL_VERSION} is an open standard in active development. <a href="https://github.com/pelles-ai/taco">Star the repo</a> and help write the schemas.`,
+        id: 'shared_jobs_0_9',
+        content: `New in TACO 0.9: agents from several companies can work one job together. <a href="/docs/jobs-across-companies">Read the guide</a>`,
         isCloseable: true,
       },
       colorMode: {
@@ -246,6 +246,11 @@ const config = {
             sidebarId: 'docsSidebar',
             position: 'left',
             label: 'Docs',
+          },
+          {
+            to: '/docs/jobs-across-companies',
+            label: 'Shared jobs',
+            position: 'left',
           },
           {
             to: '/docs/sdk',
@@ -295,6 +300,7 @@ const config = {
               {label: 'Why TACO?', to: '/docs/why-taco'},
               {label: 'Introduction', to: '/docs/intro'},
               {label: 'Build your first agent', to: '/docs/getting-started/build-agent'},
+              {label: 'Jobs across companies', to: '/docs/jobs-across-companies'},
               {label: 'Task types', to: '/docs/task-types'},
               {label: 'Data schemas', to: '/docs/schemas/'},
             ],
@@ -334,7 +340,7 @@ const config = {
         copyright: `Copyright ${new Date().getFullYear()} Pelles. Built on the A2A protocol (Linux Foundation). Apache 2.0.`,
       },
       prism: {
-        theme: prismThemes.github,
+        theme: lightCode,
         darkTheme: prismThemes.dracula,
         additionalLanguages: ['bash', 'json', 'python'],
       },
