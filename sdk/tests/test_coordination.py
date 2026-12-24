@@ -241,7 +241,8 @@ class TestRounds:
 
     async def test_nothing_to_ask(self, net):
         got = await net.add("boss", fine).coordinate(lambda _: [])
-        assert got.complete and (got.rounds, got.replies) == (0, [])
+        assert got.stopped == "settled" and (got.rounds, got.replies) == (0, [])
+        assert not got.complete, "a total of nothing must not look finished"
 
 
 class TestProblems:

@@ -802,6 +802,9 @@ class FanOutResult:
 
     replies: list[Reply]
     needed: int
+    missing_peers: list[str] = field(default_factory=list)
+    """Addresses in ``peers=`` that had never answered when this started. What
+    those agents do is not known, so nobody could decide to ask them."""
 
     @property
     def answers(self) -> list[Reply]:
@@ -814,7 +817,12 @@ class FanOutResult:
 
     @property
     def complete(self) -> bool:
-        return len(self.answers) >= self.needed
+        """Everyone who was asked answered, or as many as were needed.
+
+        False when nobody was asked. It says nothing about agents that were
+        never asked: look at :attr:`missing_peers` too.
+        """
+        return bool(self.answers) and len(self.answers) >= self.needed
 
 
 Basis = Mapping[str, str] | Callable[[], Mapping[str, str]]
@@ -840,13 +848,16 @@ async def fan_out(
     needed = len(asks) if need is None else need
     if deadline is not None and deadline <= 0:
         raise ValueError("deadline is in seconds from now and must be positive")
+    missing = agent.missing_peers
+    if not asks:
+        logger.warning("Nobody was asked, so the result is not complete")
     scope = _scope.get() or TaskScope(agent=agent.agent_card.name)
     read_basis = basis if callable(basis) else lambda: basis or {}
     links = _links(scope, asks, deadline, dict(read_basis()), hop, max_depth, job_ref)
     wait = _seconds_left(links[0].deadline) if links else None
     if wait == 0:  # do not start work nobody can use
         late = [Reply(ask, "late", reason="the deadline had already passed") for ask in asks]
-        return FanOutResult(late, needed)
+        return FanOutResult(late, needed, missing)
     started: list[_Child | _Outgoing] = []
     waiting: set[int] = set()
 
@@ -929,7 +940,7 @@ async def fan_out(
     # A revision may have changed while the last answers came in.
     for job, reply in replies.items():
         judge(reply, jobs[job][1])
-    return FanOutResult([replies[job] for job in order], needed)
+    return FanOutResult([replies[job] for job in order], needed, missing)
 
 
 def _answered(replies: Mapping[Any, Reply]) -> int:

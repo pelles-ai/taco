@@ -48,7 +48,7 @@ A common path is to define your own internal schemas and your own internal agent
 | | Homegrown | TACO |
 |---|-----------|------|
 | **Time to first agent** | Weeks to define schemas, run a working group, write the SDK | Two minutes ([Quick Start](/docs/getting-started/quick-start)) |
-| **Schema review** | Your team | Community + spec working group |
+| **Schema review** | Your team | In the open, on GitHub |
 | **Cross-org interop** | Requires you to publish + market your spec | Already public, already aligned with A2A |
 | **Maintenance** | Yours forever | Shared |
 | **Best for** | Truly novel domains | Construction |

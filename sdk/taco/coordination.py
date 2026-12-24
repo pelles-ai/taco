@@ -10,10 +10,10 @@ plain function of the answers so far (ADR-0012)::
 
     def questions(answers: list[Reply]) -> list[Ask]:
         if not any(reply.data.get("needsPower") for reply in answers):
-            return [Ask(mechanical, "change-order", change)]
+            return [Ask(mechanical, "change-order-analysis", change)]
         return [
-            Ask(mechanical, "change-order", change),
-            Ask(electrical, "change-order", {**change, "newLoad": True}),
+            Ask(mechanical, "change-order-analysis", change),
+            Ask(electrical, "change-order-analysis", {**change, "newLoad": True}),
         ]
 
     result = await agent.coordinate(questions, hop="subcontracted", deadline=600)
@@ -28,7 +28,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic_core import to_jsonable_python
@@ -74,6 +74,9 @@ class Coordination:
     rounds: int
     requests: int
     """How many requests were sent in all rounds together."""
+    missing_peers: list[str] = field(default_factory=list)
+    """Addresses in ``peers=`` that had never answered when this started. What
+    those agents do is not known, so nobody could decide to ask them."""
 
     @property
     def answers(self) -> list[Reply]:
@@ -87,8 +90,12 @@ class Coordination:
 
     @property
     def complete(self) -> bool:
-        """The answers fit together and nobody is missing."""
-        return self.stopped == "settled" and not self.not_usable
+        """The answers fit together and nobody who was asked is missing.
+
+        False when nobody was asked. It says nothing about agents that were
+        never asked: look at :attr:`missing_peers` too.
+        """
+        return self.stopped == "settled" and bool(self.replies) and not self.not_usable
 
 
 _CUT_OFF = ("late", "waiting-for-approval")
@@ -148,6 +155,7 @@ async def coordinate(
     read_basis = basis if callable(basis) else lambda: basis or {}
     end = None if deadline is None else time.monotonic() + deadline
     job = current_job()
+    missing = agent.missing_peers
 
     def seconds_left() -> float | None:
         limits = [_seconds_left(job.deadline) if job else None]
@@ -235,4 +243,6 @@ async def coordinate(
             replies.append(replace(known.last, state="out-of-date", reason=reason))
         else:
             replies.append(known.last)
-    return Coordination(replies, stopped, rounds, requests)
+    if not replies:
+        logger.warning("Nobody was asked, so the result is not complete")
+    return Coordination(replies, stopped, rounds, requests, missing)

@@ -16,7 +16,7 @@ The shortest version: **TACO is a construction-specific ontology layer on top of
 - **A discovery model for construction agents.** Agent Cards declare trade, CSI divisions, project types, task types, and platform integrations, and carry a registry-assigned trust tier; the reference `AgentRegistry` filters by trade, task type, CSI division, and project type.
 - **A security model that respects construction's multi-organization reality.** Trade-, task-, project-, and CSI-scoped OAuth tokens; mandatory Token Exchange between agents from different organizations.
 - **A reference Python SDK.** `taco-agent` on PyPI. Server, client, registry, CLI, monitor UI.
-- **Apache 2.0, open governance.** Spec lives in [a public repo](https://github.com/pelles-ai/taco). Decisions go through Architecture Decision Records.
+- **Apache 2.0, developed in public.** The spec lives in [a public repo](https://github.com/pelles-ai/taco), and decisions are written down as Architecture Decision Records. Pelles started TACO and maintains it today. There is no independent governing body yet.
 
 ## What TACO isn't
 
