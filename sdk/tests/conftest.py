@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import signal
 import socket
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
 
+from taco import swarm as swarm_module
 from taco._compat import make_artifact, make_data_part
 from taco.server import A2AServer
 from taco.types import (
@@ -21,6 +23,8 @@ from taco.types import (
     SkillConstructionExt,
     Task,
 )
+
+from ._network import Network
 
 
 @pytest.fixture()
@@ -131,3 +135,29 @@ async def _serve_live(app: Any) -> AsyncIterator[str]:
 def live_server():
     """Factory: ``async with live_server(app) as base_url: ...``."""
     return _serve_live
+
+
+@pytest.fixture(params=["1.0", "0.3"])
+async def net(request: pytest.FixtureRequest) -> AsyncIterator[Network]:
+    """Agents without ports, once per A2A version."""
+    network = Network(request.param)
+    yield network
+    for _ in range(200):  # let background cancels end before the loop closes
+        if not swarm_module._background:
+            break
+        await asyncio.sleep(0.01)
+    await network.http.aclose()
+
+
+@pytest.fixture(autouse=True)
+def signal_handlers() -> Iterator[None]:
+    """Two uvicorn servers that overlap leave a stopped one as the handler.
+
+    sse-starlette looks there to see whether the process is ending, and would
+    cut off every stream in the tests that follow.
+    """
+    signals = (signal.SIGINT, signal.SIGTERM)
+    before = [signal.getsignal(s) for s in signals]
+    yield
+    for number, handler in zip(signals, before, strict=True):
+        signal.signal(number, handler)

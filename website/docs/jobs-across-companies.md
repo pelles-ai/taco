@@ -1,0 +1,281 @@
+---
+title: Jobs across companies
+description: Ask several agents at once, cancel the whole job, keep every branch inside its limits, and make sure nothing binds your company without a person's approval.
+sidebar_position: 7
+---
+
+# Jobs across companies
+
+A drawing changes. The general contractor's agent asks six trades, and two of them ask their suppliers. This page shows how to run such a job so that it can be stopped, stays inside its limits and never commits a company by accident.
+
+:::note Experimental
+This is an optional A2A extension, [`x-swarm`](./decisions/swarm-layer). The Python methods may still change in a minor version. Agents that do not know the extension keep working.
+:::
+
+## Ask several agents
+
+```python
+from taco import Ask, TacoAgent
+
+agent = TacoAgent(card, peers=["https://mech.example/", "https://elec.example/"])
+
+# In a handler, or any time after the agent has started and found its peers:
+trades = agent.find_peers("change-order")  # every match, in the order of peers=
+result = await agent.fan_out(
+    [Ask(peer, "change-order", change) for peer in trades],
+    deadline=60,                  # seconds; late agents are canceled
+    basis={"M-201": "4"},         # the drawing revision to work from
+    hop="subcontracted",          # they are other companies
+)
+
+for reply in result.answers:
+    print(reply.peer.name, reply.data)
+for reply in result.not_usable:   # nobody goes missing silently
+    print(reply.peer.name, reply.state, reply.reason)
+```
+
+`result.complete` says whether everyone you asked answered. An agent that was down when yours started is not in `find_peers` yet: `agent.missing_peers` lists those addresses, and your agent keeps trying them. Pass `need=3` to stop after three usable answers.
+
+| State | Meaning |
+|---|---|
+| `answered` | Use it |
+| `failed` | The agent said no, broke, could not be reached, or sent something that cannot be read. In [rounds](#ask-in-rounds) also: its answer did not pass your check |
+| `late` | No answer before the deadline |
+| `waiting-for-approval` | The deadline came while a person there was still deciding |
+| `out-of-date` | Based on a revision that is no longer current |
+| `not-approved` | Claims to be binding, but no person approved this content |
+| `not-needed` | Enough others had answered |
+| `not-asked` | Only in [rounds](#ask-in-rounds): they ended before this question was sent |
+
+Drawings can change while agents work. Pass a function, `basis=lambda: register.current()`, and each answer is checked against the revisions that are current when it arrives.
+
+## Ask in rounds
+
+Often one answer changes the next question. Mechanical needs more power, so electrical has to be asked, and the new feeder's room needs a drain. `coordinate` asks again until nothing changes. You write one function: given the answers so far, what should everyone be asked?
+
+```python
+from pydantic import BaseModel
+from taco import Ask
+
+class Need(BaseModel):
+    trade: str
+    kind: str
+    amount: float
+
+class Impact(BaseModel):
+    cost: float
+    needs: list[Need] = []
+
+trades = {peer.trade: peer for peer in agent.find_peers("change-order")}  # one per trade
+lead = trades["mechanical"]                     # fails here if nobody does mechanical
+
+def check(reply):
+    for need in Impact.model_validate(reply.data).needs:
+        if need.trade not in trades:
+            raise ValueError(f"no agent for {need.trade}")
+
+def questions(answers):
+    needs = {trade: [] for trade in trades}
+    for reply in answers:                       # empty the first time
+        for need in Impact.model_validate(reply.data).needs:
+            needs[need.trade].append({"kind": need.kind, "amount": need.amount})
+    return [
+        Ask(peer, "change-order", {"change": change, "needs": needs[trade]})
+        for trade, peer in trades.items()
+        if peer is lead or needs[trade]
+    ]
+
+result = await agent.coordinate(
+    questions,
+    check=check,
+    hop="subcontracted",
+    basis={"M-201": "4"},
+    deadline=600,          # seconds for all rounds together
+    round_deadline=120,    # one silent agent cannot use up all of it
+)
+if result.complete:
+    total = sum(reply.data["cost"] for reply in result.answers)
+```
+
+- Return **every** question that should stand now, not only the new ones. TACO sends the ones that changed.
+- Leave an agent out, and its question and its answer are dropped.
+- `check` runs on each new answer. If it raises, that agent counts as `failed` and the others go on. An error in `questions` ends the whole job, so let `check` cover everything that `questions` relies on.
+- Always set a deadline. Without one, a silent agent holds the round open for good.
+- Build the same question the same way every time. A list in another order counts as a change.
+- Each answer comes from another company. Pass on the fields a trade needs, never the whole answer: it may hold a price the others should not see, or text that tries to instruct their agents.
+- Ask for proposals while rounds are running, and for firm offers once the result is complete. Otherwise a person has to approve every new version.
+
+`result.stopped` says how it ended:
+
+| Stopped | Meaning |
+|---|---|
+| `settled` | No question was left to ask |
+| `in-circles` | The same set of questions came up again |
+| `out-of-rounds` | `max_rounds` (10 by default) was reached |
+| `out-of-time` | The deadline passed |
+| `out-of-budget` | The next round does not fit this job's budget |
+
+Use a total only when `result.complete` is true: it settled and nobody who was asked is missing. It cannot know about a trade you never asked, which is why the example refuses a need nobody can take. `result.not_usable` names the rest and why. Here `out-of-date` also covers an answer whose question changed later without being asked again.
+
+An agent that fails or is late is not asked again while its question and the drawing revisions stay the same.
+
+## Delegated or subcontracted
+
+Choose per request. The difference is what the other agent learns.
+
+| It gets | `delegated` | `subcontracted` |
+|---|---|---|
+| Deadline, revisions, how many more times the job may be passed on | yes | yes |
+| Your task ids | yes | no, only an opaque reference |
+| Your budget for this branch | yes | no |
+
+Use `delegated` for agents that work for you, and `subcontracted` for another company.
+
+## Stay inside your limits
+
+```python
+from taco import Budget, Cost, current_job
+
+async def price_change(task, data):
+    job = current_job()      # None when the caller sent no job
+    if job and job.budget:
+        slices = job.budget.split(len(suppliers))
+```
+
+A budget is what a branch may spend on doing the work, not the price of the work. When your job has one, every `Ask` needs its own slice, and slices that add up to more than you have raise `JobLimitError`. Deadlines and depth are passed on for you and only get tighter. The depth limit is also what ends a loop between two agents.
+
+## Cancel the whole job
+
+Cancel the task you started. Every request made with `fan_out` inside its handler is canceled too, all the way down.
+
+```python
+from taco import get_all_stopped, get_cancel_report
+
+task = await client.cancel_task(task_id)
+print(get_all_stopped(task))          # True, False, or None when it does not say
+for branch in get_cancel_report(task) or []:
+    print(branch.agent, branch.outcome, branch.all_stopped)
+```
+
+The outcome is `stopped`, `already-finished` or `could-not-stop`. `all_stopped` is `None` when the agent does not say what happened below it.
+
+By default a caller only learns whether everything stopped, so it cannot find out who your agents and suppliers are. The report with names needs `TacoAgent(share_cancel_report=True)`. Set that only on agents that nobody outside your company can call. A request made with `send_to_peer` is not part of the job and is not canceled.
+
+## Nothing binds without a person
+
+Every answer is `information` unless it says otherwise. To send a firm price, ask for approval in the handler:
+
+```python
+from taco import request_approval
+
+async def quote(task, data):
+    artifact = build_quote(data)
+    return await request_approval(artifact, commitment="firm-offer")
+```
+
+The task waits in A2A's `auth-required` state. Your own tool shows the person what is waiting and passes on their decision:
+
+```python
+for item in agent.pending_approvals():
+    if ask_person(item.artifact, item.reason):
+        agent.approve(item.approval_id, person="Priya Nair")
+    else:  # the reason stays with you
+        agent.reject(item.approval_id, person="Priya Nair", reason="margin too low")
+```
+
+The first decision counts. A second one raises `KeyError`.
+
+- The approval covers exactly what was shown, including the name and description. If the handler changes any of it afterwards, the task fails.
+- `request_approval` does not work in a streaming handler, because its parts have already been sent.
+- No A2A message can approve anything. Put `approve` behind your own login, and check who the person is.
+- The receiving side reads it with `reply.commitment` and `reply.approval.person`.
+
+An approval is the other company's statement. It is not signed, and TACO does not say whether it is legally binding.
+
+## Say what an answer was based on
+
+Answers inside a job carry the agent's name, the revisions it was asked to use and a hash of its input: `reply.source`. If your agent really used something else, say so:
+
+```python
+from taco import with_basis
+
+return with_basis(artifact, {"M-201": "3"})
+```
+
+The server adds the agent's name itself. If you pass on an answer you got from a supplier, the supplier's name and source are removed first.
+
+## In a script
+
+A served agent finishes its cancels when it shuts down. A script that uses `fan_out` without serving the agent has to wait for them itself, or late agents may keep working:
+
+```python
+try:
+    result = await agent.fan_out(asks, deadline=60)
+finally:
+    await agent.close()
+```
+
+## Limits of this version
+
+- Pending approvals and running jobs are kept in memory. A restart loses them.
+- Another company's agent can ignore a budget or a cancel. You will see `could-not-stop`, or a late answer.
+- Credentials are up to you: give each request its own with `Ask(..., headers={...})`. Never pass on your caller's token ([security](./security#token-delegation)).
+
+## On the wire
+
+For agents that do not use the Python SDK. Everything is optional and lives in `metadata`, under the key `https://taco.construction/extensions/x-swarm/v1`.
+
+| Where | Field | Content |
+|---|---|---|
+| Request | `job` | `hop`, `jobRef`, `depth`, `maxDepth`, `deadline` (with time zone), `basis`, and for delegated work `rootTaskId`, `parentTaskId`, `budget` |
+| Artifact | `commitment` | `information`, `proposal`, `firm-offer` or `accepted` |
+| Artifact | `approval` | `person`, `contentHash`, `approvedAt` |
+| Artifact | `source` | `agent`, `basis`, `inputHash` |
+| Canceled task | `allStopped` | Whether everything below stopped. Left out when unknown |
+| Canceled task | `cancelReport` | Only if the agent's owner shares it. A list of `agent`, `outcome`, `detail`, `allStopped`, `branches` |
+
+```json
+{
+  "metadata": {
+    "taskType": "change-order",
+    "https://taco.construction/extensions/x-swarm/v1": {
+      "job": {
+        "hop": "subcontracted",
+        "jobRef": "9f2c41d07ab35e68",
+        "depth": 1,
+        "maxDepth": 5,
+        "deadline": "2026-12-24T15:04:05Z",
+        "basis": { "M-201": "4" }
+      }
+    }
+  }
+}
+```
+
+Read an `outcome` you do not know as `could-not-stop`: a later version may add some.
+
+### The content hash
+
+`contentHash` is `sha256:` and the SHA-256, in lowercase hex, of a JSON array with one object per part, in order:
+
+| Part | Object |
+|---|---|
+| Text | `text` |
+| Data | `data` |
+| File | `url` or `raw` (base64), and `filename` and `mediaType` when they are set |
+
+These are the field names of A2A v1. An agent that speaks v0.3 uses them too. Leave out everything else, such as `kind`, the part's metadata and the `mediaType` of a text or data part. Write the array in the canonical form of [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) and encode it as UTF-8. In that form keys are sorted, there are no spaces, and numbers look as they do in JavaScript. `null` values inside `data` stay. `inputHash` is made the same way from the request's data.
+
+To check your code, this array:
+
+```json
+[{"text":"Prix ferme: 41 000 €"},{"data":{"huge":1e+21,"note":null,"rate":0.000001,"tiny":1e-7,"total":41000}},{"filename":"quote.pdf","mediaType":"application/pdf","url":"https://trade.example/quote.pdf"}]
+```
+
+has the hash `sha256:4dafd0064fbcdd0d435ba3d5cbf1b1c608026e4b570f353962ec09354b7437b5`.
+
+An agent must refuse a job whose `depth` is above its `maxDepth` or whose `maxDepth` is above 32, and must not pass on a higher `maxDepth`, a later `deadline` or a larger `budget` than it was given.
+
+## Does it work?
+
+The [benchmark](https://github.com/pelles-ai/taco/tree/main/benchmarks) breaks things on purpose and counts what happens. The pattern without this layer passes 2 of 8 checks; with it, all 8. These checks use scripted agents. With real language models there are only small practice runs so far, too few for a verdict. In them, asking in rounds from code was as accurate as a model that coordinates in plain text, at roughly two thirds of the cost. The saving came from the code, not from the message types.

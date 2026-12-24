@@ -122,7 +122,7 @@ Construction workflows commonly involve chains of three or more agents from diff
 1. GC orchestrator authenticates with `client_credentials` → receives `taco:trade:mechanical taco:project:PRJ-0042:write`
 2. Exchanges it for `taco:task:estimate taco:project:PRJ-0042:write` before calling the estimator
 3. The estimator validates the narrow token, runs the estimate and returns `estimate-v1`
-4. If the estimator needs a supplier quote, it exchanges again for `taco:task:material-procurement taco:project:PRJ-0042:write`
+4. If the estimator needs a supplier quote, it cannot narrow this token: `taco:task:material-procurement` is new authority, not part of `taco:task:estimate`. It authenticates as its own company and requests `taco:task:material-procurement taco:project:PRJ-0042:write`
 5. Each agent only holds authority for its own task on this specific project
 
 ```
@@ -378,7 +378,7 @@ async def handle_estimate(task, payload):
 ```python
 from taco import TacoClient
 
-supplier_token = await exchange_token(  # your RFC 8693 call to the auth server
+supplier_token = await get_token(  # your call to the auth server, as your own company
     scope="taco:task:material-procurement taco:project:PRJ-0042:write",
     audience="https://api.pipeworks.example.com/a2a",
 )
@@ -389,7 +389,7 @@ async with TacoClient(
     quote_task = await client.send_message("material-procurement", bom)
 ```
 
-If the exchange needs the token your agent received as its `subject_token`, have your verifier keep it in `AuthContext.claims` so the handler can read it through `current_auth()`.
+When the next hop acts within your caller's authority, exchange the token you received instead (RFC 8693). If that exchange needs it as its `subject_token`, have your verifier keep it in `AuthContext.claims` so the handler can read it through `current_auth()`.
 
 ### Protect the operational endpoints
 

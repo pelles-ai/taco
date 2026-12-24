@@ -159,6 +159,7 @@ The example above uses *cheapest within a lead-time ceiling*. Real procurement t
 
 ## Variations
 
+- **Let the SDK do the fan-out.** If you write an agent and not a script, `TacoAgent.fan_out` asks all suppliers, stops at a deadline, cancels the late ones and names everyone who did not give a usable quote. See [Jobs across companies](/docs/jobs-across-companies).
 - **Add a minimum trust tier.** `registry.find()` has no trust filter, so filter the discovered cards yourself. The tier lives at `x-construction.security.trustTier` on each card:
 
   ```python

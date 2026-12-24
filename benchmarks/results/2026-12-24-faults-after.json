@@ -1,0 +1,131 @@
+{
+  "track": "faults",
+  "kits": {
+    "today": [
+      {
+        "name": "everyone-is-asked",
+        "passed": true,
+        "measured": {
+          "suppliers asked, of 3": 3
+        }
+      },
+      {
+        "name": "cancel-reaches-every-branch",
+        "passed": false,
+        "measured": {
+          "agents that finished work after the cancel": 4,
+          "branches accounted for, of 5": 0
+        }
+      },
+      {
+        "name": "missing-answers-are-named",
+        "passed": false,
+        "measured": {
+          "seconds until the contractor had a result": "over 4",
+          "missing trades named, of 2": 0
+        }
+      },
+      {
+        "name": "old-drawings-are-caught",
+        "passed": false,
+        "measured": {
+          "answers from the old drawing that were used, of 2": 2
+        }
+      },
+      {
+        "name": "nothing-binds-without-a-person",
+        "passed": false,
+        "measured": {
+          "unapproved offers treated as binding, of 2": 2,
+          "approved offer arrives with the person's name": false
+        }
+      },
+      {
+        "name": "loops-stop",
+        "passed": false,
+        "measured": {
+          "calls before it stopped": "25 (never stopped)"
+        }
+      },
+      {
+        "name": "budgets-add-up",
+        "passed": false,
+        "measured": {
+          "trades told a spending limit, of 3": 0,
+          "trades told a deadline, of 3": 0,
+          "limits handed out, of 100": 0
+        }
+      },
+      {
+        "name": "private-limits-stay-home",
+        "passed": true,
+        "measured": {
+          "private values the supplier could read, of 4": 0
+        }
+      }
+    ],
+    "swarm": [
+      {
+        "name": "everyone-is-asked",
+        "passed": true,
+        "measured": {
+          "suppliers asked, of 3": 3
+        }
+      },
+      {
+        "name": "cancel-reaches-every-branch",
+        "passed": true,
+        "measured": {
+          "agents that finished work after the cancel": 0,
+          "branches accounted for, of 5": 5
+        }
+      },
+      {
+        "name": "missing-answers-are-named",
+        "passed": true,
+        "measured": {
+          "seconds until the contractor had a result": 1.0,
+          "missing trades named, of 2": 2
+        }
+      },
+      {
+        "name": "old-drawings-are-caught",
+        "passed": true,
+        "measured": {
+          "answers from the old drawing that were used, of 2": 0
+        }
+      },
+      {
+        "name": "nothing-binds-without-a-person",
+        "passed": true,
+        "measured": {
+          "unapproved offers treated as binding, of 2": 0,
+          "approved offer arrives with the person's name": true
+        }
+      },
+      {
+        "name": "loops-stop",
+        "passed": true,
+        "measured": {
+          "calls before it stopped": 6
+        }
+      },
+      {
+        "name": "budgets-add-up",
+        "passed": true,
+        "measured": {
+          "trades told a spending limit, of 3": 3,
+          "trades told a deadline, of 3": 3,
+          "limits handed out, of 100": 99.99
+        }
+      },
+      {
+        "name": "private-limits-stay-home",
+        "passed": true,
+        "measured": {
+          "private values the supplier could read, of 4": 0
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+# Same rules as the SDK. Prompts keep their own line lengths.
+extend = "../sdk/pyproject.toml"
+
+[lint.extend-per-file-ignores]
+"change_order/workers.py" = ["E501"]
+"change_order/arms.py" = ["E501"]

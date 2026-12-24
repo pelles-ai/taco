@@ -25,20 +25,36 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
 from .agent_card import ConstructionAgentCard
 from .auth import TokenVerifier
+from .coordination import DEFAULT_MAX_ROUNDS, Check, Coordination, Questions
+from .coordination import coordinate as _coordinate
 from .server import A2AServer, StreamingTaskHandler, TaskHandler
-from .types import AgentCard, Task, TaskStore
+from .swarm import (
+    DEFAULT_MAX_DEPTH,
+    Approval,
+    Ask,
+    Basis,
+    FanOutResult,
+    Hop,
+    Peer,
+    PendingApproval,
+)
+from .swarm import fan_out as _fan_out
+from .swarm import finish_background as _finish_background
+from .types import AgentCard, Task, TaskStore, get_construction_ext
 
 if TYPE_CHECKING:
     from .client import TacoClient
     from .registry import AgentRegistry
 
 logger = logging.getLogger("taco.agent")
+
+_LOOK_AGAIN = 60.0  # seconds between attempts to find a peer that was down at the start
 
 
 class TacoAgent:
@@ -84,6 +100,10 @@ class TacoAgent:
             ``headers=`` — never forward the caller's token.
         require_task_scope: With ``token_verifier``, require the
             ``taco:task:<taskType>`` scope (default ``True``).
+        share_cancel_report: When a task is canceled, tell the caller the
+            name and outcome of every agent it had asked (see
+            :class:`A2AServer`). Only for agents that your own company alone
+            can call.
         require_project_scope: With ``token_verifier``, require the token
             to cover the request data's ``projectId``. Defaults to the
             card's ``x-construction.security.projectScoped``.
@@ -105,6 +125,7 @@ class TacoAgent:
         token_verifier: TokenVerifier | None = None,
         require_task_scope: bool = True,
         require_project_scope: bool | None = None,
+        share_cancel_report: bool = False,
     ) -> None:
         if peer_protocol not in ("auto", "1.0", "0.3"):
             raise ValueError(f"peer_protocol must be one of auto, 1.0, 0.3, not {peer_protocol!r}")
@@ -119,10 +140,12 @@ class TacoAgent:
             token_verifier=token_verifier,
             require_task_scope=require_task_scope,
             require_project_scope=require_project_scope,
+            share_cancel_report=share_cancel_report,
         )
 
         # Peer communication (lazy imports to avoid requiring [client] extra)
         self._registry: AgentRegistry | None = None
+        self._client_cls: type[TacoClient] | None = None
         self._client_pool: dict[str, TacoClient] = {}
         self._peer_urls: list[str] = []
         self._peer_retry_attempts = peer_retry_attempts
@@ -159,13 +182,15 @@ class TacoAgent:
                     # wait for the other to start serving, and neither would.
                     self._discovery_task = asyncio.create_task(self._discover_peers())
                     await asyncio.wait({self._discovery_task}, timeout=self._peer_startup_wait)
+                    keep_looking = asyncio.create_task(self._keep_looking_for_peers())
                     try:
                         yield
                     finally:
-                        self._discovery_task.cancel()
-                        with contextlib.suppress(asyncio.CancelledError):
-                            await self._discovery_task
-                        await self._close_clients()
+                        for job in (keep_looking, self._discovery_task):
+                            job.cancel()
+                            with contextlib.suppress(asyncio.CancelledError):
+                                await job
+                        await self.close()
 
             self._server.app.router.lifespan_context = _lifespan
 
@@ -192,6 +217,15 @@ class TacoAgent:
     def registry(self) -> AgentRegistry | None:
         """The peer agent registry, or ``None`` if peers not configured."""
         return self._registry
+
+    @property
+    def missing_peers(self) -> list[str]:
+        """The addresses in ``peers=`` that have not answered yet.
+
+        :meth:`find_peers` cannot list these: what they do is not known.
+        The agent keeps trying them while it runs.
+        """
+        return [url for url in self._peer_urls if url in self._pending_peers]
 
     # ------------------------------------------------------------------
     # Delegated handler registration
@@ -229,9 +263,12 @@ class TacoAgent:
         return_immediately: bool = False,
         headers: dict[str, str] | None = None,
     ) -> Task:
-        """Send a message to whichever peer agent handles *task_type*.
+        """Send a message to the first peer agent that handles *task_type*.
 
-        Looks up the peer by skill ID/tag match, gets or creates a pooled
+        The request is not part of a job: it carries no limits, and canceling
+        your task does not cancel it. "First" is the order of ``peers=``; use :meth:`find_peers` and
+        :meth:`fan_out` to choose or to ask several. Looks up the peer by
+        skill ID/tag match, gets or creates a pooled
         :class:`TacoClient`, and calls ``send_message()``. When
         ``return_immediately`` is ``True``, the peer returns the Task as
         soon as it accepts the message rather than waiting for the
@@ -289,6 +326,171 @@ class TacoAgent:
             headers=headers,
         ):
             yield event
+
+    def find_peers(
+        self,
+        task_type: str,
+        *,
+        trade: str | None = None,
+        csi_division: str | None = None,
+        project_type: str | None = None,
+    ) -> list[Peer]:
+        """Every discovered peer that handles *task_type*, in the order of ``peers=``.
+
+        :meth:`send_to_peer` asks the first match. Use this to choose yourself
+        or to ask all of them with :meth:`fan_out`. Only the card's structured
+        fields are compared, never its name or description: that text is
+        written by the other company.
+
+        A peer that has not answered yet is not in the list, whatever it does.
+        Check :attr:`missing_peers` when everybody has to be asked.
+        """
+        if self._pending_peers:
+            logger.warning("Not found yet, so not listed: %s", ", ".join(self.missing_peers))
+        found = []
+        for url, card in self._peers_by_skill(task_type):
+            ext = get_construction_ext(card)
+            if trade is not None and (ext is None or ext.trade != trade):
+                continue
+            if csi_division is not None and (ext is None or csi_division not in ext.csi_divisions):
+                continue
+            if project_type is not None and (ext is None or project_type not in ext.project_types):
+                continue
+            found.append(Peer(url, card))
+        return found
+
+    async def fan_out(
+        self,
+        asks: Sequence[Ask],
+        *,
+        need: int | None = None,
+        deadline: float | None = None,
+        basis: Basis | None = None,
+        hop: Hop = "delegated",
+        max_depth: int = DEFAULT_MAX_DEPTH,
+    ) -> FanOutResult:
+        """Ask several agents at once and say exactly what came back.
+
+        Inside a handler, the requests become part of that handler's job: they
+        inherit its limits, and canceling the task cancels them too.
+
+        Args:
+            asks: One :class:`~taco.Ask` per request, each with its own
+                credentials in ``headers``. Never send your caller's token.
+            need: Stop once this many usable answers are in and cancel the
+                rest. By default, wait for all.
+            deadline: Seconds from now. Agents that have not answered by then
+                are canceled and listed as ``late``. A job's own deadline
+                applies when it is earlier.
+            basis: The document revisions to work from, such as
+                ``{"M-201": "4"}``. Pass a function to have answers checked
+                against the revisions that are current when they arrive;
+                outdated ones are listed as ``out-of-date``.
+            hop: ``"delegated"`` when the agents work on your behalf, inside
+                your limits. ``"subcontracted"`` when they are another company
+                working in its own name: they get a reference, the deadline
+                and the revisions, not your task ids or budget.
+            max_depth: How many times the job may be passed on.
+
+        Raises:
+            JobLimitError: The job may not be passed on again, or the budgets
+                in *asks* exceed this job's own.
+        """
+        return await _fan_out(
+            self,
+            asks,
+            need=need,
+            deadline=deadline,
+            basis=basis,
+            hop=hop,
+            max_depth=max_depth,
+        )
+
+    async def coordinate(
+        self,
+        questions: Questions,
+        *,
+        check: Check | None = None,
+        deadline: float | None = None,
+        round_deadline: float | None = None,
+        max_rounds: int = DEFAULT_MAX_ROUNDS,
+        basis: Basis | None = None,
+        hop: Hop = "delegated",
+        max_depth: int = DEFAULT_MAX_DEPTH,
+    ) -> Coordination:
+        """Ask agents in rounds until their answers fit together.
+
+        Use it when one agent's answer changes what another has to be asked.
+        Each round asks everyone whose question changed, all at once, with
+        :meth:`fan_out`. It ends when no question changes.
+
+        An agent that fails or is late is not asked again while its question
+        and the revisions stay the same. Meanwhile *questions* keeps seeing its
+        last usable answer. It is not told who failed; the result is.
+
+        Set a ``deadline`` or a ``round_deadline``. Without one, a silent
+        agent, or a person who never approves, holds a round open for good.
+
+        Args:
+            questions: Gets the usable answers so far (none at first) and
+                returns every question that should stand now, also the ones
+                already asked. Leaving an agent out withdraws its question and
+                drops its answer. It may be called more than once per round,
+                and an error in it ends the job. Build the same question the same way every
+                time, with lists in a fixed order: any difference counts as a
+                change and costs another request.
+            check: Called with each new answer. If it raises, that agent counts
+                as ``failed`` and the others go on. Answers come from other
+                companies, so check here what *questions* relies on.
+            deadline: Seconds for all rounds together. A job's own deadline
+                applies when it is earlier.
+            round_deadline: Seconds for one round, so that a silent agent
+                cannot use up the time of all the others.
+            max_rounds: The most rounds before giving up.
+            basis: The document revisions to work from, as in :meth:`fan_out`.
+                When a function returns new ones, everyone is asked again.
+            hop: As in :meth:`fan_out`.
+            max_depth: As in :meth:`fan_out`.
+
+        Returns:
+            The last reply to every question that still stood. Check
+            ``complete`` before using a total: it is false when the rounds
+            stopped early or an agent that was asked is missing. It cannot
+            know about an agent that *questions* never asked.
+
+        Raises:
+            JobLimitError: The first round does not fit the job's limits. A
+                later one ends the rounds with ``out-of-budget`` instead.
+            ValueError: *questions* returned two asks of the same task type
+                for one agent.
+        """
+        return await _coordinate(
+            self,
+            questions,
+            check=check,
+            deadline=deadline,
+            round_deadline=round_deadline,
+            max_rounds=max_rounds,
+            basis=basis,
+            hop=hop,
+            max_depth=max_depth,
+        )
+
+    # ------------------------------------------------------------------
+    # Approvals
+    # ------------------------------------------------------------------
+
+    def pending_approvals(self) -> list[PendingApproval]:
+        """Answers waiting for a person. See :func:`taco.request_approval`."""
+        return self._server.pending_approvals()
+
+    def approve(self, approval_id: str, *, person: str) -> Approval:
+        """Approve a waiting answer. See :meth:`A2AServer.approve`."""
+        return self._server.approve(approval_id, person=person)
+
+    def reject(self, approval_id: str, *, person: str, reason: str = "") -> None:
+        """Turn a waiting answer down. See :meth:`A2AServer.reject`."""
+        self._server.reject(approval_id, person=person, reason=reason)
 
     # ------------------------------------------------------------------
     # Private helpers
@@ -362,28 +564,40 @@ class TacoAgent:
             raise ValueError(f"No peer agent found for task type: {task_type}")
         return found[0]
 
-    def _find_peer_by_skill(self, task_type: str) -> tuple[str, AgentCard] | None:
-        """Find the first peer with a skill for *task_type*.
+    def _peers_by_skill(self, task_type: str) -> list[tuple[str, AgentCard]]:
+        """Every peer with a skill for *task_type*, with the URL it was found at.
 
         Matches the skill's x-construction ``taskType``, its ``id`` or its
-        ``tags``. Returns ``(url, card)`` with the URL the peer was found at.
+        ``tags``. The order is that of ``peers=``. The registry's own order is
+        whoever answered discovery first, which changes from start to start.
         """
         if self._registry is None:
-            return None
-        for url, card in self._registry.entries():
-            for skill in card.skills:
-                xc = skill.x_construction
-                if (
-                    (xc is not None and xc.task_type == task_type)
-                    or skill.id == task_type
-                    or task_type in (skill.tags or [])
-                ):
-                    return url, card
-        return None
+            return []
+        listed = {url.rstrip("/"): n for n, url in enumerate(self._peer_urls)}
+        entries = sorted(self._registry.entries(), key=lambda e: listed.get(e[0], len(listed)))
+        return [
+            (url, card)
+            for url, card in entries
+            if any(
+                (s.x_construction is not None and s.x_construction.task_type == task_type)
+                or s.id == task_type
+                or task_type in (s.tags or [])
+                for s in card.skills
+            )
+        ]
+
+    def _find_peer_by_skill(self, task_type: str) -> tuple[str, AgentCard] | None:
+        """The first peer, in the order of ``peers=``, that handles *task_type*."""
+        return next(iter(self._peers_by_skill(task_type)), None)
 
     def _get_or_create_client(self, agent_url: str) -> TacoClient:
         """Return a pooled TacoClient, creating and instrumenting if needed."""
         if agent_url not in self._client_pool:
+            if self._client_cls is None:
+                raise ValueError(
+                    "This agent cannot ask others: create it with TacoAgent(..., peers=[...]). "
+                    "An empty list is enough if you make each Peer yourself."
+                )
             client = self._client_cls(agent_url=agent_url, protocol=self._peer_protocol)
             if self._has_monitor:
                 from .monitor import _instrument_client
@@ -404,6 +618,14 @@ class TacoAgent:
             return
         pending = sorted(self._pending_peers)
         await asyncio.gather(*(self._discover_with_retries(url) for url in pending))
+
+    async def _keep_looking_for_peers(self) -> None:
+        """Try peers that were down at the start again, until all are found."""
+        if self._discovery_task is not None:
+            await asyncio.wait({self._discovery_task})
+        while self._pending_peers:
+            await asyncio.sleep(_LOOK_AGAIN)
+            await self._discover_pending_once()
 
     async def _discover_with_retries(self, url: str) -> None:
         for attempt in range(1, self._peer_retry_attempts + 1):
@@ -449,8 +671,14 @@ class TacoAgent:
             if isinstance(result, Exception):
                 logger.warning("Peer still not reachable: %s", result)
 
-    async def _close_clients(self) -> None:
-        """Close all pooled TacoClients. Called on app shutdown."""
+    async def close(self, timeout: float = 5.0) -> None:
+        """Finish canceling late agents, then close the connections to peers.
+
+        The server does this when it shuts down. Call it yourself at the end
+        of a script that uses :meth:`fan_out` or :meth:`coordinate` without
+        serving the agent; otherwise agents that were late may keep working.
+        """
+        await _finish_background(list(self._client_pool.values()), timeout)
         for url, client in self._client_pool.items():
             try:
                 await client.close()

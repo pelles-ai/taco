@@ -33,6 +33,9 @@ from .agent_card import ConstructionAgentCard, ConstructionSkill
 
 # Auth (no server dependencies at import time)
 from .auth import AuthContext, TokenVerifier, current_auth, project_scope, task_scope
+
+# Swarm layer (no server or client dependencies at import time)
+from .coordination import Coordination
 from .errors import TacoTaskError
 
 # TACO data schemas
@@ -70,6 +73,34 @@ from .schemas import (
     ScheduleSchema,
     ScheduleV1,
     get_schema_model,
+)
+from .swarm import (
+    SWARM_EXTENSION_URI,
+    Approval,
+    ApprovalRejected,
+    Ask,
+    BranchReport,
+    Budget,
+    Commitment,
+    Cost,
+    FanOutResult,
+    JobLimitError,
+    JobLink,
+    Peer,
+    PendingApproval,
+    Reply,
+    Source,
+    TokenLimit,
+    content_hash,
+    current_job,
+    get_all_stopped,
+    get_approval,
+    get_cancel_report,
+    get_commitment,
+    get_source,
+    request_approval,
+    with_basis,
+    with_commitment,
 )
 from .types import (
     X_CONSTRUCTION_EXTENSION_URI,
@@ -129,6 +160,34 @@ from .types import (
 )
 
 __all__ = [
+    # Swarm layer (jobs across companies)
+    "Approval",
+    "ApprovalRejected",
+    "Ask",
+    "BranchReport",
+    "Budget",
+    "Commitment",
+    "Coordination",
+    "Cost",
+    "FanOutResult",
+    "JobLimitError",
+    "JobLink",
+    "Peer",
+    "PendingApproval",
+    "Reply",
+    "Source",
+    "SWARM_EXTENSION_URI",
+    "TokenLimit",
+    "content_hash",
+    "current_job",
+    "get_all_stopped",
+    "get_approval",
+    "get_cancel_report",
+    "get_commitment",
+    "get_source",
+    "request_approval",
+    "with_commitment",
+    "with_basis",
     # A2A protocol models
     "AgentCapabilities",
     "AgentCard",
