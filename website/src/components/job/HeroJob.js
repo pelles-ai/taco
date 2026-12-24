@@ -2,15 +2,15 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {useColorMode} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 
-import {NAMES, RUNS, TRADES, eventTime, money, needText, stateAt} from '@site/src/lib/job';
+import {NAMES, RUNS, SDK, TRADES, duration, eventTime, money, needText, stateAt, yourAgent} from '@site/src/lib/job';
 import Transport from './Transport';
 import useJobClock, {reducedMotion} from './useJobClock';
 
-const RUN = RUNS.approve;
-/** The hero shows the rounds. Signing the firm prices is the visitor's part, further down. */
-const END = eventTime(RUN, 'settled');
+/** The page opens on the trade that is asked first. */
+const FIRST = 'mechanical';
+const RUN = RUNS[`approve-${FIRST}`];
 
-export const FIRST_COST = RUN.find((e) => e.type === 'answer' && e.to === 'mechanical').cost;
+export const FIRST_COST = RUN.find((e) => e.type === 'answer' && e.to === FIRST).cost;
 export const FINAL_COST = RUN.find((e) => e.type === 'settled').cost;
 
 const STORY = [
@@ -20,21 +20,26 @@ const STORY = [
   'Cooling that room needs a drain. The open ceiling puts four more sprinkler heads in the way.',
   'The drain has to go through the slab, so structural is asked again.',
 ];
-const LAST = `Nothing is left to ask. What looked like ${money(FIRST_COST)} for one company is ${money(FINAL_COST)} across six.`;
+const LAST = `What looked like ${money(FIRST_COST)} for one company is ${money(FINAL_COST)} across six.`;
 
-function Label({id, agent, asks, refs}) {
+function Label({id, yours, deciding, agent, asks, refs}) {
   const open = asks.find((a) => a.to === id && !a.firm);
   const last = agent.work[agent.work.length - 1];
-  const shown = agent.state !== 'idle';
+  const shown = yours || agent.state !== 'idle';
   return (
     <div
       ref={(el) => {
         refs.current[id] = el;
       }}
-      className={`pin pin--${id} ${shown ? 'pin--shown' : ''} ${open ? 'pin--open' : ''}`}>
+      className={`pin pin--${id} ${shown ? 'pin--shown' : ''} ${yours ? 'pin--yours' : ''} ${open ? 'pin--open' : ''}`}>
       <div className="pin__note">
-        <span className="pin__name">{NAMES[id]}</span>
-        {open ? (
+        <span className="pin__name">{yours ? 'Your agent' : NAMES[id]}</span>
+        {deciding ? (
+          <>
+            <span className="pin__what">Needs your signature</span>
+            <span className="pin__cost">{money(agent.cost)}</span>
+          </>
+        ) : open ? (
           <span className="pin__what">
             {open.needs.length ? needText(open.needs[open.needs.length - 1]) : 'What does it take?'}
           </span>
@@ -43,6 +48,8 @@ function Label({id, agent, asks, refs}) {
             <span className="pin__what">{last[1]}</span>
             <span className="pin__cost">{money(agent.cost)}</span>
           </>
+        ) : yours ? (
+          <span className="pin__what">{NAMES[id]}</span>
         ) : null}
       </div>
     </div>
@@ -74,19 +81,44 @@ export default function HeroJob() {
   const [flat, setFlat] = useState(false);
   const [yaw, setYaw] = useState(0);
   const {colorMode} = useColorMode();
-  const clock = useJobClock({end: END, box});
+  const [you, setYou] = useState(FIRST);
+  const [decision, setDecision] = useState(null);
+  const run = RUNS[`${decision || 'approve'}-${you}`];
+  const turn = eventTime(run, 'your-turn');
+  const length = duration(run);
+  // The recording waits for the visitor's signature.
+  const clock = useJobClock({end: decision ? length : turn, box});
   const {t, play, seek} = clock;
-  const state = useMemo(() => stateAt(RUN, t), [t]);
+  const state = useMemo(() => stateAt(run, t), [run, t]);
+  const mine = yourAgent(run, you, t);
+  const deciding = !decision && t >= turn;
   const rounds = useMemo(() => {
     const found = [];
-    for (const e of RUN) {
+    for (const e of run) {
       if (e.type === 'ask' && e.by === 'contractor' && !e.firm && !(e.t - found[found.length - 1] < 0.2)) found.push(e.t);
     }
     return found;
-  }, []);
+  }, [run]);
+
+  const choose = (id) => {
+    setYou(id);
+    setDecision(null);
+    seek(reducedMotion() ? eventTime(RUNS[`approve-${id}`], 'your-turn') : 0);
+    if (!reducedMotion()) play();
+  };
+  const decide = (what) => {
+    setDecision(what);
+    if (reducedMotion()) seek(duration(RUNS[`${what}-${you}`]));
+    else play();
+  };
+  const again = () => {
+    setDecision(null);
+    clock.restart();
+  };
 
   useEffect(() => {
     let gone = false;
+    const turn = eventTime(RUN, 'your-turn');
     let observer;
     const load = async () => {
       const {createBuilding, supported} = await import('./building');
@@ -106,7 +138,7 @@ export default function HeroJob() {
       });
       observer.observe(canvas.current);
       setReady(true);
-      if (reducedMotion()) seek(END);
+      if (reducedMotion()) seek(turn);
       else play();
     };
     // The words come first: fetch the drawing once the page has loaded and is idle.
@@ -117,7 +149,7 @@ export default function HeroJob() {
           load().catch(() => {
             if (gone) return;
             setFlat(true); // the finished drawing as a picture
-            seek(END);
+            seek(turn);
           }),
         {timeout: 1500},
       );
@@ -138,8 +170,7 @@ export default function HeroJob() {
     building.current?.update(t, state, yaw + Math.sin(t / 3) * 0.05);
   }, [t, state, yaw, ready, colorMode]);
 
-  const settled = Boolean(state.settled);
-  const story = settled ? LAST : STORY[Math.max(0, state.round - 1)];
+  const story = state.settled ? LAST : STORY[Math.max(0, state.round - 1)];
 
   return (
     <div className="job" ref={box}>
@@ -172,17 +203,38 @@ export default function HeroJob() {
         </noscript>
         <div className="job__pins" aria-hidden="true" hidden={flat}>
           {TRADES.map((id) => (
-            <Label key={id} id={id} agent={state.agents[id]} asks={Object.values(state.asks)} refs={labels} />
+            <Label key={id} id={id} yours={id === you} deciding={deciding && id === you} agent={state.agents[id]} asks={Object.values(state.asks)} refs={labels} />
           ))}
         </div>
       </div>
 
       <div className="job__block">
-        <div className="job__sheet">
-          <strong>M-201</strong>
-          <span>Revision 4</span>
+        <fieldset className="seat">
+          <legend>Your agent’s trade</legend>
+          {TRADES.map((id) => (
+            <label key={id} className={`seat__trade ${id === you ? 'seat__trade--on' : ''}`}>
+              <input type="radio" name="trade" value={id} checked={id === you} onChange={() => choose(id)} />
+              {NAMES[id]}
+            </label>
+          ))}
+        </fieldset>
+        <div className="job__mine">
+          <p className="job__now" aria-live="polite">
+            <strong>Your agent</strong> {mine.text}
+          </p>
+          {deciding ? (
+            <div className="job__sign">
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => decide('approve')}>
+                Sign {money(state.agents[you].cost)}
+              </button>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => decide('reject')}>
+                Don’t sign
+              </button>
+            </div>
+          ) : (
+            <p className="job__story">{story}</p>
+          )}
         </div>
-        <p className="job__story">{story}</p>
         <dl className="job__facts">
           <div>
             <dt>Round</dt>
@@ -193,12 +245,16 @@ export default function HeroJob() {
             <dd>{Math.max(1, state.companies)}</dd>
           </div>
           <div className="job__total">
-            <dt>{settled ? 'Total' : 'So far'}</dt>
+            <dt>{state.bound?.complete ? 'Firm total' : state.bound ? 'Not firm' : state.settled ? 'Estimate' : 'So far'}</dt>
             <dd>{money(state.cost)}</dd>
           </div>
         </dl>
-        <Transport clock={clock} end={END} marks={rounds} label="the recorded job" />
+        <Transport clock={{...clock, restart: again}} end={length} marks={[...rounds, turn]} label="the recorded job" />
       </div>
+      <p className="job__source">
+        A real recording: nine agents talking over HTTP with taco-agent {SDK}. The agents are short scripts, the prices are
+        made up, and no AI model is involved.
+      </p>
     </div>
   );
 }

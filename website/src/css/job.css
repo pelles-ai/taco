@@ -27,8 +27,8 @@
 .hero--job .hero__copy {
   position: relative;
   z-index: 2;
-  width: min(44%, 540px);
-  padding-top: clamp(2.5rem, 7vh, 5rem);
+  width: min(45%, 560px);
+  padding-top: clamp(2rem, 6vh, 4.5rem);
   pointer-events: none;
 }
 
@@ -37,25 +37,63 @@
 }
 
 .hero--job .hero__title {
-  font-size: clamp(2.7rem, 5.6vw, 5rem);
+  font-size: clamp(2.6rem, 5.3vw, 4.7rem);
   line-height: 0.98;
-  max-width: 9.5ch;
+  max-width: none;
 }
 
 .hero--job .hero__lede {
   max-width: 42ch;
 }
 
-.hero--job .hero__install {
+/* ---------- The prompt: the main way in, at the top and at the end ---------- */
+
+.prompt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  max-width: 34rem;
+  border: 2px solid var(--taco-ink);
+  background: var(--taco-card);
+}
+
+.prompt__text {
   margin: 0;
+  padding: 0.85rem 1rem;
+  color: var(--taco-ink);
+  font-family: var(--taco-font-mono);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.btn.prompt__copy {
+  min-width: 8.4rem;
+  justify-content: center;
+  border: 0;
+  border-left: 2px solid var(--taco-ink);
+  border-radius: 0;
+}
+
+.btn.prompt__copy:focus-visible {
+  outline: 2px solid var(--taco-blue);
+  outline-offset: 3px;
+}
+
+.prompt__hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--taco-line);
+  font-size: 0.86rem;
+  color: var(--taco-ink-2);
 }
 
 .job__scene {
   position: absolute;
   top: 0;
   right: -3%;
-  bottom: 9.5rem;
-  width: 66%;
+  bottom: 17.5rem;
+  width: 60%;
 }
 
 .job__canvas {
@@ -104,40 +142,116 @@
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  margin-top: clamp(1.5rem, 5vh, 3.5rem);
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: clamp(1.25rem, 4vh, 3rem);
   background: var(--taco-card);
   border: 2px solid var(--taco-ink);
 }
 
-.job__sheet {
+/* Choosing a trade puts your agent in that company's place. */
+.seat {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid var(--taco-ink);
+}
+
+.seat legend {
+  float: left;
+  display: flex;
+  align-items: center;
+  width: auto;
+  margin: 0;
+  padding: 0 1.4rem;
+  min-height: 46px;
+  font-size: 0.92rem;
+  color: var(--taco-ink-2);
+}
+
+.seat__trade {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 1rem;
+  border-left: 1px solid var(--taco-line);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--taco-ink);
+  cursor: pointer;
+}
+
+.seat__trade:hover {
+  background: var(--taco-paper-2);
+}
+
+.seat__trade.seat__trade--on {
+  background: var(--taco-gold);
+  color: var(--taco-navy);
+}
+
+.seat__trade input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.seat__trade:focus-within:has(:focus-visible) {
+  outline: 2px solid var(--taco-blue);
+  outline-offset: -4px;
+}
+
+.job__mine {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 0.9rem 1.3rem;
-  background: var(--taco-gold);
-  color: var(--taco-navy);
-  font-family: var(--taco-font-display);
-  font-size: 0.9rem;
+  gap: 0.45rem;
+  min-height: 7.6rem;
+  padding: 0.9rem 1.4rem;
 }
 
-.job__sheet strong {
-  font-size: 1.55rem;
-  font-weight: 800;
-  font-stretch: 90%;
-  line-height: 1.05;
+.job__now {
+  max-width: 62ch;
+  margin: 0;
+  font-size: 1.12rem;
+  line-height: 1.45;
+  color: var(--taco-ink);
+}
+
+.job__now strong {
+  margin-right: 0.35rem;
+  padding: 0.1rem 0.45rem;
+  background: var(--taco-gold);
+  color: var(--taco-navy);
 }
 
 .job__story {
-  display: flex;
-  align-items: center;
-  min-height: 5.1rem;
-  max-width: 74ch;
+  max-width: 80ch;
   margin: 0;
-  padding: 0.9rem 1.4rem;
-  border-left: 2px solid var(--taco-ink);
-  color: var(--taco-ink);
+  font-size: 0.92rem;
   line-height: 1.5;
+  color: var(--taco-ink-2);
+}
+
+.job__sign {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.job__source {
+  position: relative;
+  max-width: 78ch;
+  margin: 0.8rem 0 0;
+  font-size: 0.86rem;
+  color: var(--taco-ink-2);
 }
 
 .job__facts {
@@ -228,6 +342,27 @@
 
 .pin__note > span {
   display: block;
+}
+
+/* Your own agent keeps a filled tag from the first moment. */
+.pin.pin--yours {
+  z-index: 2;
+}
+
+.pin.pin--yours::before {
+  width: 13px;
+  height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+}
+
+.pin.pin--yours .pin__note {
+  padding: 0.25rem 0.55rem;
+  background: var(--taco-gold);
+  box-shadow: 0 0 0 1.5px var(--taco-navy);
+}
+
+.pin.pin--yours .pin__note > span {
+  color: var(--taco-navy);
 }
 
 .pin.pin--electrical .pin__note {
@@ -579,18 +714,6 @@ button.node:not(:disabled):hover {
   margin: 0;
 }
 
-.lab__sign {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
-
-.lab__sign > div {
-  display: flex;
-  flex: none;
-  gap: 0.6rem;
-}
-
 .lab__side {
   position: relative;
   min-width: 0;
@@ -804,26 +927,276 @@ button.node:not(:disabled):hover {
   border: 0;
 }
 
-/* ---------- Code ---------- */
+/* ---------- What an agent can do: pick an ability, read its code ---------- */
 
-.quick {
+.able {
   display: grid;
-  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  grid-template-rows: repeat(4, auto) 1fr;
+  column-gap: 3.5rem;
+}
+
+.able__item {
+  display: contents;
+}
+
+.able__item > button {
+  grid-column: 1;
+  grid-row: var(--row);
+  display: block;
+  padding: 1.1rem 0 1.2rem 1.2rem;
+  border: 0;
+  border-left: 5px solid var(--taco-line-2);
+  background: none;
+  color: var(--taco-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.able__item > button:hover {
+  border-left-color: var(--taco-ink-3);
+}
+
+.able__item > button:focus-visible {
+  outline: 2px solid var(--taco-blue);
+  outline-offset: 2px;
+}
+
+.able__item.able__item--on > button {
+  border-left-color: var(--taco-gold);
+  background: var(--taco-card);
+}
+
+.able__title,
+.able__body {
+  display: block;
+}
+
+.able__title {
+  margin-bottom: 0.3rem;
+  font-family: var(--taco-font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-stretch: 92%;
+  line-height: 1.2;
+}
+
+.able__body {
+  max-width: 44ch;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--taco-ink-2);
+}
+
+.able__code {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  min-width: 0;
+}
+
+.able__code[hidden] {
+  display: none;
+}
+
+.able__code > div {
+  margin: 0;
+}
+
+.able__code pre {
+  font-size: 0.82rem;
+}
+
+.able__note,
+.steps__aside {
+  margin: 1.75rem 0 0;
+  color: var(--taco-ink-2);
+}
+
+/* ---------- Steps ---------- */
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--taco-ink);
+  background: var(--taco-card);
+  list-style: none;
+  counter-reset: step;
+}
+
+.step {
+  padding: 1.6rem 1.6rem 1.8rem;
+  border-left: 2px solid var(--taco-ink);
+  counter-increment: step;
+}
+
+.step:first-child {
+  border-left: 0;
+}
+
+.step::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  margin-bottom: 1rem;
+  border: 2px solid var(--taco-ink);
+  border-radius: 50%;
+  font-family: var(--taco-font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.step__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.3rem;
+  font-stretch: 92%;
+}
+
+.step p {
+  margin: 0 0 0.9rem;
+  line-height: 1.6;
+  color: var(--taco-ink-2);
+}
+
+.step__manual {
+  margin-top: 1rem;
+  font-size: 0.93rem;
+}
+
+.step__manual summary,
+.faq__item summary {
+  cursor: pointer;
+}
+
+.step__manual .install {
+  margin-top: 0.8rem;
+}
+
+/* ---------- Who it can work with, and questions ---------- */
+
+.partners,
+.faq {
+  display: grid;
+  grid-template-columns: minmax(0, 0.6fr) minmax(0, 1.4fr);
   column-gap: 4rem;
 }
 
-.quick .sheet-head {
-  margin-bottom: 1.5rem;
+.partners__list {
+  margin: 0;
 }
 
-.quick__more {
-  margin: 1rem 0 0;
+.partners__list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 1.5rem;
+  padding: 1.1rem 0;
+  border-top: 1px solid var(--taco-line-2);
+}
+
+.partners__list > div:last-child {
+  border-bottom: 1px solid var(--taco-line-2);
+}
+
+.partners__list dt {
+  font-family: var(--taco-font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  font-stretch: 92%;
+}
+
+.partners__list dd {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--taco-ink-2);
+}
+
+.faq__item {
+  border-top: 1px solid var(--taco-line);
+}
+
+.faq__item:last-child {
+  border-bottom: 1px solid var(--taco-line);
+}
+
+.faq__item summary {
+  padding: 1rem 0;
+  font-size: 1.08rem;
+  font-weight: 650;
+}
+
+.faq__item summary:focus-visible,
+.step__manual summary:focus-visible {
+  outline: 2px solid var(--taco-blue);
+  outline-offset: 2px;
+}
+
+.faq__item p {
+  max-width: 66ch;
+  margin: 0;
+  padding: 0 0 1.2rem 1.1rem;
+  line-height: 1.65;
+  color: var(--taco-ink-2);
+}
+
+/* ---------- The end: the same way in ---------- */
+
+.lastcall {
+  padding: 5rem 0;
+  background: var(--taco-gold);
+  color: var(--taco-navy);
+}
+
+.lastcall__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 3.5rem;
+  align-items: center;
+}
+
+.lastcall__title {
+  max-width: 15ch;
+  margin: 0 0 1rem;
+  font-size: clamp(2.1rem, 4.4vw, 3.6rem);
+  font-weight: 750;
+  font-stretch: 90%;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  color: var(--taco-navy);
+}
+
+.lastcall p {
+  max-width: 48ch;
+  margin: 0;
+}
+
+.lastcall__inner > div > p a {
+  color: var(--taco-navy);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.lastcall .prompt {
+  border-color: var(--taco-navy);
+}
+
+.lastcall .btn.prompt__copy {
+  border-left-color: var(--taco-navy);
+  background: var(--taco-navy);
+  color: #ffffff;
 }
 
 /* Links inside a sentence need more than color to be seen. */
 .lab__note a,
 .checks__note a,
-.status li a {
+.able__note a,
+.steps__aside a,
+.step a,
+.partners__list a {
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }
@@ -836,10 +1209,6 @@ button.node:not(:disabled):hover {
     padding-top: 2.5rem;
   }
 
-  .hero--job .hero__title {
-    max-width: 12ch;
-  }
-
   .job__scene {
     position: relative;
     inset: auto;
@@ -849,20 +1218,45 @@ button.node:not(:disabled):hover {
   }
 
   .job__block {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     margin-top: 0.5rem;
   }
 
   .job__facts {
-    justify-content: flex-end;
+    border-top: 1px solid var(--taco-line);
+    border-left: 0;
   }
 
-  .job__story {
-    grid-row: 2;
-    grid-column: 1 / -1;
+  .prompt {
     max-width: none;
+  }
+
+  .able,
+  .steps,
+  .partners,
+  .faq,
+  .lastcall__inner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .able__item > button,
+  .able__code {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .step {
     border-top: 2px solid var(--taco-ink);
     border-left: 0;
+  }
+
+  .step:first-child {
+    border-top: 0;
+  }
+
+  .lastcall__inner {
+    gap: 2rem;
   }
 
   .lab__frame {
@@ -875,8 +1269,7 @@ button.node:not(:disabled):hover {
     border-left: 0;
   }
 
-  .checks,
-  .quick {
+  .checks {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 1.5rem;
   }
@@ -893,13 +1286,50 @@ button.node:not(:disabled):hover {
 }
 
 @media (max-width: 640px) {
-  .job__sheet {
-    padding: 0.6rem 0.7rem;
-    font-size: 0.78rem;
+  .seat {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .job__sheet strong {
-    font-size: 1.2rem;
+  .seat legend {
+    grid-column: 1 / -1;
+    float: none;
+    min-height: 0;
+    padding: 0.7rem 0.9rem 0.5rem;
+  }
+
+  .seat__trade {
+    justify-content: center;
+    padding: 0.3rem;
+    border: 0;
+    border-top: 1px solid var(--taco-line);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .job__mine {
+    min-height: 11.5rem;
+    justify-content: flex-start;
+    padding: 0.9rem;
+  }
+
+  .job__now {
+    font-size: 1.02rem;
+  }
+
+  .prompt {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .btn.prompt__copy {
+    min-height: 48px;
+    border-top: 2px solid var(--taco-ink);
+    border-left: 0;
+  }
+
+  .partners__list > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
   }
 
   .job__facts > div {
@@ -918,24 +1348,13 @@ button.node:not(:disabled):hover {
     min-width: 5.4rem;
   }
 
-  .code-section .tabs__item {
-    padding-inline: 0.7rem;
-    white-space: nowrap;
-  }
-
-  .job__story {
-    min-height: 7.6rem;
-    padding: 0.8rem 0.9rem;
-    font-size: 0.95rem;
-  }
-
   /* A phone-wide drawing has no room for six notes: show who is being asked. */
   .pin {
     font-size: 0.72rem;
   }
 
   .pin__cost,
-  .pin:not(.pin.pin--open) .pin__what {
+  .pin:not(.pin.pin--open, .pin.pin--yours) .pin__what {
     display: none !important;
   }
 
@@ -997,12 +1416,6 @@ button.node:not(:disabled):hover {
 
   .node.node--supplier {
     margin-left: 2.4rem;
-  }
-
-  .lab__sign {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.9rem;
   }
 
   .lab__outcome {

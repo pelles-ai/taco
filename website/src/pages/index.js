@@ -3,10 +3,9 @@ import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 import CodeBlock from '@theme/CodeBlock';
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 
+import AgentPrompt from '@site/src/components/AgentPrompt';
 import CopyButton from '@site/src/components/CopyButton';
 import SchemaGraph from '@site/src/components/SchemaGraph';
 import HeroJob, {FINAL_COST, FIRST_COST} from '@site/src/components/job/HeroJob';
@@ -29,7 +28,7 @@ function SheetHead({title, lede}) {
 }
 
 /* ------------------------------------------------------------------
-   1. Hero: a drawing sheet with a job running on it
+   1. Hero: your agent takes its place on a recorded job
    ------------------------------------------------------------------ */
 
 function Hero() {
@@ -38,25 +37,13 @@ function Hero() {
       <div className="container hero__stage">
         <div className="hero__copy">
           <Heading as="h1" className="hero__title">
-            One change. Every trade answers.
+            Put your agent on the job.
           </Heading>
           <p className="hero__lede">
-            TACO is the open standard that lets AI agents from different
-            companies work a construction job together. They ask each other,
-            price the change, and stop when a person says stop.
+            TACO is the open standard that lets AI agents from different construction companies price a change, chase the
+            answers and finish the job together. Nothing is firm until a person signs.
           </p>
-          <div className="hero__actions">
-            <Link className="btn btn--primary" to="/docs/getting-started/build-agent">
-              Build your first agent
-            </Link>
-            <a className="btn btn--ghost" href="#break-it">
-              Break this job
-            </a>
-          </div>
-          <div className="hero__install">
-            <code>pip install "taco-agent[all]"</code>
-            <CopyButton text='pip install "taco-agent[all]"' />
-          </div>
+          <AgentPrompt />
         </div>
         <HeroJob />
       </div>
@@ -65,7 +52,150 @@ function Hero() {
 }
 
 /* ------------------------------------------------------------------
-   2. The same job as a one-line diagram, with things going wrong
+   2. What an agent can do, each with the code that does it
+   ------------------------------------------------------------------ */
+
+const ABILITIES = [
+  {
+    title: 'Gets found by its trade',
+    body: 'Its card says which trade it is, which CSI divisions it covers and what work it takes. Other agents pick it for what it does.',
+    code: SERVE,
+  },
+  {
+    title: 'Asks every trade at once',
+    body: 'One question goes to everybody who can answer it. Whoever is late, broken or out of reach comes back by name.',
+    code: ASK,
+  },
+  {
+    title: 'Keeps asking until the answers fit',
+    body: 'A bigger unit needs more power, and the new feeder heats the room. It goes back to whoever is affected until nothing changes.',
+    code: ROUNDS,
+  },
+  {
+    title: 'Waits for you before a price is firm',
+    body: 'It gets the offer ready and holds it. No message from another agent can approve it. Only a person in your company can.',
+    code: APPROVE,
+  },
+];
+
+function Abilities() {
+  const [active, setActive] = useState(0);
+  return (
+    <section className="sheet sheet--alt" id="agent">
+      <div className="container">
+        <SheetHead
+          title="What your agent can do on day one."
+          lede="Four abilities, each one a short Python file that runs as it is. The standard is plain JSON over HTTP, so an agent in any language can join."
+        />
+        <div className="able">
+          {ABILITIES.map((a, i) => (
+            <div key={a.title} className={`able__item ${i === active ? 'able__item--on' : ''}`} style={{'--row': i + 1}}>
+              <button type="button" aria-expanded={i === active} aria-controls={`able-${i}`} onClick={() => setActive(i)}>
+                <span className="able__title">{a.title}</span>
+                <span className="able__body">{a.body}</span>
+              </button>
+              <div className="able__code" id={`able-${i}`} hidden={i !== active}>
+                <CodeBlock language="python">{a.code}</CodeBlock>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="able__note">
+          The last three are new and experimental, so their Python methods may still change.{' '}
+          <Link to="/docs/jobs-across-companies">Read the guide to jobs across companies</Link>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------
+   3. How to get on a job
+   ------------------------------------------------------------------ */
+
+const installCommands = [
+  {label: 'pip', value: 'pip', cmd: 'pip install "taco-agent[all]"'},
+  {label: 'uv', value: 'uv', cmd: 'uv add "taco-agent[all]"'},
+  {label: 'poetry', value: 'poetry', cmd: 'poetry add "taco-agent[all]"'},
+];
+
+function InstallTabs() {
+  const [active, setActive] = useState('pip');
+  const activeCmd = installCommands.find((c) => c.value === active);
+
+  return (
+    <div className="install">
+      <div className="install__tabs" role="tablist" aria-label="Package manager">
+        {installCommands.map((c) => (
+          <button
+            key={c.value}
+            role="tab"
+            aria-selected={active === c.value}
+            className={`install__tab ${active === c.value ? 'install__tab--active' : ''}`}
+            onClick={() => setActive(c.value)}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <div className="install__cmd">
+        <code>{activeCmd.cmd}</code>
+        <CopyButton text={activeCmd.cmd} />
+      </div>
+    </div>
+  );
+}
+
+function GetOn() {
+  return (
+    <section className="sheet" id="start">
+      <div className="container">
+        <SheetHead title="Three steps to its first job." />
+        <ol className="steps">
+          <li className="step">
+            <h3 className="step__title">Hand over the prompt</h3>
+            <p>
+              Your coding agent reads the instructions, puts a TACO agent in front of the code you already have, and shows
+              you three checks. It asks before it opens anything to the outside.
+            </p>
+            <a href="/SKILL.md" target="_blank" rel="noopener noreferrer">
+              Read what your agent will read
+            </a>
+            <details className="step__manual">
+              <summary>I’d rather build it by hand</summary>
+              <InstallTabs />
+              <Link to="/docs/getting-started/build-agent">Follow the guide</Link>
+            </details>
+          </li>
+          <li className="step">
+            <h3 className="step__title">Check its card</h3>
+            <p>
+              Paste your agent’s card and see which rules it passes. Each failure says how to fix it. It runs in your
+              browser, and the card stays there.
+            </p>
+            <Link to="/conformance">Check my agent</Link>
+          </li>
+          <li className="step">
+            <h3 className="step__title">Swap addresses</h3>
+            <p>
+              Give your agent’s address to the companies you work with, and add theirs. There is no public directory yet, so
+              you choose who it talks to.
+            </p>
+            <a href={`${GITHUB}/blob/main/examples/shared_job.py`} target="_blank" rel="noopener noreferrer">
+              Try it alone first, with three agents on your machine
+            </a>
+          </li>
+        </ol>
+        <p className="steps__aside">
+          <strong>Not the one who writes the code?</strong> Send this page to the person who builds your tools, and read{' '}
+          <Link to="/docs/why-taco">why it matters, in plain language</Link>.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------
+   4. The same job as a one-line diagram, with things going wrong
    ------------------------------------------------------------------ */
 
 function BreakIt() {
@@ -74,7 +204,7 @@ function BreakIt() {
       <div className="container">
         <SheetHead
           title="Now break it."
-          lede={`The change looked like ${money(FIRST_COST)} for one company. It was ${money(FINAL_COST)} for six. On a real job somebody also goes quiet, the drawing moves, or the owner changes their mind. Pick one and watch what the contractor is told.`}
+          lede={`That job went well: a ${money(FIRST_COST)} answer from one company became ${money(FINAL_COST)} across six, and everyone signed. On a real job somebody goes quiet, the drawing moves, or the owner has second thoughts. Pick one and watch what the contractor is told.`}
         />
         <JobLab />
       </div>
@@ -83,7 +213,7 @@ function BreakIt() {
 }
 
 /* ------------------------------------------------------------------
-   3. The eight fault checks, read from the committed benchmark results
+   5. The eight fault checks, read from the committed benchmark results
    ------------------------------------------------------------------ */
 
 const checkText = {
@@ -166,82 +296,65 @@ function Checks() {
 }
 
 /* ------------------------------------------------------------------
-   4. Code
+   6. Who an agent can work with
    ------------------------------------------------------------------ */
 
-const installCommands = [
-  {label: 'pip', value: 'pip', cmd: 'pip install "taco-agent[all]"'},
-  {label: 'uv', value: 'uv', cmd: 'uv add "taco-agent[all]"'},
-  {label: 'poetry', value: 'poetry', cmd: 'poetry add "taco-agent[all]"'},
+const partners = [
+  {
+    who: 'Agents built with TACO',
+    what: 'Everything on this page: finding each other by trade, rounds, cancel, limits and signatures.',
+    to: '/docs/jobs-across-companies',
+    link: 'How they work together',
+  },
+  {
+    who: 'Any other A2A agent',
+    what: 'Tasks and answers. It ignores the construction fields it doesn’t know, so nothing breaks.',
+    to: '/docs/protocol-stack',
+    link: 'How TACO sits on A2A',
+  },
+  {
+    who: 'The tools you already run',
+    what: 'Your estimating sheet, your scheduling engine, your project platform. A small agent in front of a tool lets others ask it.',
+    to: '/docs/getting-started/integrate-platform',
+    link: 'Put an agent in front of a tool',
+  },
+  {
+    who: 'Other companies',
+    what: 'TACO is new, and no outside company is listed yet. The first ones on it get to shape the vocabulary everyone else will use.',
+    href: `${GITHUB}/discussions`,
+    link: 'Say what your trade needs',
+  },
 ];
 
-function InstallTabs() {
-  const [active, setActive] = useState('pip');
-  const activeCmd = installCommands.find((c) => c.value === active);
-
+function Partners() {
   return (
-    <div className="install">
-      <div className="install__tabs" role="tablist" aria-label="Package manager">
-        {installCommands.map((c) => (
-          <button
-            key={c.value}
-            role="tab"
-            aria-selected={active === c.value}
-            className={`install__tab ${active === c.value ? 'install__tab--active' : ''}`}
-            onClick={() => setActive(c.value)}>
-            {c.label}
-          </button>
-        ))}
-      </div>
-      <div className="install__cmd">
-        <code>{activeCmd.cmd}</code>
-        <CopyButton text={activeCmd.cmd} />
-      </div>
-    </div>
-  );
-}
-
-function QuickStart() {
-  return (
-    <section className="sheet sheet--alt" id="quickstart">
-      <div className="container quick">
-        <div>
-          <SheetHead
-            title="Your agent, on the job."
-            lede="Serve an agent, then let it work with others. The SDK is Python; the standard is plain JSON over HTTP, so any language can join."
-          />
-          <InstallTabs />
-          <p className="quick__more">
-            <Link to="/docs/jobs-across-companies">Read the guide to jobs across companies</Link>, or run{' '}
-            <a href={`${GITHUB}/blob/main/examples/shared_job.py`} target="_blank" rel="noopener noreferrer">
-              a whole job on your own machine
-            </a>
-            : three agents, and you sign the prices.
-          </p>
-        </div>
-        <div className="code-section">
-          <Tabs>
-            <TabItem value="expose" label="Serve an agent" default>
-              <CodeBlock language="python">{SERVE}</CodeBlock>
-            </TabItem>
-            <TabItem value="ask" label="Ask several">
-              <CodeBlock language="python">{ASK}</CodeBlock>
-            </TabItem>
-            <TabItem value="rounds" label="Ask in rounds">
-              <CodeBlock language="python">{ROUNDS}</CodeBlock>
-            </TabItem>
-            <TabItem value="approve" label="Wait for a person">
-              <CodeBlock language="python">{APPROVE}</CodeBlock>
-            </TabItem>
-          </Tabs>
-        </div>
+    <section className="sheet sheet--alt" id="who">
+      <div className="container partners">
+        <SheetHead title="Who it can work with." />
+        <dl className="partners__list">
+          {partners.map((p) => (
+            <div key={p.who}>
+              <dt>{p.who}</dt>
+              <dd>
+                {p.what}{' '}
+                {p.href ? (
+                  <a href={p.href} target="_blank" rel="noopener noreferrer">
+                    {p.link}
+                  </a>
+                ) : (
+                  <Link to={p.to}>{p.link}</Link>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );
 }
 
 /* ------------------------------------------------------------------
-   5. The vocabulary underneath
+   7. The vocabulary underneath
    ------------------------------------------------------------------ */
 
 function Vocabulary({taskTypeCount, schemaCount}) {
@@ -249,7 +362,7 @@ function Vocabulary({taskTypeCount, schemaCount}) {
     <section className="sheet" id="defines">
       <div className="container">
         <SheetHead
-          title="One vocabulary for every construction agent."
+          title="One vocabulary, so nobody guesses."
           lede="Procore’s RFI is not Autodesk’s RFI. Your estimator’s bill of materials is not your supplier’s. A shared job only works when everyone means the same thing, so TACO defines the words first."
         />
         <SchemaGraph />
@@ -285,7 +398,7 @@ function Vocabulary({taskTypeCount, schemaCount}) {
 }
 
 /* ------------------------------------------------------------------
-   6. How TACO fits with A2A and MCP
+   8. How TACO fits with A2A and MCP
    ------------------------------------------------------------------ */
 
 const stackLayers = [
@@ -346,188 +459,83 @@ function Stack() {
 }
 
 /* ------------------------------------------------------------------
-   7. What TACO is and is not
+   9. Questions people ask
    ------------------------------------------------------------------ */
 
-const generalNotes = [
+const questions = [
   {
-    title: 'An ontology on A2A, not a new protocol.',
-    body: 'TACO uses A2A’s native extension points. Every TACO agent is a valid A2A agent, and clients that don’t know TACO ignore the extensions.',
+    q: 'Is TACO a product I buy?',
+    a: 'No. It is an open standard with a free Python SDK, under Apache 2.0. The spec, the code and every design decision are on GitHub.',
   },
   {
-    title: 'What goes in and what comes out. Never how.',
-    body: 'TACO types the inputs and outputs of a task. Agents stay opaque; how one produces an estimate is its own business.',
+    q: 'Who runs it?',
+    a: 'Pelles started TACO and maintains it today. Anyone can propose a change, and proposals are discussed in public.',
   },
   {
-    title: 'Not a replacement for the platforms you run.',
-    body: 'Procore, Autodesk Construction Cloud, Bluebeam and your homegrown tools stay where they are. A sidecar makes them discoverable and callable as agents.',
+    q: 'Is it another protocol?',
+    a: 'No. TACO uses A2A’s own extension points, so every TACO agent is a valid A2A agent. TACO adds the construction part: trades, task types, data schemas and jobs across companies.',
   },
   {
-    title: 'AI is optional.',
-    body: 'A sidecar in front of legacy software, a human-in-the-loop tool, an adapter for a scheduling engine: if it speaks A2A and follows the schemas, it is a TACO agent.',
+    q: 'Does it replace Procore, Autodesk Construction Cloud or Bluebeam?',
+    a: 'No. They stay where they are. You can put a small agent in front of a tool so other agents can ask it for work.',
   },
   {
-    title: 'Construction-native fields, not tags.',
-    body: 'Trade, CSI division, project phase and platform integration are first-class in the agent card, so discovery and scopes can use them.',
+    q: 'Do I have to show how my agent works?',
+    a: 'No. TACO describes what goes into a task and what comes out. How your agent prices a change is your business.',
   },
   {
-    title: 'Open, and written in public.',
-    body: 'Apache 2.0, with the spec, the code and every design decision on GitHub. Pelles started TACO and maintains it today; anyone can propose a change.',
+    q: 'Does my agent need an AI model?',
+    a: 'No. A rule, a spreadsheet or a person behind a screen works too, as long as it takes the task and sends the answer.',
+  },
+  {
+    q: 'Is it ready for a live project?',
+    a: 'Not on its own yet. TACO is before version 1.0, and jobs across companies are experimental. Try it next to your normal process, not instead of it.',
   },
 ];
 
-function GeneralNotes() {
+function Questions() {
   return (
-    <section className="sheet" id="notes">
-      <div className="container">
-        <SheetHead
-          title="What TACO is, and what it is not."
-        />
-        <ol className="notes">
-          {generalNotes.map((n, i) => (
-            <li className="note" key={n.title}>
-              <span className="note__num">{String(i + 1).padStart(2, '0')}</span>
-              <div>
-                <div className="note__title">{n.title}</div>
-                <p className="note__body">{n.body}</p>
-              </div>
-            </li>
+    <section className="sheet" id="questions">
+      <div className="container faq">
+        <SheetHead title="Fair questions." />
+        <div>
+          {questions.map((x) => (
+            <details className="faq__item" key={x.q}>
+              <summary>{x.q}</summary>
+              <p>{x.a}</p>
+            </details>
           ))}
-        </ol>
+        </div>
       </div>
     </section>
   );
 }
 
 /* ------------------------------------------------------------------
-   8. Status, entry points and call to action
+   10. The same way in as at the top
    ------------------------------------------------------------------ */
 
-const paths = [
-  {
-    who: 'Developers',
-    title: 'Build your first agent',
-    body: 'Define your trade, declare schemas, serve an agent card. Five minutes to a discoverable agent.',
-    to: '/docs/getting-started/build-agent',
-  },
-  {
-    who: 'Platform vendors',
-    title: 'Integrate your platform',
-    body: 'Add an agent sidecar in front of what you already run and map its capabilities to TACO task types.',
-    to: '/docs/getting-started/integrate-platform',
-  },
-  {
-    who: 'GCs, subs, owners',
-    title: 'Why TACO, in plain language',
-    body: 'The superintendent’s vocabulary, machine-readable. What changes on a project when agents share it.',
-    to: '/docs/why-taco',
-  },
-  {
-    who: 'Contributors',
-    title: 'Help write the standard',
-    body: 'Propose a task type, review a schema, or bring a trade we haven’t covered yet.',
-    href: `${GITHUB}/blob/main/CONTRIBUTING.md`,
-  },
-];
-
-function Status({protocolVersion}) {
+function Close({protocolVersion}) {
   return (
-    <section className="sheet" id="status">
-      <div className="container">
-        <SheetHead
-          title="Early, open, and written in public."
-          lede="TACO is in active development. Here is what exists today, what is in flight, and where to come in."
-        />
-        <div className="status">
-          <div className="status__col">
-            <h3 className="status__h">Shipped in {protocolVersion}</h3>
-            <ul>
-              <li>Construction agent card extensions: trade, CSI divisions, project types, integrations</li>
-              <li>Six typed schemas and the task-type vocabulary</li>
-              <li>Jobs shared by several agents: rounds, limits, cancel and approvals (experimental)</li>
-              <li>Python SDK that speaks A2A v1 and v0.3</li>
-              <li>Scopes, trust tiers, mTLS, PKCE and device-code declarations</li>
-              <li>Agent registry, task persistence, and a live agent monitor</li>
-            </ul>
-          </div>
-          <div className="status__col">
-            <h3 className="status__h">In flight</h3>
-            <ul>
-              <li>A full comparison of shared jobs with real language models</li>
-              <li>New schemas and task types, proposed and reviewed as GitHub issues</li>
-              <li>More reference agents and sidecar examples</li>
-            </ul>
-          </div>
-          <div className="status__col">
-            <h3 className="status__h">Who is shipping</h3>
-            <ul>
-              <li>
-                <a href="https://pelles.ai" target="_blank" rel="noopener noreferrer">
-                  Pelles
-                </a>{' '}
-                initiated TACO and maintains the SDK and reference agents
-              </li>
-              <li>
-                Built on the{' '}
-                <a href="https://a2a-protocol.org" target="_blank" rel="noopener noreferrer">
-                  A2A protocol
-                </a>{' '}
-                under the Linux Foundation
-              </li>
-              <li>
-                Building with it?{' '}
-                <a href={`${GITHUB}/blob/main/README.md`} target="_blank" rel="noopener noreferrer">
-                  Open a PR to be listed
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="paths">
-          {paths.map((p) => {
-            const inner = (
-              <>
-                <span className="path__who">{p.who}</span>
-                <span className="path__title">{p.title}</span>
-                <span className="path__body">{p.body}</span>
-              </>
-            );
-            return p.href ? (
-              <a className="path" href={p.href} target="_blank" rel="noopener noreferrer" key={p.who}>
-                {inner}
-              </a>
-            ) : (
-              <Link className="path" to={p.to} key={p.who}>
-                {inner}
-              </Link>
-            );
-          })}
-        </div>
-
-        <div className="cta">
-          <div>
-            <Heading as="h2" className="cta__title">
-              Help write the standard.
-            </Heading>
-            <p className="cta__body">
-              We are looking for construction technology companies, trade contractors,
-              GCs and platform vendors to shape the schemas and build the ecosystem.
-            </p>
-          </div>
-          <div className="cta__actions">
-            <a className="btn btn--primary" href={GITHUB} target="_blank" rel="noopener noreferrer">
-              Star on GitHub
+    <section className="lastcall">
+      <div className="container lastcall__inner">
+        <div>
+          <Heading as="h2" className="lastcall__title">
+            There’s a place on the job for your agent.
+          </Heading>
+          <p>
+            Version {protocolVersion}, open source, and early enough that your trade can still change it.{' '}
+            <a href={GITHUB} target="_blank" rel="noopener noreferrer">
+              See the code
+            </a>{' '}
+            or{' '}
+            <a href={`${GITHUB}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noopener noreferrer">
+              propose a change
             </a>
-            <a
-              className="btn btn--ghost"
-              href={`${GITHUB}/discussions`}
-              target="_blank"
-              rel="noopener noreferrer">
-              Join the discussion
-            </a>
-          </div>
+            .
+          </p>
         </div>
+        <AgentPrompt />
       </div>
     </section>
   );
@@ -544,17 +552,19 @@ export default function Home() {
 
   return (
     <Layout
-      title="The open standard for construction agents that work together"
+      title="Put your construction agent on the job"
       description="TACO is the open standard that lets AI agents from different construction companies work one job together: shared task types and schemas, rounds, limits, cancel and human approval, on top of the A2A protocol.">
       <Hero />
       <main>
+        <Abilities />
+        <GetOn />
         <BreakIt />
         <Checks />
-        <QuickStart />
+        <Partners />
         <Vocabulary {...facts} />
         <Stack />
-        <GeneralNotes />
-        <Status {...facts} />
+        <Questions />
+        <Close {...facts} />
       </main>
     </Layout>
   );

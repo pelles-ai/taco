@@ -3,6 +3,12 @@
 > An open-source construction ontology layer built on the A2A protocol (Linux Foundation).
 > Task types, data schemas, agent discovery, and jobs shared by agents from several companies.
 
+## Start here
+
+- [Put an agent on the job](https://taco-protocol.com/SKILL.md): Instructions for coding agents. Builds a TACO agent on top of the person's own code, checks it, and says what to ask the person.
+- [Check an agent card](https://taco-protocol.com/conformance): Conformance check that runs in the browser.
+- [Playground](https://taco-protocol.com/playground): Try TACO in the browser without installing anything.
+
 ## Docs
 
 - [Introduction](https://taco-protocol.com/docs/intro): Overview of TACO — the problem it solves, what it adds to A2A, and a quick example.

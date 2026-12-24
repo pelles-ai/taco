@@ -10,14 +10,19 @@ const read = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const recorded = read('../src/data/job-runs.json');
 // The site resolves this import with webpack; here the data goes in directly.
 const source = read('../src/lib/job.js').replace(/^import recorded from .*$/m, `const recorded = ${recorded};`);
-const {RUNS, SDK, TRADES, SUPPLIERS, duration, eventTime, stateAt} = await import(
+const {RUNS, SDK, TRADES, SUPPLIERS, duration, eventTime, stateAt, yourAgent} = await import(
   `data:text/javascript,${encodeURIComponent(source)}`
 );
-const wire = JSON.parse(read('../static/data/job-wire.json'));
+/** The runs where the page lets you open a message. */
+const OPENED = ['quiet', 'revised', 'canceled'];
+const wires = Object.fromEntries(
+  OPENED.map((name) => [name, JSON.parse(read(`../static/data/job-wire/${name}.json`))]),
+);
 const end = (run) => stateAt(RUNS[run], duration(RUNS[run]));
 
-assert.deepEqual(Object.keys(RUNS).sort(), ['approve', 'canceled', 'quiet', 'reject', 'revised']);
-assert.equal(wire.sdk, SDK, 'both files must come from the same recording');
+const wanted = [...OPENED, ...TRADES.flatMap((id) => [`approve-${id}`, `reject-${id}`])];
+assert.deepEqual(Object.keys(RUNS).sort(), wanted.sort());
+for (const name of OPENED) assert.equal(wires[name].sdk, SDK, 'all files must come from the same recording');
 
 for (const [name, run] of Object.entries(RUNS)) {
   assert.equal(stateAt(run, -1).companies, 0);
@@ -25,25 +30,50 @@ for (const [name, run] of Object.entries(RUNS)) {
   for (const e of run) {
     assert.ok(e.t >= before, `${name}: events are out of order`);
     before = e.t;
-    if (e.type === 'ask') assert.ok(wire.runs[name][e.id]?.request, `${name}: request ${e.id} has no message`);
-    if (e.type === 'answer') assert.ok(wire.runs[name][e.id]?.response, `${name}: answer ${e.id} has no message`);
+    if (!wires[name]) continue;
+    if (e.type === 'ask') assert.ok(wires[name].messages[e.id]?.request, `${name}: request ${e.id} has no message`);
+    if (e.type === 'answer') assert.ok(wires[name].messages[e.id]?.response, `${name}: answer ${e.id} has no message`);
   }
 }
 
-const settled = stateAt(RUNS.approve, eventTime(RUNS.approve, 'settled'));
-assert.equal(settled.companies, 6);
-assert.equal(settled.round, 5, 'the hero tells the story in five rounds');
-assert.equal(settled.cost, settled.settled.cost, 'the running total must end at the settled total');
-assert.ok(settled.settled.complete);
+// The hero: your agent can take any trade's place, and the job must go the same way.
+for (const you of TRADES) {
+  const run = RUNS[`approve-${you}`];
+  const settled = stateAt(run, eventTime(run, 'settled'));
+  assert.equal(settled.companies, 6);
+  assert.equal(settled.round, 5, 'the hero tells the story in five rounds');
+  assert.equal(settled.cost, settled.settled.cost, 'the running total must end at the settled total');
+  assert.equal(settled.cost, end('approve-mechanical').cost, 'every recording must end at the same price');
+  assert.ok(settled.settled.complete);
 
-const turn = stateAt(RUNS.approve, eventTime(RUNS.approve, 'your-turn'));
-assert.equal(turn.agents.electrical.state, 'waiting');
-for (const id of TRADES) if (id !== 'electrical') assert.equal(turn.agents[id].state, 'approved');
-assert.ok(end('approve').bound.complete);
-assert.ok(TRADES.every((id) => end('approve').agents[id].state === 'approved'));
+  const turn = stateAt(run, eventTime(run, 'your-turn'));
+  assert.equal(turn.agents[you].state, 'waiting');
+  for (const id of TRADES) if (id !== you) assert.equal(turn.agents[id].state, 'approved');
+  const mine = yourAgent(run, you, eventTime(run, 'your-turn'));
+  assert.equal(mine.step, 'waiting');
+  const price = turn.agents[you].cost.toLocaleString('en-US');
+  assert.ok(mine.text.includes(`$${price}`), 'the price to sign must be the one on the button');
 
-assert.equal(end('reject').bound.complete, false);
-assert.equal(end('reject').agents.electrical.state, 'rejected');
+  const last = end(`approve-${you}`);
+  assert.ok(last.bound.complete);
+  assert.ok(TRADES.every((id) => last.agents[id].state === 'approved'));
+  assert.equal(last.cost, last.bound.cost);
+  assert.equal(yourAgent(run, you, duration(run)).step, 'signed');
+
+  const refused = RUNS[`reject-${you}`];
+  assert.equal(end(`reject-${you}`).bound.complete, false);
+  assert.equal(end(`reject-${you}`).agents[you].state, 'rejected');
+  assert.equal(yourAgent(refused, you, duration(refused)).step, 'refused');
+  // The picture must not jump when the visitor decides.
+  assert.ok(Math.abs(eventTime(refused, 'your-turn') - eventTime(run, 'your-turn')) < 0.6);
+
+  for (let t = -1; t < duration(run); t += 0.05) {
+    const {text} = yourAgent(run, you, t);
+    assert.ok(text && !/undefined|NaN|null/.test(text), text);
+  }
+}
+assert.equal(yourAgent(RUNS['approve-plumbing'], 'plumbing', 1).step, 'idle', 'plumbing is needed only later');
+assert.equal(yourAgent(RUNS['approve-mechanical'], 'mechanical', 0.5).step, 'supplier');
 
 assert.equal(end('quiet').agents.plumbing.state, 'late');
 assert.equal(end('quiet').settled.complete, false);

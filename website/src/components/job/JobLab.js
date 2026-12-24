@@ -9,11 +9,6 @@ const total = (run, type) => money(RUNS[run].find((e) => e.type === type).cost);
 
 const STORIES = [
   {
-    id: 'settle',
-    title: 'Let it finish',
-    watch: 'The agents ask in rounds until nothing changes. Then every company is asked for a firm price, and one signature is yours.',
-  },
-  {
     id: 'quiet',
     title: 'One agent goes quiet',
     watch: 'Plumbing’s agent takes the request and never replies.',
@@ -33,23 +28,18 @@ const STORIES = [
   },
 ];
 
-const SIGNED = `All six companies signed. ${total('approve', 'bound')} is a firm total, and each price carries the name of the person who approved it.`;
-const REFUSED = 'You didn’t sign, so there is no firm total. Electrical is listed as failed. Your reason stays with you.';
-
 const STATUS = {
   idle: 'Not involved yet',
   asked: 'Working',
   answered: 'Answered',
   waiting: 'Waiting for a signature',
-  approved: 'Signed',
-  rejected: 'Not signed',
-  failed: 'Not signed',
+  failed: 'No usable answer',
   late: 'No answer in time',
   stopped: 'Stopped',
   old: 'Priced the old drawing',
 };
 
-const PLAIN = {idle: 'idle', asked: 'busy', waiting: 'busy', answered: 'good', approved: 'good'};
+const PLAIN = {idle: 'idle', asked: 'busy', answered: 'good'};
 const tone = (state) => PLAIN[state] || 'bad';
 
 function Node({id, agent, selected, onSelect}) {
@@ -64,7 +54,7 @@ function Node({id, agent, selected, onSelect}) {
       title="Show the last message">
       <span className="node__name">{NAMES[id]}</span>
       <span className="node__state">
-        {agent.state === 'approved' ? `Signed by ${agent.person}` : supplier && agent.state === 'idle' ? 'Not asked yet' : STATUS[agent.state]}
+        {supplier && agent.state === 'idle' ? 'Not asked yet' : STATUS[agent.state]}
       </span>
       {agent.cost && !supplier ? <span className="node__cost">{money(agent.cost)}</span> : null}
     </button>
@@ -100,10 +90,6 @@ function describe(e) {
     case 'answer':
       if (e.old) return [`${who} answers for the old drawing`, money(e.cost)];
       return [e.firm ? `${who} sends a firm price` : `${who} answers`, money(e.cost)];
-    case 'approved':
-      return [`${e.person} signs for ${who.toLowerCase()}`, ''];
-    case 'rejected':
-      return [`${e.person} doesn’t sign`, ''];
     case 'stopped':
       return [`${who} stops`, ''];
     case 'revision':
@@ -112,8 +98,6 @@ function describe(e) {
       return ['The project manager cancels the job', ''];
     case 'settled':
       return e.complete ? ['Nothing is left to ask', money(e.cost)] : ['Ended without everyone', money(e.cost)];
-    case 'bound':
-      return e.complete ? ['Every price is firm', money(e.cost)] : ['No firm total', ''];
     default:
       return [e.type, ''];
   }
@@ -123,23 +107,18 @@ export default function JobLab() {
   const box = useRef(null);
   const list = useRef(null);
   const started = useRef(false);
-  const [story, setStory] = useState('settle');
-  const [decision, setDecision] = useState(null);
+  const [story, setStory] = useState('quiet');
   const [picked, setPicked] = useState(null);
-  const [wire, setWire] = useState(null);
-  const wireUrl = useBaseUrl('/data/job-wire.json');
+  const [wires, setWires] = useState({});
+  const wireUrl = useBaseUrl('/data/job-wire/');
 
-  const runId = story === 'settle' ? (decision === 'reject' ? 'reject' : 'approve') : story;
-  const run = RUNS[runId];
-  const turn = story === 'settle' ? eventTime(run, 'your-turn') : null;
-  const length = duration(run);
-  // The recording waits for the visitor's decision.
-  const end = turn !== null && !decision ? turn : length;
+  const run = RUNS[story];
+  const end = duration(run);
+  const wire = wires[story];
   const clock = useJobClock({end, box});
   const {t, play, seek} = clock;
   const state = useMemo(() => stateAt(run, t), [run, t]);
   const info = STORIES.find((s) => s.id === story);
-  const deciding = story === 'settle' && !decision && t >= turn;
 
   useEffect(() => {
     // Start the first time it is on screen.
@@ -164,39 +143,32 @@ export default function JobLab() {
   const choose = (id) => {
     started.current = true;
     setStory(id);
-    setDecision(null);
     setPicked(null);
     seek(0);
-    if (reducedMotion()) seek(id === 'settle' ? eventTime(RUNS.approve, 'your-turn') : duration(RUNS[id]));
-    else play();
-  };
-  const decide = (what) => {
-    setDecision(what);
-    if (reducedMotion()) seek(duration(RUNS[what]));
+    if (reducedMotion()) seek(duration(RUNS[id]));
     else play();
   };
   const open = async (id, direction) => {
     clock.pause();
     setPicked({id, direction});
-    if (!wire) {
-      try {
-        const response = await fetch(wireUrl);
-        if (!response.ok) throw new Error(String(response.status));
-        setWire(await response.json());
-      } catch {
-        setWire({failed: true});
-      }
+    if (wire && !wire.failed) return;
+    let loaded = {failed: true};
+    try {
+      const response = await fetch(`${wireUrl}${story}.json`);
+      if (response.ok) loaded = await response.json();
+    } catch {
+      // Shown as "could not be loaded".
     }
+    setWires((before) => ({...before, [story]: loaded}));
   };
   const openLast = (agent) => {
     const last = [...state.log].reverse().find((e) => e.to === agent && (e.type === 'ask' || e.type === 'answer'));
     if (last) open(last.id, last.type === 'ask' ? 'request' : 'response');
   };
 
-  const message = picked && wire && !wire.failed ? wire.runs[runId]?.[picked.id]?.[picked.direction] : null;
+  const message = picked && wire && !wire.failed ? wire.messages[picked.id]?.[picked.direction] : null;
   const asked = picked ? run.find((e) => e.type === 'ask' && e.id === picked.id) : null;
-  const finished = t >= length;
-  const verdict = !finished ? null : story === 'settle' ? (decision === 'reject' ? REFUSED : SIGNED) : info.end;
+  const verdict = t >= end ? info.end : null;
 
   return (
     <div className="lab" ref={box}>
@@ -220,7 +192,7 @@ export default function JobLab() {
             <div className="node node--contractor">
               <span className="node__name">{NAMES.contractor}</span>
               <span className="node__state">
-                {state.canceled ? 'Canceled' : state.bound ? 'Done' : state.settled ? (state.settled.complete ? 'Waiting for signatures' : 'Ended without everyone') : state.round ? `Round ${state.round}` : 'Ready'}
+                {state.canceled ? 'Canceled' : state.settled ? (state.settled.complete ? 'Done' : 'Ended without everyone') : state.round ? `Round ${state.round}` : 'Ready'}
               </span>
               <span className="node__cost">{money(state.cost)}</span>
             </div>
@@ -229,26 +201,9 @@ export default function JobLab() {
               <Node key={id} id={id} agent={state.agents[id]} selected={asked?.to === id} onSelect={openLast} />
             ))}
           </div>
-          <Transport clock={clock} end={length} marks={turn !== null ? [turn] : []} label={info.title.toLowerCase()} />
+          <Transport clock={clock} end={end} label={info.title.toLowerCase()} />
           <div className="lab__outcome" aria-live="polite">
-            {deciding ? (
-              <div className="lab__sign">
-                <p>
-                  <strong>You are Priya Nair at the electrical contractor.</strong> Your agent wants to send a firm price of{' '}
-                  {money(state.agents.electrical.cost)}. It can’t until you sign.
-                </p>
-                <div>
-                  <button type="button" className="btn btn--primary btn--sm" onClick={() => decide('approve')}>
-                    Sign {money(state.agents.electrical.cost)}
-                  </button>
-                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => decide('reject')}>
-                    Don’t sign
-                  </button>
-                </div>
-              </div>
-            ) : verdict ? (
-              <p>{verdict}</p>
-            ) : null}
+            {verdict ? <p>{verdict}</p> : null}
           </div>
         </div>
 
