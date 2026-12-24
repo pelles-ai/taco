@@ -24,6 +24,7 @@ Every TACO agent is a standard A2A agent. Zero lock-in.
 | **Data Schemas** | Typed JSON schemas for construction artifacts | `bom-v1`, `rfi-v1`, `estimate-v1`, `schedule-v1`, `quote-v1` |
 | **Agent Discovery** | Construction extensions to A2A Agent Cards | Filter by trade, CSI division, project type, file format, platform integration |
 | **Security** | Scope taxonomy, trust tiers, token delegation | `taco:trade:mechanical`, `taco:task:estimate`, `taco:project:PRJ-0042:write` |
+| **Shared jobs** (experimental) | Rounds, limits, cancel and human approval when agents from several companies work one job | `fan_out`, `coordinate`, `request_approval` |
 
 ## How It Works
 
@@ -46,6 +47,16 @@ Every TACO agent is a standard A2A agent. Zero lock-in.
 ```
 
 Different companies. Different AI models. One shared language.
+
+### One job, several companies
+
+A drawing changes. The contractor's agent asks mechanical; mechanical's answer means electrical and structural have to be asked; theirs reach plumbing. TACO 0.9 runs such a job in rounds until nothing changes, names whoever did not answer, stops every company when you cancel, and holds firm prices until a person approves them.
+
+```python
+result = await agent.coordinate(questions, deadline=600, hop="subcontracted")
+```
+
+[Watch it run and break it](https://taco-protocol.com/#break-it), or read [the guide](https://taco-protocol.com/docs/jobs-across-companies). This part is experimental and may change in a minor version.
 
 ## Examples
 

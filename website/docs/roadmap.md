@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: Roadmap
-description: What's shipped, what's next, and where TACO is heading. v1 protocol migration, expanded schemas, and the path to a real ecosystem.
+description: What's shipped, what's next, and where TACO is heading. Jobs shared by several agents, v1 protocol migration, expanded schemas, and the path to a real ecosystem.
 ---
 
 # Roadmap
@@ -59,7 +59,22 @@ Dates come from the release tags in the repository. See the [CHANGELOG](https://
 ### v0.8.0 — A2A v1 by default (December 2026)
 - `TacoClient` and `TacoAgent` peer calls default to `"auto"`: v1 with agents whose card lists it, v0.3 with the rest ([ADR-0010](/docs/decisions/negotiate-v1-wire-format), step 5)
 
+### v0.8.1: Connection fix (December 2026)
+- Requests to an agent no longer fail now and then after a few idle seconds
+
+### v0.9.0: Jobs shared by several agents (December 2026, experimental)
+- `fan_out` asks several agents at once and names everyone who is missing, late, out of date or not approved
+- `coordinate` asks in rounds until the answers fit together
+- Canceling a job stops the work at every level below it
+- Deadlines, budgets and depth only get tighter on the way down, and another company never sees your budget or task ids
+- `request_approval` holds a firm offer until a person approves that exact content
+
+The [guide](/docs/jobs-across-companies) shows how to use it. The design is proposed in [ADR-0011](/docs/decisions/swarm-layer) and [ADR-0012](/docs/decisions/coordinate-in-code).
+
 ## In flight
+
+### Jobs shared by several agents
+The extension `x-swarm` and its Python methods are experimental and may change in a minor version. [Eight fault checks](https://github.com/pelles-ai/taco/tree/main/benchmarks) pass today, with scripted agents. Next is a full comparison with real language models, and then a decision on the two proposed ADRs. If you try it, [tell us what is missing](https://github.com/pelles-ai/taco/discussions).
 
 ### A2A v1 wire format ([ADR-0010](/docs/decisions/negotiate-v1-wire-format))
 TACO agents answer A2A v0.3 and v1 on the same endpoint and list both on their card, with `x-construction` in the extension's `params` for v1 readers (0.7.0). `TacoClient(protocol="0.3" | "1.0" | "auto")` speaks either version and returns the same results (0.7.1), and the docs, spec and [conformance check](/conformance) cover both. The Python API did not change.

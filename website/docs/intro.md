@@ -38,6 +38,7 @@ TACO is a construction-specific ontology layer built on A2A. It defines:
 | **Data Schemas** | Typed JSON schemas for construction artifacts | `bom-v1`, `rfi-v1`, `estimate-v1`, `schedule-v1`, `quote-v1` |
 | **Agent Discovery** | Construction extensions to A2A Agent Cards | Filter by trade, CSI division, project type, platform integration |
 | **Security** | Scope taxonomy, trust tiers, token delegation | `taco:trade:mechanical`, `taco:task:estimate`, `taco:project:PRJ-0042:write` |
+| **Shared jobs** (experimental) | Rounds, limits, cancel and human approval when several companies' agents work one job | [`fan_out`, `coordinate`, `request_approval`](/docs/jobs-across-companies) |
 
 Every TACO agent is a standard A2A agent. Zero lock-in.
 
@@ -75,6 +76,7 @@ card.serve(host="0.0.0.0", port=8080)
 
 - [Core Concepts](/docs/core-concepts) — understand Agent Cards, Tasks, Messages, Parts, and Artifacts
 - [Quick Start](/docs/getting-started/quick-start) — run your first agent in under 2 minutes
+- [Jobs across companies](/docs/jobs-across-companies): several agents on one job
 - [CLI Reference](/docs/cli) — interact with agents from the terminal
 
 ## Status

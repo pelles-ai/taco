@@ -1,0 +1,1032 @@
+/* ============================================================
+   The recorded job: hero drawing, playback and the lab.
+   Gold is only ever what the change added. Red is a redline.
+   ============================================================ */
+
+:root {
+  --job-paper: #ffffff;
+  --job-red: #c2321f;
+}
+
+[data-theme='dark'] {
+  --job-paper: #1c2640;
+  --job-red: #ff8a75;
+}
+
+/* ---------- Hero ---------- */
+
+.hero--job {
+  padding: 0 0 2.5rem;
+  overflow: hidden;
+}
+
+.hero__stage {
+  position: relative;
+}
+
+.hero--job .hero__copy {
+  position: relative;
+  z-index: 2;
+  width: min(44%, 540px);
+  padding-top: clamp(2.5rem, 7vh, 5rem);
+  pointer-events: none;
+}
+
+.hero--job .hero__copy > * {
+  pointer-events: auto;
+}
+
+.hero--job .hero__title {
+  font-size: clamp(2.7rem, 5.6vw, 5rem);
+  line-height: 0.98;
+  max-width: 9.5ch;
+}
+
+.hero--job .hero__lede {
+  max-width: 42ch;
+}
+
+.hero--job .hero__install {
+  margin: 0;
+}
+
+.job__scene {
+  position: absolute;
+  top: 0;
+  right: -3%;
+  bottom: 9.5rem;
+  width: 66%;
+}
+
+.job__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.job__canvas:active {
+  cursor: grabbing;
+}
+
+.job__scene--ready .job__canvas {
+  opacity: 1;
+}
+
+.job__still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+[data-theme='dark'] .job__still--light,
+[data-theme='light'] .job__still--dark {
+  display: none;
+}
+
+.job [hidden] {
+  display: none;
+}
+
+.job__pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The title block of the sheet, reporting on the job. */
+.job__block {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  margin-top: clamp(1.5rem, 5vh, 3.5rem);
+  background: var(--taco-card);
+  border: 2px solid var(--taco-ink);
+}
+
+.job__sheet {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.9rem 1.3rem;
+  background: var(--taco-gold);
+  color: var(--taco-navy);
+  font-family: var(--taco-font-display);
+  font-size: 0.9rem;
+}
+
+.job__sheet strong {
+  font-size: 1.55rem;
+  font-weight: 800;
+  font-stretch: 90%;
+  line-height: 1.05;
+}
+
+.job__story {
+  display: flex;
+  align-items: center;
+  min-height: 5.1rem;
+  max-width: 74ch;
+  margin: 0;
+  padding: 0.9rem 1.4rem;
+  border-left: 2px solid var(--taco-ink);
+  color: var(--taco-ink);
+  line-height: 1.5;
+}
+
+.job__facts {
+  display: flex;
+  margin: 0;
+  border-left: 2px solid var(--taco-ink);
+}
+
+.job__facts > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.6rem 1.1rem;
+  border-left: 1px solid var(--taco-line);
+}
+
+.job__facts > div:first-child {
+  border-left: 0;
+}
+
+.job__facts dt {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--taco-ink-3);
+}
+
+.job__facts dd {
+  margin: 0;
+  font-family: var(--taco-font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.job__total {
+  min-width: 8.2rem;
+}
+
+.job__block .transport {
+  grid-column: 1 / -1;
+  border-top: 2px solid var(--taco-ink);
+}
+
+/* ---------- Pins: a pin's origin is the point it names ---------- */
+
+.pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.pin.pin--shown {
+  opacity: 1;
+}
+
+.pin::before {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--taco-gold);
+  border: 1.5px solid var(--taco-ink);
+}
+
+.pin.pin--open::before {
+  background: var(--taco-blue);
+}
+
+.pin__note {
+  position: absolute;
+  left: 12px;
+  top: -0.75em;
+  width: max-content;
+  max-width: 11.5rem;
+  padding: 0 0.35rem;
+  background: color-mix(in srgb, var(--taco-paper) 86%, transparent);
+}
+
+.pin__note > span {
+  display: block;
+}
+
+.pin.pin--electrical .pin__note {
+  left: auto;
+  right: 12px;
+  text-align: right;
+}
+
+.pin__name {
+  font-weight: 700;
+  color: var(--taco-ink);
+}
+
+.pin__what {
+  color: var(--taco-ink-2);
+}
+
+.pin.pin--open .pin__what {
+  color: var(--taco-blue);
+  font-weight: 600;
+}
+
+.pin__cost {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--taco-ink);
+}
+
+/* ---------- Transport ---------- */
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.35rem 1.1rem 0.35rem 0.35rem;
+}
+
+.transport__button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--taco-ink);
+  cursor: pointer;
+}
+
+.transport__button:hover {
+  background: var(--taco-paper-2);
+}
+
+.transport__button svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.transport__track {
+  position: relative;
+  flex: 1;
+  height: 44px;
+}
+
+.transport input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.transport input::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--taco-gold) var(--at), var(--taco-line-2) var(--at));
+}
+
+.transport input::-moz-range-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--taco-gold) var(--at), var(--taco-line-2) var(--at));
+}
+
+.transport input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--taco-ink);
+  border: 3px solid var(--taco-card);
+  box-shadow: 0 0 0 1.5px var(--taco-ink);
+}
+
+.transport input::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--taco-ink);
+  border: 3px solid var(--taco-card);
+  box-shadow: 0 0 0 1.5px var(--taco-ink);
+}
+
+.transport__mark {
+  position: absolute;
+  top: 29px;
+  width: 1.5px;
+  height: 7px;
+  background: var(--taco-ink-3);
+  pointer-events: none;
+}
+
+.transport__button:focus-visible,
+.transport input:focus-visible,
+.lab button:focus-visible,
+.lab [tabindex]:focus-visible {
+  outline: 2px solid var(--taco-blue);
+  outline-offset: 2px;
+}
+
+/* ---------- Lab: the job as a one-line diagram ---------- */
+
+.lab__stories {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.lab__story {
+  min-height: 46px;
+  margin-right: -2px;
+  padding: 0.5rem 1.15rem;
+  border: 2px solid var(--taco-ink);
+  border-bottom: 0;
+  background: transparent;
+  color: var(--taco-ink);
+  font: 600 0.95rem/1.2 var(--taco-font-body);
+  cursor: pointer;
+}
+
+.lab__story:hover {
+  background: var(--taco-card);
+}
+
+.lab__story.lab__story--on,
+.lab__story.lab__story--on:hover {
+  background: var(--taco-gold);
+  color: var(--taco-navy);
+}
+
+.lab__frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr);
+  background: var(--taco-card);
+  border: 2px solid var(--taco-ink);
+}
+
+.lab__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lab__watch {
+  min-height: 4.4rem;
+  max-width: 68ch;
+  margin: 0;
+  padding: 1.1rem 1.4rem 0;
+  color: var(--taco-ink-2);
+}
+
+.lab__diagram {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.9fr) 8% minmax(160px, 1.15fr) 7% minmax(130px, 0.95fr);
+  /* Placed by number: the CSS minifier renames named areas, and the boxes get
+     their place from React. */
+  grid-template-rows: repeat(6, 60px);
+  padding: 1.1rem 1.4rem;
+}
+
+.node {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  margin: 4px 0;
+  padding: 0.35rem 0.75rem;
+  border: 1.5px solid var(--taco-line-2);
+  border-radius: 0;
+  background: var(--taco-card);
+  color: var(--taco-ink);
+  font: 400 0.82rem/1.3 var(--taco-font-body);
+  text-align: left;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+button.node:not(:disabled) {
+  cursor: pointer;
+}
+
+button.node:not(:disabled):hover {
+  background: var(--taco-paper-2);
+}
+
+.node__name {
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.node__state {
+  grid-column: 1;
+  color: var(--taco-ink-3);
+}
+
+.node__cost {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.node.node--idle {
+  border-style: dashed;
+}
+
+.node.node--idle .node__name {
+  color: var(--taco-ink-3);
+}
+
+.node.node--busy {
+  border-color: var(--taco-blue);
+}
+
+.node.node--busy .node__state {
+  color: var(--taco-blue);
+  font-weight: 600;
+}
+
+.node.node--good {
+  border-color: var(--taco-gold);
+  box-shadow: inset 5px 0 0 var(--taco-gold);
+}
+
+.node.node--good .node__state {
+  color: var(--taco-ink-2);
+}
+
+.node.node--bad {
+  border-color: var(--job-red);
+}
+
+.node.node--bad .node__state {
+  color: var(--job-red);
+  font-weight: 600;
+}
+
+.node.node--bad .node__cost {
+  color: var(--taco-ink-3);
+  text-decoration: line-through;
+}
+
+.node.node--selected {
+  outline: 2px solid var(--taco-ink);
+  outline-offset: 1px;
+}
+
+.node.node--contractor {
+  grid-area: 1 / 1 / -1 / 2;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+  align-self: center;
+  padding: 0.9rem;
+  border: 2px solid var(--taco-ink);
+}
+
+.node.node--contractor .node__cost {
+  grid-column: 1;
+  grid-row: auto;
+  font-family: var(--taco-font-display);
+  font-size: 1.35rem;
+}
+
+.lab__wires {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lab__wires--trades {
+  grid-area: 1 / 2 / -1 / 3;
+}
+
+.lab__wires--suppliers {
+  grid-area: 1 / 4 / -1 / 5;
+}
+
+.wire {
+  fill: none;
+  stroke: var(--taco-line-2);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.wire.wire--busy {
+  stroke: var(--taco-blue);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 6;
+  animation: wire-run 0.6s linear infinite;
+}
+
+.wire.wire--good {
+  stroke: var(--taco-gold);
+  stroke-width: 2.5;
+}
+
+.wire.wire--bad {
+  stroke: var(--job-red);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+
+@keyframes wire-run {
+  to {
+    stroke-dashoffset: -13;
+  }
+}
+
+.lab__main .transport {
+  margin-top: auto;
+  border-top: 1px solid var(--taco-line);
+}
+
+.lab__outcome {
+  display: flex;
+  align-items: center;
+  min-height: 6.6rem;
+  padding: 1rem 1.4rem;
+  border-top: 1px solid var(--taco-line);
+}
+
+.lab__outcome p {
+  max-width: 66ch;
+  margin: 0;
+}
+
+.lab__sign {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.lab__sign > div {
+  display: flex;
+  flex: none;
+  gap: 0.6rem;
+}
+
+.lab__side {
+  position: relative;
+  min-width: 0;
+  min-height: 420px;
+  border-left: 2px solid var(--taco-ink);
+}
+
+.lab__log,
+.lab__message {
+  position: absolute;
+  inset: 0;
+}
+
+.lab__log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.lab__line {
+  border-bottom: 1px solid var(--taco-line);
+}
+
+.lab__line > * {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 1.1rem;
+  border: 0;
+  background: none;
+  color: var(--taco-ink);
+  font: 400 0.88rem/1.4 var(--taco-font-body);
+  text-align: left;
+}
+
+.lab__line > button {
+  cursor: pointer;
+}
+
+.lab__line > button:hover {
+  background: var(--taco-paper-2);
+}
+
+.lab__line span {
+  display: block;
+}
+
+.lab__detail {
+  color: var(--taco-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab__line.lab__line--revision,
+.lab__line.lab__line--cancel,
+.lab__line.lab__line--settled,
+.lab__line.lab__line--bound {
+  background: var(--taco-gold-dim);
+}
+
+.lab__line.lab__line--old > *,
+.lab__line.lab__line--stopped > *,
+.lab__line.lab__line--rejected > * {
+  color: var(--job-red);
+}
+
+.lab__message {
+  display: flex;
+  flex-direction: column;
+}
+
+.lab__message-head {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--taco-line);
+}
+
+.lab__message-head > div {
+  display: flex;
+}
+
+.lab__message-head button {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  background: none;
+  color: var(--taco-ink-2);
+  font: 600 0.88rem/1 var(--taco-font-body);
+  cursor: pointer;
+}
+
+.lab__message-head button.on {
+  color: var(--taco-ink);
+  box-shadow: inset 0 -3px 0 var(--taco-gold);
+}
+
+.lab__message p {
+  margin: 0;
+  padding: 0.7rem 1.1rem;
+  font-size: 0.85rem;
+  color: var(--taco-ink-2);
+}
+
+.lab__message pre {
+  flex: 1;
+  margin: 0;
+  padding: 0.9rem 1.1rem;
+  border-radius: 0;
+  background: var(--taco-paper-2);
+  font-size: 0.74rem;
+  line-height: 1.5;
+  overflow: auto;
+}
+
+.lab__note {
+  max-width: 78ch;
+  margin: 1rem 0 0;
+  font-size: 0.88rem;
+  color: var(--taco-ink-2);
+}
+
+/* ---------- Checks ---------- */
+
+.checks {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  column-gap: 4rem;
+}
+
+.checks__table {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+
+.checks__table tr,
+.checks__table th,
+.checks__table td {
+  background: none;
+  border: 0;
+}
+
+.checks__table th,
+.checks__table td {
+  padding: 0.72rem 0.75rem 0.72rem 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.checks__table thead th {
+  padding-top: 0;
+  font-size: 0.88rem;
+  color: var(--taco-ink-3);
+}
+
+.checks__table tbody tr {
+  border-top: 1px solid var(--taco-line);
+}
+
+.checks__table tfoot tr {
+  border-top: 2px solid var(--taco-ink);
+}
+
+.checks__table tfoot th,
+.checks__table tfoot td {
+  font-family: var(--taco-font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.checks__table td {
+  width: 7rem;
+  white-space: nowrap;
+}
+
+.checks__note {
+  max-width: 46ch;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--taco-ink-2);
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.mark svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+
+.mark.mark--ok svg {
+  stroke: var(--taco-gold-ink);
+}
+
+.mark.mark--no {
+  color: var(--job-red);
+}
+
+.checks__table thead,
+.checks__table thead tr {
+  background: none;
+  border: 0;
+}
+
+/* ---------- Code ---------- */
+
+.quick {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  column-gap: 4rem;
+}
+
+.quick .sheet-head {
+  margin-bottom: 1.5rem;
+}
+
+.quick__more {
+  margin: 1rem 0 0;
+}
+
+/* Links inside a sentence need more than color to be seen. */
+.lab__note a,
+.checks__note a,
+.status li a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 996px) {
+  .hero--job .hero__copy {
+    width: auto;
+    padding-top: 2.5rem;
+  }
+
+  .hero--job .hero__title {
+    max-width: 12ch;
+  }
+
+  .job__scene {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: min(88vw, 620px);
+    margin-top: 1rem;
+  }
+
+  .job__block {
+    grid-template-columns: auto minmax(0, 1fr);
+    margin-top: 0.5rem;
+  }
+
+  .job__facts {
+    justify-content: flex-end;
+  }
+
+  .job__story {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-width: none;
+    border-top: 2px solid var(--taco-ink);
+    border-left: 0;
+  }
+
+  .lab__frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lab__side {
+    min-height: 330px;
+    border-top: 2px solid var(--taco-ink);
+    border-left: 0;
+  }
+
+  .checks,
+  .quick {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.5rem;
+  }
+
+  .stack {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .checks__table {
+    grid-row: auto;
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .job__sheet {
+    padding: 0.6rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .job__sheet strong {
+    font-size: 1.2rem;
+  }
+
+  .job__facts > div {
+    padding: 0.5rem 0.55rem;
+  }
+
+  .job__facts dt {
+    font-size: 0.75rem;
+  }
+
+  .job__facts dd {
+    font-size: 1.05rem;
+  }
+
+  .job__total {
+    min-width: 5.4rem;
+  }
+
+  .code-section .tabs__item {
+    padding-inline: 0.7rem;
+    white-space: nowrap;
+  }
+
+  .job__story {
+    min-height: 7.6rem;
+    padding: 0.8rem 0.9rem;
+    font-size: 0.95rem;
+  }
+
+  /* A phone-wide drawing has no room for six notes: show who is being asked. */
+  .pin {
+    font-size: 0.72rem;
+  }
+
+  .pin__cost,
+  .pin:not(.pin.pin--open) .pin__what {
+    display: none !important;
+  }
+
+  .lab__stories {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-left: 2px;
+  }
+
+  .lab__story {
+    margin: 0 0 -2px -2px;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 2px solid var(--taco-ink);
+    font-size: 0.88rem;
+    text-align: left;
+  }
+
+  .lab__watch {
+    padding: 0.9rem 0.9rem 0;
+  }
+
+  /* The diagram becomes a list; a supplier sits under its customer. */
+  .lab__diagram {
+    display: flex;
+    flex-direction: column;
+    padding: 0.9rem;
+  }
+
+  .lab__wires {
+    display: none;
+  }
+
+  .node {
+    min-height: 50px;
+    margin: 0 0 6px 1rem;
+  }
+
+  .node.node--contractor {
+    order: -5;
+    align-self: stretch;
+    margin-left: 0;
+  }
+
+  .node.node--mechanical {
+    order: -4;
+  }
+
+  .node.node--air-unit-supplier {
+    order: -3;
+  }
+
+  .node.node--electrical {
+    order: -2;
+  }
+
+  .node.node--switchgear-supplier {
+    order: -1;
+  }
+
+  .node.node--supplier {
+    margin-left: 2.4rem;
+  }
+
+  .lab__sign {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.9rem;
+  }
+
+  .lab__outcome {
+    padding: 0.9rem;
+  }
+
+  .checks__table td {
+    width: 4.6rem;
+    font-size: 0.85rem;
+  }
+
+  .checks__table th {
+    font-size: 0.92rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire.wire--busy {
+    animation: none;
+  }
+
+  .job__canvas,
+  .pin,
+  .node {
+    transition: none;
+  }
+}

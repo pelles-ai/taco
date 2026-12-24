@@ -1,7 +1,7 @@
 # TACO — The A2A Construction Open-standard
 
 > An open-source construction ontology layer built on the A2A protocol (Linux Foundation).
-> Task types, data schemas, and agent discovery for construction AI.
+> Task types, data schemas, agent discovery, and jobs shared by agents from several companies.
 
 ## Docs
 
@@ -10,6 +10,7 @@
 - [Quick Start](https://taco-protocol.com/docs/getting-started/quick-start): Run a TACO agent in two minutes with `pip install "taco-agent[all]"`.
 - [Build Your First Agent](https://taco-protocol.com/docs/getting-started/build-agent): Step-by-step guide to building a TACO-compatible construction agent.
 - [Agent-to-Agent Communication](https://taco-protocol.com/docs/getting-started/multi-agent): Connect agents with `TacoAgent` peer discovery.
+- [Jobs Across Companies](https://taco-protocol.com/docs/jobs-across-companies): Several agents on one job (experimental, taco-agent 0.9): `fan_out` asks many at once, `coordinate` asks in rounds until answers fit, canceling reaches every level, limits only get tighter on the way down, and `request_approval` holds a firm offer until a person approves it.
 - [Integrate an Existing Platform](https://taco-protocol.com/docs/getting-started/integrate-platform): How to add TACO support to an existing construction platform via an agent sidecar.
 - [Task Types](https://taco-protocol.com/docs/task-types): The typed vocabulary of construction workflows — takeoff, estimate, rfi-generation, and more.
 - [Agent Card Extensions](https://taco-protocol.com/docs/agent-card-extensions): Construction-specific extensions to A2A Agent Cards for discovery by trade, CSI division, and more.
@@ -20,6 +21,11 @@
 - [Security](https://taco-protocol.com/docs/security): Scope taxonomy, trust tiers, token delegation, Agent Card security extensions, and bearer-token auth with the Python SDK.
 - [Common Pitfalls](https://taco-protocol.com/docs/pitfalls): Symptoms, causes and fixes for the problems a first TACO agent usually hits.
 - [Examples](https://taco-protocol.com/docs/examples): Example agents — estimating, RFI generation, supplier quote — with Docker Compose setup.
+
+## Design decisions
+
+- [ADR-0011: Jobs shared by several agents](https://taco-protocol.com/docs/decisions/swarm-layer): The `x-swarm` A2A extension, proposed.
+- [ADR-0012: Coordinate in code](https://taco-protocol.com/docs/decisions/coordinate-in-code): Why code, not a model, runs the rounds, proposed.
 
 ## Links
 

@@ -201,6 +201,10 @@ jobs:
             exit 1
           }
 
+      - name: Check the recorded job on the homepage
+        working-directory: website
+        run: node scripts/check-job.mjs
+
       - name: Check the conformance checks
         working-directory: website
         run: node scripts/check-conformance.mjs
