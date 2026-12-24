@@ -61,6 +61,23 @@ A case is *solved* when the affected trades are exactly right, the total is with
 
 [`pass_marks.json`](change_order/pass_marks.json) was committed before any language model saw a version 2 case. It also says what to change if a mark is missed. Cases numbered 1000 and up are for practice, and only those may be used to adjust the difficulty; the final run uses 0 to 29. Change it only together with a new version of the cases.
 
+### Practice with version 2, 2026-12-24
+
+Three practice cases, each setup once, Claude Sonnet 5.6. Too few runs for a verdict.
+
+| Setup | Solved | Model calls | Tokens per case | Cost per case | Seconds per case |
+|---|---|---|---|---|---|
+| `all-files` | 3 of 3 | 1 | 12,907 | $0.07 | 26 |
+| `public-only` | 0 of 3 | 1 | 3,343 | $0.02 | 25 |
+| `free-text` | 3 of 3 | 18 | 121,517 | $0.72 | 186 |
+| `typed-model` | 3 of 3 | 34 | 164,607 | $0.83 | 284 |
+| `typed-sequence` | 3 of 3 | 18 | 72,966 | $0.27 | 279 |
+| `typed-rounds` | 3 of 3 | 21 | 82,116 | $0.35 | 109 |
+
+- Every setup that could reach the private facts solved every case. These cases do not separate the setups for a strong model either, and we do not make them harder until one wins.
+- `typed-model` cost more than `free-text`, not less. The lower cost of `typed-rounds` comes from code doing the coordinating, not from the message types.
+- Runs shared one limit of six model calls at a time, so the seconds are only a rough guide.
+
 ### Pilot with version 1, 2026-12-24
 
 Version 1 (commit `b06181f`) had short chains and no combined demands or ripples. Five cases, each setup once, Claude Sonnet 5.6. Too few runs for a verdict.
