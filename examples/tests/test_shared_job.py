@@ -1,4 +1,4 @@
-"""Run shared_job.py the way its docstring says: signed, and turned down."""
+"""Run shared_job.py the way its docstring says: approved, and turned down."""
 
 from __future__ import annotations
 

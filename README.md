@@ -56,7 +56,7 @@ A drawing changes. The contractor's agent asks mechanical; mechanical's answer m
 result = await agent.coordinate(questions, deadline=600, hop="subcontracted")
 ```
 
-[Watch it run and break it](https://taco-protocol.com/#break-it), read [the guide](https://taco-protocol.com/docs/jobs-across-companies), or run [`examples/shared_job.py`](examples/shared_job.py): three agents on your machine, and you sign the prices. This part is experimental and may change in a minor version.
+[Watch it run and break it](https://taco-protocol.com/#break-it), read [the guide](https://taco-protocol.com/docs/jobs-across-companies), or run [`examples/shared_job.py`](examples/shared_job.py): three agents on your machine, and you approve the prices. This part is experimental and may change in a minor version.
 
 ## Examples
 

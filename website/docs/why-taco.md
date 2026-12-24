@@ -35,7 +35,7 @@ A2A is domain-agnostic by design. TACO fills the gap:
 | Data interchange | Unstructured artifacts | **Typed schemas** (bom-v1, rfi-v1, estimate-v1, schedule-v1, ...) |
 | Security scopes | Generic OAuth | **Construction-scoped** (taco:trade:mechanical, taco:project:PRJ-0042:write) |
 | Several agents on one job | Left to each agent | **[Shared jobs](/docs/jobs-across-companies)**: rounds, limits, cancel and approvals (experimental) |
-| Registry | Not defined | **Trade-aware registry** with trust tiers |
+| Registry | Not defined | An in-process registry in the SDK that finds agents by **trade**, CSI division, task type and platform. There is no public directory yet |
 
 Every TACO agent is a valid A2A agent. Zero lock-in — you can always drop back to raw A2A.
 

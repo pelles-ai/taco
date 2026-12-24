@@ -122,9 +122,18 @@ h1, h2 {
 }
 
 .navbar {
-  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--taco-line);
   box-shadow: none;
+}
+
+/* On its own layer: a blur on the bar itself would trap the phone menu, which
+   is fixed to the screen, inside the height of the bar. */
+.navbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  backdrop-filter: blur(10px);
 }
 
 .navbar__title {

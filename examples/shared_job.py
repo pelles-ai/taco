@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One change, three companies, and a person who signs.
+"""One change, three companies, and a person who approves.
 
 A drawing changes. The contractor's agent asks mechanical, whose answer means
 electrical has to be asked, whose answer changes mechanical's price. When no
@@ -8,8 +8,8 @@ approve it here in the terminal.
 
 Run:
     pip install "taco-agent[all]"     # or, from this repo: pip install -e "../sdk[all]"
-    python shared_job.py              # asks you to sign
-    python shared_job.py --yes        # signs for you
+    python shared_job.py              # asks you to approve
+    python shared_job.py --yes        # approves for you
 
 The agents are plain functions with made-up prices: no AI model and no key.
 Shared jobs are experimental and may change in a minor version.
@@ -95,13 +95,13 @@ def trade_agent(trade):
     return agent
 
 
-async def sign(agents, yes):
+async def approve_prices(agents, yes):
     """Each company's own tool: show what is waiting, pass on the decision."""
     while True:
         for agent in agents:
             for item in agent.pending_approvals():
                 total = item.artifact.parts[0].root.data["totalCostImpact"]
-                question = f"{agent.agent_card.name}: sign ${total:,} as a firm price? [y/n] "
+                question = f"{agent.agent_card.name}: approve ${total:,} as a firm price? [y/n] "
                 if yes:
                     print(f"{question}y")
                 if yes or (await asyncio.to_thread(input, question)).lower().startswith("y"):
@@ -157,8 +157,8 @@ async def contractor():
 def show(result, title):
     print(f"\n{title}")
     for reply in result.answers:
-        signed = f", approved by {reply.approval.person}" if reply.approval else ""
-        print(f"  {reply.peer.name}: ${reply.data['totalCostImpact']:,}{signed}")
+        approved = f", approved by {reply.approval.person}" if reply.approval else ""
+        print(f"  {reply.peer.name}: ${reply.data['totalCostImpact']:,}{approved}")
     for reply in result.not_usable:
         print(f"  {reply.peer.name}: {reply.state} ({reply.reason})")
     if result.complete:
@@ -176,11 +176,11 @@ async def main():
     running = [asyncio.create_task(server.serve()) for server in servers]
     while not all(server.started for server in servers):
         await asyncio.sleep(0.05)
-    signing = asyncio.create_task(sign(agents, "--yes" in sys.argv))
+    approving = asyncio.create_task(approve_prices(agents, "--yes" in sys.argv))
     try:
         await contractor()
     finally:
-        signing.cancel()
+        approving.cancel()
         for server in servers:
             server.should_exit = True
         await asyncio.gather(*running)
