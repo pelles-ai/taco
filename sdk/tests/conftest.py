@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import signal
 import socket
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -146,3 +147,17 @@ async def net(request: pytest.FixtureRequest) -> AsyncIterator[Network]:
             break
         await asyncio.sleep(0.01)
     await network.http.aclose()
+
+
+@pytest.fixture(autouse=True)
+def signal_handlers() -> Iterator[None]:
+    """Two uvicorn servers that overlap leave a stopped one as the handler.
+
+    sse-starlette looks there to see whether the process is ending, and would
+    cut off every stream in the tests that follow.
+    """
+    signals = (signal.SIGINT, signal.SIGTERM)
+    before = [signal.getsignal(s) for s in signals]
+    yield
+    for number, handler in zip(signals, before, strict=True):
+        signal.signal(number, handler)

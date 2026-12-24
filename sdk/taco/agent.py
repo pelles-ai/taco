@@ -45,6 +45,7 @@ from .swarm import (
     PendingApproval,
 )
 from .swarm import fan_out as _fan_out
+from .swarm import finish_background as _finish_background
 from .types import AgentCard, Task, TaskStore, get_construction_ext
 
 if TYPE_CHECKING:
@@ -52,6 +53,8 @@ if TYPE_CHECKING:
     from .registry import AgentRegistry
 
 logger = logging.getLogger("taco.agent")
+
+_LOOK_AGAIN = 60.0  # seconds between attempts to find a peer that was down at the start
 
 
 class TacoAgent:
@@ -179,13 +182,15 @@ class TacoAgent:
                     # wait for the other to start serving, and neither would.
                     self._discovery_task = asyncio.create_task(self._discover_peers())
                     await asyncio.wait({self._discovery_task}, timeout=self._peer_startup_wait)
+                    keep_looking = asyncio.create_task(self._keep_looking_for_peers())
                     try:
                         yield
                     finally:
-                        self._discovery_task.cancel()
-                        with contextlib.suppress(asyncio.CancelledError):
-                            await self._discovery_task
-                        await self._close_clients()
+                        for job in (keep_looking, self._discovery_task):
+                            job.cancel()
+                            with contextlib.suppress(asyncio.CancelledError):
+                                await job
+                        await self.close()
 
             self._server.app.router.lifespan_context = _lifespan
 
@@ -212,6 +217,15 @@ class TacoAgent:
     def registry(self) -> AgentRegistry | None:
         """The peer agent registry, or ``None`` if peers not configured."""
         return self._registry
+
+    @property
+    def missing_peers(self) -> list[str]:
+        """The addresses in ``peers=`` that have not answered yet.
+
+        :meth:`find_peers` cannot list these: what they do is not known.
+        The agent keeps trying them while it runs.
+        """
+        return [url for url in self._peer_urls if url in self._pending_peers]
 
     # ------------------------------------------------------------------
     # Delegated handler registration
@@ -327,7 +341,12 @@ class TacoAgent:
         or to ask all of them with :meth:`fan_out`. Only the card's structured
         fields are compared, never its name or description: that text is
         written by the other company.
+
+        A peer that has not answered yet is not in the list, whatever it does.
+        Check :attr:`missing_peers` when everybody has to be asked.
         """
+        if self._pending_peers:
+            logger.warning("Not found yet, so not listed: %s", ", ".join(self.missing_peers))
         found = []
         for url, card in self._peers_by_skill(task_type):
             ext = get_construction_ext(card)
@@ -600,6 +619,14 @@ class TacoAgent:
         pending = sorted(self._pending_peers)
         await asyncio.gather(*(self._discover_with_retries(url) for url in pending))
 
+    async def _keep_looking_for_peers(self) -> None:
+        """Try peers that were down at the start again, until all are found."""
+        if self._discovery_task is not None:
+            await asyncio.wait({self._discovery_task})
+        while self._pending_peers:
+            await asyncio.sleep(_LOOK_AGAIN)
+            await self._discover_pending_once()
+
     async def _discover_with_retries(self, url: str) -> None:
         for attempt in range(1, self._peer_retry_attempts + 1):
             try:
@@ -644,8 +671,14 @@ class TacoAgent:
             if isinstance(result, Exception):
                 logger.warning("Peer still not reachable: %s", result)
 
-    async def _close_clients(self) -> None:
-        """Close all pooled TacoClients. Called on app shutdown."""
+    async def close(self, timeout: float = 5.0) -> None:
+        """Finish canceling late agents, then close the connections to peers.
+
+        The server does this when it shuts down. Call it yourself at the end
+        of a script that uses :meth:`fan_out` or :meth:`coordinate` without
+        serving the agent; otherwise agents that were late may keep working.
+        """
+        await _finish_background(list(self._client_pool.values()), timeout)
         for url, client in self._client_pool.items():
             try:
                 await client.close()

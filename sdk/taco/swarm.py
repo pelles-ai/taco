@@ -38,16 +38,19 @@ import contextlib
 import hashlib
 import json
 import logging
+import math
+import threading
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Literal
 
-from pydantic import AwareDatetime, Field, ValidationError
+from a2a.compat.v0_3.types import FileWithBytes
+from pydantic import AwareDatetime, Field, ValidationError, field_validator
 
 from ._compat import extract_structured_data, restore_integers
 from .errors import TacoTaskError
@@ -57,8 +60,10 @@ from .types import (
     AgentCard,
     AgentExtension,
     Artifact,
+    DataPart,
     Task,
     TaskState,
+    TextPart,
     get_construction_ext,
 )
 
@@ -177,6 +182,13 @@ class BranchReport(A2ABaseModel):
     branches: list[BranchReport] = Field(default_factory=list)
     """What it reported itself. Empty when it keeps that private."""
 
+    @field_validator("outcome", mode="before")
+    @classmethod
+    def _unknown_outcome(cls, value: Any) -> Any:
+        """A later version may know more outcomes. Do not call those stopped."""
+        known = ("stopped", "already-finished", "could-not-stop")
+        return "could-not-stop" if isinstance(value, str) and value not in known else value
+
 
 class ApprovalRejected(TacoTaskError):
     """A person said no to a binding answer."""
@@ -229,20 +241,96 @@ def _hash(value: Any) -> str:
     return "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
+def _number(value: int | float) -> str:
+    """A number as JavaScript writes it, which is what RFC 8785 asks for."""
+    number = float(value)  # A2A v1 carries every number as a double
+    if not math.isfinite(number):
+        raise ValueError("not a JSON number")
+    if number == 0:
+        return "0"
+    mantissa, _, exponent = repr(abs(number)).partition("e")
+    whole, _, fraction = mantissa.partition(".")
+    digits = (whole + fraction).lstrip("0")
+    point = len(whole) + int(exponent or 0) - (len(whole + fraction) - len(digits))
+    digits = digits.rstrip("0")
+    if len(digits) <= point <= 21:
+        text = digits.ljust(point, "0")
+    elif 0 < point <= 21:
+        text = f"{digits[:point]}.{digits[point:]}"
+    elif -6 < point <= 0:
+        text = "0." + "0" * -point + digits
+    else:
+        rest = f".{digits[1:]}" if len(digits) > 1 else ""
+        text = f"{digits[0]}{rest}e{point - 1:+d}"
+    return text if number > 0 else f"-{text}"
+
+
+def _canonical_json(value: Any) -> str:
+    """JSON with one spelling for every value (RFC 8785)."""
+    if value is None or isinstance(value, (bool, str)):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, (int, float)):
+        return _number(value)
+    if isinstance(value, Mapping):
+        ordered = sorted(value.items(), key=lambda kv: kv[0].encode("utf-16-be", "surrogatepass"))
+        pairs = (f"{_canonical_json(str(k))}:{_canonical_json(v)}" for k, v in ordered)
+        return "{" + ",".join(pairs) + "}"
+    if isinstance(value, (list, tuple)):
+        return "[" + ",".join(map(_canonical_json, value)) + "]"
+    raise ValueError(f"not JSON: {type(value).__name__}")
+
+
+def _wire_hash(value: Any) -> str:
+    """A hash that other companies' software has to be able to repeat."""
+    text = _canonical_json(value).encode("utf-8", "surrogatepass")
+    return "sha256:" + hashlib.sha256(text).hexdigest()
+
+
+def _input_hash(data: Any) -> str | None:
+    """The hash of a request's input, or ``None`` if it has none.
+
+    The caller wrote the input, so a value that cannot be hashed (such as an
+    enormous number) must not stop the task.
+    """
+    with contextlib.suppress(ValueError, OverflowError, RecursionError):
+        return _wire_hash(data)
+    return None
+
+
+def _hashed_parts(artifact: Artifact) -> list[dict[str, Any]]:
+    """What the content hash covers: the parts as A2A v1 writes them."""
+    parts: list[dict[str, Any]] = []
+    for part in artifact.parts:
+        root = part.root
+        if isinstance(root, TextPart):
+            parts.append({"text": root.text})
+        elif isinstance(root, DataPart):
+            parts.append({"data": root.data})
+        else:
+            file = root.file
+            content = {"raw": file.bytes} if isinstance(file, FileWithBytes) else {"url": file.uri}
+            named = {"filename": file.name, "mediaType": file.mime_type}
+            parts.append({**content, **{k: v for k, v in named.items() if v}})
+    return parts
+
+
 def content_hash(artifact: Artifact) -> str:
     """A fingerprint of what an artifact says: its parts, in order.
 
-    Both companies get the same value, whichever A2A version carried it. The
-    name, the description, the ids and the metadata are not part of it. (The
-    answering server checks separately that those did not change after a
-    person approved them.)
+    Both companies get the same value, whichever A2A version carried it and
+    whatever language they use: the guide describes the format and gives an
+    example. The name, the description, the ids and the metadata are not part
+    of it. (The answering server checks separately that those did not change
+    after a person approved them.)
+
+    Raises:
+        ValueError: The content has no JSON form, for example because a number
+            is not finite.
     """
-    parts = []
-    for part in artifact.parts:
-        raw = part.root.model_dump(mode="json", by_alias=True, exclude_none=True)
-        raw.pop("metadata", None)
-        parts.append(raw)
-    return _hash(parts)
+    try:
+        return _wire_hash(_hashed_parts(artifact))
+    except (OverflowError, RecursionError) as exc:
+        raise ValueError(f"this content cannot be hashed: {exc}") from None
 
 
 def _shown(artifact: Artifact) -> str:
@@ -288,9 +376,9 @@ def get_approval(artifact: Artifact) -> Approval | None:
     """The approval on an answer, if there is one for exactly this content."""
     try:
         approval = Approval.model_validate(_read(artifact.metadata).get("approval"))
-    except ValidationError:
+        return approval if approval.content_hash == content_hash(artifact) else None
+    except ValueError:  # pydantic's ValidationError is one too
         return None
-    return approval if approval.content_hash == content_hash(artifact) else None
 
 
 def get_source(artifact: Artifact) -> Source | None:
@@ -359,8 +447,12 @@ class _Outgoing:
     """A request on its way. Its task id is not known yet."""
 
     peer: Peer
+    client: TacoClient
     abandoned: bool = False
     """Nobody waits any more: cancel the task as soon as its id is known."""
+
+
+_deciding = threading.Lock()
 
 
 @dataclass
@@ -378,8 +470,15 @@ class PendingApproval:
     decided: bool = False
 
     def _decide(self, result: Approval | ApprovalRejected) -> None:
-        """Hand the answer to the waiting handler, from any thread."""
-        self.decided = True
+        """Hand the answer to the waiting handler, from any thread.
+
+        Raises:
+            KeyError: Somebody else decided first.
+        """
+        with _deciding:
+            if self.decided:
+                raise KeyError(f"approval {self.approval_id} was already decided")
+            self.decided = True
 
         def settle() -> None:
             if self._decision.done():  # canceled in the meantime
@@ -434,11 +533,17 @@ class TaskScope:
 
     def abandon(self) -> None:
         """Nobody needs the open branches any more. Cancel them in the background."""
-        for outgoing in self.sending.values():
-            outgoing.abandoned = True
-        for child in self.children:
-            if not child.finished:
-                self.cancel_later(child)
+        self.give_up([*self.sending.values(), *self.children])
+
+    def give_up(self, branches: Sequence[_Child | _Outgoing]) -> None:
+        """Cancel these branches without making anyone wait for it."""
+        for sending, outgoing in self.sending.items():
+            if outgoing in branches:
+                outgoing.abandoned = True
+                _in_background(sending, outgoing.client)
+        for branch in branches:
+            if isinstance(branch, _Child) and not branch.finished:
+                self.cancel_later(branch)
 
     def cancel_later(self, child: _Child) -> None:
         """Cancel one branch without making anyone wait for it."""
@@ -451,9 +556,7 @@ class TaskScope:
             if report.outcome == "could-not-stop":
                 logger.warning("Could not stop %s: %s", child.peer.name, report.detail)
 
-        job = asyncio.ensure_future(cancel())
-        _background.add(job)  # asyncio only keeps weak references
-        job.add_done_callback(_background.discard)
+        _in_background(asyncio.ensure_future(cancel()), child.client)
 
     async def cancel_child(self, child: _Child, end: float) -> BranchReport:
         """Cancel one branch, by ``end`` on the monotonic clock."""
@@ -751,11 +854,23 @@ async def fan_out(
         # "out-of-date" is looked at again: the drawing may have changed back.
         if reply.state not in ("answered", "out-of-date") or reply.artifact is None:
             return reply
-        if reply.commitment.binding and reply.approval is None:
-            reply.state = "not-approved"
-            reply.reason = f"marked {reply.commitment.value} without an approval of this content"
+        try:  # another company wrote it: one bad answer must not spoil the others
+            commitment, approval, source = reply.commitment, reply.approval, reply.source
+            unclear = source is None and _read(reply.artifact.metadata).get("source") is not None
+            _ = reply.data
+        except Exception as exc:
+            reply.state = "failed"
+            reply.reason = f"its answer could not be read: {type(exc).__name__}"
             return reply
-        used = {**sent.basis, **(reply.source.basis if reply.source else {})}
+        if unclear:  # it may well be naming an old drawing
+            reply.state = "failed"
+            reply.reason = "what it was based on could not be read"
+            return reply
+        if commitment.binding and approval is None:
+            reply.state = "not-approved"
+            reply.reason = f"marked {commitment.value} without an approval of this content"
+            return reply
+        used = {**sent.basis, **(source.basis if source else {})}
         needed_now = {**sent.basis, **read_basis()}  # also what our own caller asked for
         old = {k: v for k, v in needed_now.items() if used.get(k, v) != v}
         if old:
@@ -803,13 +918,13 @@ async def fan_out(
             replies[job] = Reply(
                 ask, state, reason=None if enough else "no answer before the deadline"
             )
-        _abandon(scope, started)
+        scope.give_up(started)
     except BaseException:  # canceled, or the caller's revision check failed
         for job in order:
             job.cancel()
         await asyncio.gather(*order, return_exceptions=True)
         if not scope.canceling:  # a canceled task's server does this itself
-            _abandon(scope, started)
+            scope.give_up(started)
         raise
     # A revision may have changed while the last answers came in.
     for job, reply in replies.items():
@@ -845,7 +960,7 @@ def _links(
     # Within one company's limits the reference stays the same. A
     # subcontractor gets a new one that says nothing about ours.
     kept = above.job_ref if above and delegated else None
-    reference = kept or job_ref or _hash([scope.task_id, id(scope), time.time_ns()])[7:23]
+    reference = kept or job_ref or uuid.uuid4().hex[:16]
     return [
         JobLink(
             hop=hop,
@@ -892,6 +1007,19 @@ def _spend(scope: TaskScope, asks: Sequence[Ask]) -> None:
     )
 
 
+def _may_have_arrived(error: Exception) -> bool:
+    """Whether the other agent may be working although the request failed."""
+    import httpx  # comes with the client extra
+
+    from .client import TacoClientError
+
+    if isinstance(error, httpx.HTTPStatusError):  # a gateway may answer 504 for it
+        return error.response.status_code >= 500
+    never_sent = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout, TypeError)
+    # TacoClientError: the agent itself said that there is no task.
+    return not isinstance(error, (*never_sent, TacoClientError))
+
+
 async def _ask_one(
     agent: TacoAgent,
     scope: TaskScope,
@@ -901,12 +1029,10 @@ async def _ask_one(
     waiting: set[int],
 ) -> Reply:
     """Send one request and wait for its task to end."""
-    import httpx  # comes with the client extra
-
     from .client import EXTENSION_HEADERS
 
     client = agent._get_or_create_client(ask.peer.url)
-    outgoing = _Outgoing(ask.peer)
+    outgoing = _Outgoing(ask.peer, client)
     started.append(outgoing)
     announced = {**(ask.headers or {}), EXTENSION_HEADERS[0]: SWARM_EXTENSION_URI}
 
@@ -919,8 +1045,8 @@ async def _ask_one(
                 headers=announced,
                 metadata=_write(None, job=_dump(link)),
             )
-        except httpx.TransportError as exc:
-            if not isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)):
+        except Exception as exc:
+            if _may_have_arrived(exc):
                 scope.unconfirmed.append(outgoing)
             raise
         child = _Child(ask.peer, client, task.id, ask.headers)
@@ -970,20 +1096,25 @@ async def _ask_one(
     return Reply(ask, "answered", task=task)
 
 
-_background: set[asyncio.Task[None]] = set()
+# Cancels nobody waits for, and the client each one uses. An agent that does
+# not answer must not hold up a result that is ready.
+_background: dict[asyncio.Task[Any], TacoClient] = {}
 
 
-def _abandon(scope: TaskScope, started: Sequence[_Child | _Outgoing]) -> None:
-    """Cancel what one fan-out started and nobody waits for any more.
+def _in_background(job: asyncio.Task[Any], client: TacoClient) -> None:
+    _background[job] = client  # asyncio only keeps weak references
+    job.add_done_callback(lambda done: _background.pop(done, None))
 
-    In the background: an agent that does not answer must not hold up a
-    result that is ready.
-    """
-    for item in started:
-        if isinstance(item, _Outgoing):
-            item.abandoned = True
-        elif not item.finished:
-            scope.cancel_later(item)
+
+async def finish_background(clients: Collection[TacoClient], timeout: float) -> None:
+    """Give the cancels that go through these clients time to arrive."""
+    end = time.monotonic() + timeout
+    while jobs := [job for job, client in _background.items() if client in clients]:
+        left = end - time.monotonic()
+        if left <= 0:
+            logger.warning("%d requests were not canceled in time", len(jobs))
+            return
+        await asyncio.wait(jobs, timeout=left)
 
 
 # ---------------------------------------------------------------------------

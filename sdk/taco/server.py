@@ -23,6 +23,7 @@ TACO 0.3.x.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
 import json
 import logging
@@ -65,7 +66,7 @@ from .swarm import (
     JobLimitError,
     PendingApproval,
     TaskScope,
-    _hash,
+    _input_hash,
     declare_swarm_extension,
     enter_scope,
     read_job_link,
@@ -388,7 +389,12 @@ class _TacoAgentExecutor(AgentExecutor):
             if reported is not None:
                 # cancel() reports the task as canceled once its child tasks
                 # have stopped. Returning earlier would close the event queue.
-                await reported.wait()
+                # Right after that, a2a-sdk cancels this task as well. Letting
+                # that through would leave the queue open, and a caller that
+                # waits for the task would wait forever.
+                while not reported.is_set():
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await reported.wait()
                 return
             raise
         finally:
@@ -444,7 +450,7 @@ class _TacoAgentExecutor(AgentExecutor):
             agent=self.agent_name,
             task_id=task_id,
             link=link,
-            input_hash=_hash(input_data) if link else None,
+            input_hash=_input_hash(input_data) if link else None,
             emit=emit,
             share_cancel_report=self.share_cancel_report,
         )
@@ -882,7 +888,8 @@ class A2AServer:
         applies to a later request.
 
         Raises:
-            KeyError: That request is not waiting (any more).
+            KeyError: That request is not waiting (any more), or somebody
+                else decided it first.
             ValueError: No name.
         """
         pending = self._waiting_for(approval_id)
@@ -902,8 +909,8 @@ class A2AServer:
         ``person`` and ``reason`` go to this server's log, not to the caller.
         """
         pending = self._waiting_for(approval_id)
-        logger.info("%s rejected the answer of task %s: %s", person, pending.task_id, reason)
         pending._decide(ApprovalRejected("The answer was not approved"))
+        logger.info("%s rejected the answer of task %s: %s", person, pending.task_id, reason)
 
     def _waiting_for(self, approval_id: str) -> PendingApproval:
         for pending in self.pending_approvals():

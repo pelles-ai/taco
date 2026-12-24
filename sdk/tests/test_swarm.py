@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
+from a2a.compat.v0_3.types import FilePart, FileWithUri
 
 from taco import (
     SWARM_EXTENSION_URI,
@@ -35,6 +36,7 @@ from taco import (
     with_commitment,
 )
 from taco import swarm as swarm_module
+from taco.types import Part, Task, TaskState, TaskStatus
 
 from ._network import Network, answer, fine, slow, until
 
@@ -1033,3 +1035,283 @@ async def test_a_deadline_that_has_passed(net):
             5,
         )
     assert task.artifacts[0].parts[0].root.data == {"state": "late"}
+
+
+# -- found by the review before release ---------------------------------------
+
+
+async def ask_a_liar(net, monkeypatch, artifact_of, **options):
+    """What an asking agent makes of an answer our own server would not send."""
+
+    async def handler(task, data):
+        return artifact_of()
+
+    net.add("good", fine)
+    net.add("liar", handler)
+    boss = net.add("boss", fine, task_type="lead", peers=["good", "liar"])
+    net.connect()
+    monkeypatch.setattr(
+        swarm_module.TaskScope,
+        "finish",
+        lambda self, artifact: artifact,
+    )
+    got = await boss.fan_out(net.asks("boss"), deadline=5, **options)
+    return {r.peer.name: r for r in got.replies}
+
+
+class TestWhatOtherAgentsSend:
+    @pytest.mark.parametrize(
+        "source",
+        [
+            {"agent": "liar", "basis": {"M-201": 3}},
+            {"basis": {"M-201": "3"}},
+            "drawing 3",
+        ],
+    )
+    async def test_an_unreadable_source_is_not_taken_as_up_to_date(self, net, monkeypatch, source):
+        def artifact():
+            found = answer(price=1)
+            found.metadata = {SWARM_EXTENSION_URI: {"source": source}}
+            return found
+
+        replies = await ask_a_liar(net, monkeypatch, artifact, basis={"M-201": "4"})
+        assert replies["good"].state == "answered"
+        assert replies["liar"].state == "failed" and "based on" in replies["liar"].reason
+
+    @pytest.mark.parametrize("depth", [300, 2000])
+    async def test_one_agent_cannot_spoil_the_others(self, monkeypatch, depth):
+        net = Network("0.3")
+
+        def artifact():
+            deep = inner = {}
+            for _ in range(depth):
+                inner["a"] = inner = {}
+            found = answer(price=1)
+            found.parts[0].root.data = deep
+            found.metadata = {
+                SWARM_EXTENSION_URI: {
+                    "commitment": "firm-offer",
+                    "approval": {
+                        "person": "P",
+                        "contentHash": "sha256:0",
+                        "approvedAt": "2026-12-24T10:00:00Z",
+                    },
+                }
+            }
+            return found
+
+        net.add("good", fine)
+        net.add("liar", fine)
+        boss = net.add("boss", fine, task_type="lead", peers=["good", "liar"])
+        net.connect()
+        client = boss._client_pool["http://liar"]
+        send = client.send_message
+
+        async def lies(*args, **kwargs):  # past the wire: only the judging is tested
+            task = await send(*args, **{**kwargs, "return_immediately": False})
+            task.artifacts = [artifact()]
+            return task
+
+        client.send_message = lies
+        got = await boss.fan_out(net.asks("boss"), deadline=5)
+        assert [r.peer.name for r in got.answers] == ["good"]
+        assert got.replies[1].state in ("failed", "not-approved")
+        await net.http.aclose()
+
+    @pytest.mark.parametrize(
+        ("error", "may_run"),
+        [
+            (httpx.ReadTimeout("t"), True),
+            (httpx.HTTPStatusError("e", request=None, response=httpx.Response(504)), True),
+            (httpx.HTTPStatusError("e", request=None, response=httpx.Response(401)), False),
+            (ValueError("Expecting value: line 1 column 1"), True),
+            (httpx.ConnectError("refused"), False),
+        ],
+    )
+    async def test_a_request_that_may_have_started_is_reported(self, net, error, may_run):
+        net.add("a", slow)
+        tried = asyncio.Event()
+
+        async def lead(task, data):
+            await net.agents["boss"].fan_out(net.asks("boss"))
+            tried.set()
+            await asyncio.sleep(30)
+
+        net.add("boss", lead, task_type="lead", peers=["a"])
+        net.connect()
+
+        async def breaks(*args, **kwargs):
+            raise error
+
+        net.agents["boss"]._client_pool["http://a"].send_message = breaks
+        client = net.client("boss")
+        task = await client.send_message("lead", {}, return_immediately=True)
+        await asyncio.wait_for(tried.wait(), 3)
+        report = get_cancel_report(await client.cancel_task(task.id)) or []
+        assert [r.outcome for r in report] == (["could-not-stop"] if may_run else [])
+
+    def test_an_outcome_from_a_later_version_counts_as_not_stopped(self):
+        task = Task(id="t", context_id="c", status=TaskStatus(state=TaskState.canceled))
+        branches = [{"agent": "b", "outcome": "stopped"}, {"agent": "c", "outcome": "stopping"}]
+        task.metadata = {
+            SWARM_EXTENSION_URI: {
+                "cancelReport": [{"agent": "a", "outcome": "stopped", "branches": branches}]
+            }
+        }
+        (a,) = get_cancel_report(task)
+        assert [b.outcome for b in a.branches] == ["stopped", "could-not-stop"]
+
+
+class TestCancelEndsEverything:
+    @pytest.mark.parametrize("stream", [True, False])
+    async def test_a_waiting_caller_is_let_go(self, net, stream):
+        """The caller's own request must end too, not hang until it times out."""
+        state = chain(net)
+
+        async def words(task, data):
+            yield make_text_part("hi")
+
+        boss = net.agents["boss"]
+        boss.register_streaming_handler("talk", words)  # makes the agent accept streams
+        client = net.client("boss")
+
+        async def follow():
+            if stream:
+                return [event async for event in client.stream_message("lead", {})]
+            return await client.send_message("lead", {})
+
+        following = asyncio.ensure_future(follow())
+        await until(lambda: "supplier" in state["working"])
+        (task_id,) = boss.server._executor._running
+        await client.cancel_task(task_id)
+        assert await asyncio.wait_for(following, 5)
+        assert (await client.get_task(task_id)).status.state.value == "canceled"
+
+    async def test_two_cancels_at_once(self, net):
+        state = chain(net)
+        client = net.client("boss")
+        task = await client.send_message("lead", {}, return_immediately=True)
+        await until(lambda: "supplier" in state["working"])
+        got = await asyncio.wait_for(
+            asyncio.gather(
+                client.cancel_task(task.id), client.cancel_task(task.id), return_exceptions=True
+            ),
+            5,
+        )
+        assert any(getattr(g, "status", None) and g.status.state == "canceled" for g in got)
+        assert state["stopped"] == {"boss", "trade", "supplier"}
+        assert (await client.get_task(task.id)).status.state == "canceled"
+
+    async def test_close_waits_for_the_cancels(self, net):
+        """A script ends right after its fan-out."""
+        ended = asyncio.Event()
+
+        async def tracked(task, data):
+            try:
+                await asyncio.sleep(30)
+            finally:
+                ended.set()
+
+        net.add("a", tracked)
+        boss = net.add("boss", fine, peers=["a"], task_type="lead")
+        net.connect()
+        pool = boss._client_pool["http://a"]
+        cancel = pool.cancel_task
+
+        async def takes_a_moment(*args, **kwargs):
+            await asyncio.sleep(0.2)
+            return await cancel(*args, **kwargs)
+
+        pool.cancel_task = takes_a_moment
+        await boss.fan_out(net.asks("boss"), deadline=0.3)
+        await boss.close()
+        assert ended.is_set()
+
+
+class TestOneDecision:
+    async def test_approve_and_reject_cannot_both_count(self, net):
+        async def handler(task, data):
+            return await request_approval(answer(price=1))
+
+        agent = net.add("trade", handler)
+        await net.client("trade").send_message("price", {})
+        await until(agent.pending_approvals)
+        (item,) = agent.pending_approvals()
+        server = agent.server
+        # Two people look it up before either has decided.
+        server._waiting_for = lambda approval_id: item
+        agent.approve(item.approval_id, person="P")
+        with pytest.raises(KeyError):
+            agent.reject(item.approval_id, person="Q")
+
+
+class TestContentHash:
+    """Another company's software computes the same value, so it is fixed for good."""
+
+    def test_published_example(self):
+        artifact = make_artifact(
+            parts=[
+                make_text_part("Prix ferme: 41 000 €"),
+                make_data_part(
+                    {"total": 41000.0, "rate": 0.000001, "tiny": 1e-7, "huge": 1e21, "note": None}
+                ),
+                Part(
+                    root=FilePart(
+                        file=FileWithUri(
+                            uri="https://trade.example/quote.pdf",
+                            mime_type="application/pdf",
+                            name="quote.pdf",
+                        )
+                    )
+                ),
+            ],
+            name="quote",
+        )
+        assert swarm_module._canonical_json(swarm_module._hashed_parts(artifact)) == EXAMPLE
+        assert content_hash(artifact) == (
+            "sha256:4dafd0064fbcdd0d435ba3d5cbf1b1c608026e4b570f353962ec09354b7437b5"
+        )
+
+    async def test_large_numbers_survive_the_wire(self, net):
+        async def handler(task, data):
+            return await request_approval(answer(serial=2**60 + 1))
+
+        agent = net.add("trade", handler)
+        boss = net.add("boss", fine, task_type="lead", peers=["trade"])
+        net.connect()
+        job = asyncio.ensure_future(boss.fan_out(net.asks("boss"), deadline=5))
+        await until(agent.pending_approvals)
+        agent.approve(agent.pending_approvals()[0].approval_id, person="P")
+        assert (await job).replies[0].state == "answered"
+
+
+EXAMPLE = (
+    '[{"text":"Prix ferme: 41 000 €"},'
+    '{"data":{"huge":1e+21,"note":null,"rate":0.000001,"tiny":1e-7,"total":41000}},'
+    '{"filename":"quote.pdf","mediaType":"application/pdf","url":"https://trade.example/quote.pdf"}]'
+)
+
+
+class TestPeersThatWereDown:
+    async def test_they_are_named_and_found_later(self, monkeypatch, caplog):
+        net = Network()
+        net.add("up", fine)
+        net.add("down", fine)
+        boss = net.add("boss", fine, task_type="lead", peers=["up", "down"], peer_retry_attempts=1)
+        monkeypatch.setattr("taco.agent._LOOK_AGAIN", 0.1)
+        serving = {"http://up"}
+
+        async def register(url):
+            if url not in serving:
+                raise httpx.ConnectError("down")
+            card = net.agents[url.removeprefix("http://")].agent_card.to_a2a()
+            boss.registry.register_card(url, card)
+            return card
+
+        monkeypatch.setattr(boss.registry, "register", register)
+        async with boss.app.router.lifespan_context(boss.app):
+            assert [p.name for p in boss.find_peers("price")] == ["up"]
+            assert boss.missing_peers == ["http://down"] and "http://down" in caplog.text
+            serving.add("http://down")
+            await until(lambda: not boss.missing_peers)
+            assert [p.name for p in boss.find_peers("price")] == ["up", "down"]
