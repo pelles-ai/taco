@@ -17,7 +17,7 @@ Run a TACO-compatible A2A server. Register typed handlers per task type, fail ta
 ## `A2AServer`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L636)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L1012)
 
 Reusable FastAPI application implementing the A2A protocol.
 
@@ -28,7 +28,7 @@ format unchanged.
 #### Constructor
 
 ```python
-A2AServer(agent_card: 'AgentCard | ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, push_config_store: 'PushNotificationConfigStore | None' = None, cors_origins: 'list[str] | None' = None, enable_admin: 'bool' = False, admin_auth_token: 'str | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, allow_private_push_urls: 'bool' = False, share_cancel_report: 'bool' = False) -> 'None'
+A2AServer(agent_card: 'AgentCard | ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, push_config_store: 'PushNotificationConfigStore | None' = None, cors_origins: 'list[str] | None' = None, enable_admin: 'bool' = False, admin_auth_token: 'str | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, allow_private_push_urls: 'bool' = False, share_cancel_report: 'bool' = False, check_input_types: 'bool' = True) -> 'None'
 ```
 
 #### Methods
@@ -97,7 +97,7 @@ Say no. The task fails and the caller sees that it was rejected.
 ## `TacoTaskError`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/errors.py#L6)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/errors.py#L8)
 
 Fail the current task with a message the caller is allowed to see.
 
@@ -116,6 +116,36 @@ responses to other companies' agents.
 
 ```python
 TacoTaskError(*args)
+```
+
+
+## `InputRequired`
+
+
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/errors.py#L24)
+
+Ask the caller a question instead of finishing the task.
+
+Raise it from a task handler when something is missing that only the
+caller knows::
+
+    known = all_input(task)  # this message and the ones before it
+    if "voltage" not in known:
+        raise InputRequired("Is the new unit 208 V or 480 V?")
+
+The task waits in A2A's ``input-required`` state with the question as its
+status message. ``data`` is sent along as a data part, for callers that
+are software. The caller answers with another message to the same task
+(``TacoClient.send_message(..., task_id=task.id)``), and the handler runs
+again. ``input_data`` is then only the answer; :func:`taco.all_input` has
+everything the caller sent.
+
+The question goes to the other company, so keep internal details out.
+
+#### Constructor
+
+```python
+InputRequired(question: 'str', *, data: 'dict[str, Any] | None' = None) -> 'None'
 ```
 
 

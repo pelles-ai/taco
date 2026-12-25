@@ -17,14 +17,14 @@ Every public class, function, and constant in `taco-agent`, introspected directl
 | Group | Symbols |
 |------|--------|
 | [Agent Cards](./agent-cards) | `ConstructionAgentCard`, `ConstructionSkill`, `AgentCard` + 12 more |
-| [Server](./server) | `A2AServer`, `TacoTaskError`, `enable_monitor` |
+| [Server](./server) | `A2AServer`, `TacoTaskError`, `InputRequired` + 1 more |
 | [Auth](./auth) | `AuthContext`, `TokenVerifier`, `current_auth` + 2 more |
 | [Client](./client) | `TacoClient`, `TacoClientError`, `RpcError` + 2 more |
 | [Agent (server + client pool)](./agent) | `TacoAgent` |
 | [Jobs across companies](./swarm) | `Ask`, `Peer`, `Reply` + 23 more |
 | [Registry](./registry) | `AgentRegistry` |
 | [Tasks & Messages](./tasks-and-messages) | `Task`, `TaskStatus`, `TaskState` + 7 more |
-| [Helpers](./helpers) | `make_message`, `make_text_part`, `make_data_part` + 12 more |
+| [Helpers](./helpers) | `make_message`, `make_text_part`, `make_data_part` + 13 more |
 | [Persistence](./persistence) | `TaskStore`, `JsonFileTaskStore` |
 | [Push Notifications](./push-notifications) | `PushNotificationConfig`, `PushNotificationAuthenticationInfo`, `TaskPushNotificationConfig` |
 | [Schema lookup](./schemas) | `get_schema_model`, `SCHEMA_MODELS` |

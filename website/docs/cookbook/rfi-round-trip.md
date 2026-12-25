@@ -219,7 +219,7 @@ The `category` and `priority` enums are part of [`rfi-v1`](../schemas/rfi-v1) �
 
 **Putting actual base64 image data in `references.markup`.** Inline base64 markup balloons RFI payloads to megabytes; this kills task queues and breaks audit logs. Use a file reference (URL or content-addressed hash) instead, and let the responder agent fetch the markup separately when it needs to.
 
-**Failing the task when the responder needs more info.** If the design responder can't answer without further clarification, returning `state: "failed"` is wrong — that's a *clarification request*, not a system failure. Complete the task and return the follow-up question as data in the artifact. The `rfi-response-v1` shape is still planned, so agree on the clarification fields with the other side for now. A2A also defines an `input-required` task state for this case, but TACO SDK handlers currently finish every task as `completed` or `failed`. See [Best Practices on error handling](../best-practices#error-handling).
+**Failing the task when the responder needs more info.** If the design responder can't answer without further clarification, returning `state: "failed"` is wrong — that's a *clarification request*, not a system failure. Raise [`InputRequired`](../sdk#ask-the-caller-a-question) with the question. The task then waits in A2A's `input-required` state until the asker answers it. See [Best Practices on error handling](../best-practices#error-handling).
 
 ## Debugging
 

@@ -24,6 +24,7 @@ from a2a.compat.v0_3.types import (
     Message,
     Part,
     Role,
+    Task,
     TextPart,
 )
 
@@ -45,6 +46,7 @@ def make_message(
     message_id: str | None = None,
     reference_task_ids: list[str] | None = None,
     context_id: str | None = None,
+    task_id: str | None = None,
 ) -> Message:
     """Create an A2A Message with auto-generated message_id.
 
@@ -55,6 +57,8 @@ def make_message(
 
     ``context_id`` puts the message in an existing conversation. A2A
     carries it on the message itself, not on the request params.
+    ``task_id`` makes it a message to an existing task, for example the
+    answer to a task that waits for input.
     """
     kwargs: dict[str, Any] = {
         "role": Role(role),
@@ -65,6 +69,8 @@ def make_message(
         kwargs["reference_task_ids"] = list(reference_task_ids)
     if context_id is not None:
         kwargs["context_id"] = context_id
+    if task_id is not None:
+        kwargs["task_id"] = task_id
     return Message(**kwargs)
 
 
@@ -190,3 +196,19 @@ def new_data_artifact(
         name=name,
         description=description,
     )
+
+
+def all_input(task: Task) -> dict[str, Any]:
+    """Everything the caller has sent to this task, in one dict.
+
+    A handler that asked a question (:class:`taco.InputRequired`) runs again
+    when the answer comes, and its ``input_data`` is then only that answer.
+    This adds what came before it. Where two messages name the same field,
+    the later one counts. What your own agent said is left out.
+    """
+    known: dict[str, Any] = {}
+    for message in task.history or []:
+        if message.role == Role.user:
+            for part in message.parts:
+                known.update(extract_structured_data(part) or {})
+    return known

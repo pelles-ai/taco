@@ -103,6 +103,7 @@ class ConstructionAgentCard:
         security_schemes: Mapping[str, Mapping[str, Any] | BaseModel] | None = None,
         security: list[dict[str, list[str]]] | None = None,
         construction_security: SecurityExt | None = None,
+        default_input_modes: list[str] | None = None,
     ) -> None:
         """Describe a construction agent.
 
@@ -116,6 +117,11 @@ class ConstructionAgentCard:
         ``DeviceCodeOAuthFlow``, ...). ``construction_security`` is the TACO
         ``x-construction.security`` block (trust tier, scopes offered,
         project scoping, auth-modality flags).
+
+        ``default_input_modes`` are the media types the agent reads, by
+        default only ``application/json``. The server refuses files of any
+        other type, so an agent that takes drawings lists
+        ``["application/json", "application/pdf"]``.
         """
         self.name = name
         self.description = description or f"TACO agent: {name}"
@@ -131,6 +137,7 @@ class ConstructionAgentCard:
         self.security_schemes = security_schemes
         self.security = security
         self.construction_security = construction_security
+        self.default_input_modes = default_input_modes or ["application/json"]
 
     def to_a2a(self) -> AgentCard:
         """Convert to a standard A2A AgentCard with x-construction extension.
@@ -144,7 +151,7 @@ class ConstructionAgentCard:
             description=self.description,
             url=self.url,
             version=self.version,
-            default_input_modes=["application/json"],
+            default_input_modes=self.default_input_modes,
             default_output_modes=["application/json"],
             capabilities=AgentCapabilities(streaming=False),
             skills=[s.to_a2a() for s in self.skills],

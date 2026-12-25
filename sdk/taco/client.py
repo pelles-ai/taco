@@ -442,6 +442,7 @@ class TacoClient:
         return_immediately: bool = False,
         protocol: str = "0.3",
         metadata: dict[str, Any] | None = None,
+        task_id: str | None = None,
     ) -> dict[str, Any]:
         """Build the common params dict for sending and streaming a message."""
         msg = make_message(
@@ -449,6 +450,7 @@ class TacoClient:
             [make_data_part(input_data)],
             reference_task_ids=reference_task_ids,
             context_id=context_id,
+            task_id=task_id,
         )
         message = msg.model_dump(mode="json", by_alias=True, exclude_none=True)
         v1 = protocol == "1.0"
@@ -472,6 +474,7 @@ class TacoClient:
         return_immediately: bool = False,
         headers: dict[str, str] | None = None,
         metadata: dict[str, Any] | None = None,
+        task_id: str | None = None,
     ) -> Task:
         """Send a message to the agent and return the resulting Task.
 
@@ -489,6 +492,12 @@ class TacoClient:
 
         ``metadata`` is sent with the request next to ``taskType``, for A2A
         extensions that carry data there (key it by the extension's URI).
+
+        ``task_id`` answers a task that waits in ``input-required``: the
+        question is its status message, ``input_data`` is your answer, and
+        the task that comes back is the same one, further along. Use the
+        task type of the first request. An agent refuses a message to a
+        task that is finished or still being worked on.
         """
         protocol = await self.wire_protocol()
         params = self._message_params(
@@ -499,6 +508,7 @@ class TacoClient:
             return_immediately,
             protocol,
             metadata,
+            task_id,
         )
         result = await self._call(protocol, "message/send", params, headers)
         return self._task_result(result, protocol)
@@ -706,18 +716,25 @@ class TacoClient:
         context_id: str | None = None,
         reference_task_ids: list[str] | None = None,
         headers: dict[str, str] | None = None,
+        task_id: str | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """Send a streaming message and yield SSE event dicts.
 
         Each yielded dict has ``event`` (str) and ``data`` (parsed JSON).
         ``reference_task_ids`` (A2A v1) links this message to prior tasks.
+        ``task_id`` answers a task that waits for input, as in :meth:`send_message`.
         ``data`` is the JSON-RPC response for one event, its ``result`` in
         the v0.3 shape (``"kind": "status-update"``, ``"state": "working"``)
         in either protocol.
         """
         protocol = await self.wire_protocol()
         params = self._message_params(
-            task_type, input_data, context_id, reference_task_ids, protocol=protocol
+            task_type,
+            input_data,
+            context_id,
+            reference_task_ids,
+            protocol=protocol,
+            task_id=task_id,
         )
         method = "message/stream"
         if protocol == "1.0":

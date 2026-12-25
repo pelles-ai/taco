@@ -45,7 +45,7 @@ Quote the extras: unquoted brackets are a glob pattern in zsh, which then fails 
 | `taco.registry` | AgentRegistry — in-memory agent discovery with filtering by trade, task type, CSI division, project type and integration |
 | `taco.agent` | TacoAgent — bidirectional agent that combines server, client pool, and registry |
 | `taco.task_store` | JsonFileTaskStore — single-process task persistence in a JSON file |
-| `taco.errors` | TacoTaskError — fail a task with a message the caller may see |
+| `taco.errors` | TacoTaskError — fail a task with a message the caller may see. InputRequired — ask the caller a question |
 | `taco.monitor` | Agent Monitor — opt-in live tracing UI for A2A communications |
 | `taco.cli` | Command-line tool for interacting with agents (see [CLI Reference](/docs/cli)) |
 
@@ -71,6 +71,7 @@ server = A2AServer(
     require_task_scope=True,        # With token_verifier: require taco:task:<taskType>
     require_project_scope=None,     # Require taco:project:<projectId>:write (default: card's projectScoped)
     allow_private_push_urls=False,  # Deliver push notifications to private/loopback URLs (local dev)
+    check_input_types=True,         # Refuse files of a media type the card does not list
 )
 ```
 
@@ -137,6 +138,46 @@ async def handle_estimate(task, input_data):
     rows = await db.fetch_prices(input_data)  # a failure here is logged, not sent
     ...
 ```
+
+### Ask the caller a question
+
+Raise `taco.InputRequired` when something is missing that only the caller knows. The task waits in A2A's `input-required` state, with your question as its status message:
+
+```python
+from taco import InputRequired, all_input
+
+async def handle_estimate(task, input_data):
+    known = all_input(task)  # this message and the ones before it
+    if "voltage" not in known:
+        raise InputRequired("Is the new unit 208 V or 480 V?", data={"missing": ["voltage"]})
+    return price(known)
+```
+
+The caller answers with another message to the same task, and your handler runs again:
+
+```python
+task = await client.send_message("estimate", {"amps": 84})
+if task.status.state == TaskState.input_required:
+    task = await client.send_message("estimate", {"voltage": 480}, task_id=task.id)
+```
+
+- On the second run, `input_data` holds only the answer. `all_input(task)` has everything the caller sent.
+- Any A2A client can answer. It does not have to repeat the task type, but its token still needs the scopes for the task and its project.
+- `all_input(task)` reads data, not text. If people may answer in words, read `extract_text` of the parts of `task.history[-1]` too.
+- A question inside a [shared job](./jobs-across-companies) keeps the job: the second run has the same limits.
+- What a streaming handler sent before it asked stays on the task.
+- The question goes to another company, so keep internal details out of it.
+- `fan_out` and `coordinate` do not answer questions for you. The reply counts as `failed`, and its `reason` is the question.
+
+### Files your agent reads
+
+A2A asks an agent to refuse a file of a type that its card does not list. A `ConstructionAgentCard` lists only `application/json`, so an agent that reads drawings has to say so:
+
+```python
+card = ConstructionAgentCard(..., default_input_modes=["application/json", "application/pdf"])
+```
+
+Anything else is refused with `ContentTypeNotSupportedError` (`-32005`) before a task is made, and the message names the types you do read. That includes text marked `text/plain`. A part that does not state its type is let through. `image/*` stands for every image type.
 
 ### Streaming handlers
 

@@ -24,13 +24,16 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import hmac
 import json
 import logging
+import math
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Coroutine
+from collections import Counter
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
 from datetime import datetime, timezone
 from typing import Any, cast
 
@@ -45,28 +48,47 @@ from a2a.server.tasks import (
     PushNotificationConfigStore,
     TaskStore,
 )
-from a2a.utils.errors import UnsupportedOperationError
+from a2a.types import a2a_pb2 as pb
+from a2a.utils.errors import (
+    ContentTypeNotSupportedError,
+    InvalidParamsError,
+    InvalidRequestError,
+    TaskNotCancelableError,
+    UnsupportedOperationError,
+)
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from ._compat import (
     extract_structured_data,
     make_artifact,
+    make_data_part,
     make_text_part,
     restore_integers,
 )
 from .agent_card import ConstructionAgentCard
-from .auth import BearerAuthMiddleware, TokenVerifier, _set_current_auth, auth_from_call_context
-from .errors import TacoTaskError
+from .auth import (
+    BearerAuthMiddleware,
+    TokenVerifier,
+    _set_current_auth,
+    auth_from_call_context,
+    is_project_scoped,
+    project_scope,
+    task_scope,
+)
+from .errors import InputRequired, TacoTaskError
 from .push import TacoPushNotificationSender
 from .swarm import (
+    SWARM_EXTENSION_URI,
     Approval,
     ApprovalRejected,
     JobLimitError,
     PendingApproval,
     TaskScope,
+    _dump,
     _input_hash,
+    _write,
     declare_swarm_extension,
     enter_scope,
     read_job_link,
@@ -237,8 +259,19 @@ def _pb_task_to_compat(pb_task) -> Task | None:
     return conversions.to_compat_task(pb_task) if pb_task is not None else None
 
 
+def _now() -> str:
+    """The time as A2A writes it: UTC, in milliseconds, with a ``Z``."""
+    now = datetime.now(timezone.utc)
+    return now.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 async def _enqueue(event_queue: EventQueue, event: object) -> None:
-    """Convert a Pydantic v0.3 event to protobuf and enqueue."""
+    """Convert a Pydantic v0.3 event to protobuf and enqueue.
+
+    Every status says when it was reached.
+    """
+    if isinstance(event, (Task, TaskStatusUpdateEvent)) and event.status.timestamp is None:
+        event.status.timestamp = _now()
     if isinstance(event, TaskStatusUpdateEvent):
         await event_queue.enqueue_event(conversions.to_core_task_status_update_event(event))
     elif isinstance(event, TaskArtifactUpdateEvent):
@@ -252,36 +285,302 @@ async def _enqueue(event_queue: EventQueue, event: object) -> None:
         await event_queue.enqueue_event(event)  # type: ignore[arg-type]
 
 
+_CARD_MAX_AGE = 60  # seconds
+_SETTLE_SECONDS = 10  # for a2a-sdk to save what a handler reported last
+_MAX_BACKLOG = 1024  # unread events, as in a2a-sdk's own queues
+_OPEN_TASK = "taco_open_task"  # call-context key
+_RUN_ENDED = object()
+_TOO_SLOW = object()
+_FINAL_STATES = {
+    pb.TASK_STATE_COMPLETED,
+    pb.TASK_STATE_CANCELED,
+    pb.TASK_STATE_FAILED,
+    pb.TASK_STATE_REJECTED,
+}
+
 _STILL_RUNNING = "This task is still being worked on. Wait for it, or cancel it first."
 
 
-class _RequestHandler(LegacyRequestHandler):
-    """Refuses a message to a task whose handler is still running.
+def _refuse_unsupported_input(message: Any, card: Any) -> None:
+    """Refuse a part whose media type the agent's card does not list.
 
-    a2a-sdk would start the handler a second time for the same task. The first
-    run could then no longer be canceled, and an answer in it that waits for a
-    person could no longer be approved.
+    A2A requires this (section 3.1.1). A skill's ``inputModes`` add to the
+    card's defaults. A request does not name the skill, so a type that any
+    skill takes is let through. A part that does not state its type is too,
+    and so is everything when the card lists no types at all. ``image/*`` and
+    the short form ``image`` stand for every image type.
     """
 
-    async def _refuse_if_running(self, params: Any, context: Any) -> None:
+    def essence(media_type: str) -> str:
+        return media_type.split(";", 1)[0].strip().lower()
+
+    modes = list(card.default_input_modes)
+    for skill in card.skills:
+        modes.extend(skill.input_modes)
+    listed = {essence(mode) for mode in modes if mode.strip()}
+    if not listed or "*/*" in listed or "*" in listed:
+        return
+    for part in message.parts:
+        if not part.media_type:
+            continue
+        stated = essence(part.media_type)
+        family = stated.split("/", 1)[0]
+        if not listed & {stated, family, f"{family}/*"}:
+            raise ContentTypeNotSupportedError(
+                f"This agent does not read {stated}. It reads: {', '.join(sorted(listed))}"
+            )
+
+
+class _JustStopped(Exception):
+    """The handler returned while its task was about to be canceled."""
+
+
+class _RequestHandler(LegacyRequestHandler):
+    """Refuses messages the agent cannot take, and gives each task one run at a time.
+
+    A message with a file of a type the card does not list is refused, unless
+    ``check_input_types`` is off. So is a message to a task whose handler is
+    still running: a2a-sdk would start the handler a second time for the same
+    task. The first run could then no longer be canceled, and an answer in it
+    that waits for a person could no longer be approved.
+
+    A task that asked a question runs again when the answer comes. What the
+    last run reported may still be on its way to the task store then, so the
+    answer (or a cancel) waits until a2a-sdk is done with that run.
+    """
+
+    check_input_types = True
+    require_task_scope = True
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        # Calls and background work of a2a-sdk that still concern a task.
+        self._open: Counter[str] = Counter()
+        self._pushes: set[asyncio.Task[None]] = set()
+
+    @staticmethod
+    def project_scoped() -> bool:
+        """Whether tokens must cover the project; set by :class:`A2AServer`."""
+        return False
+
+    # -- What a2a-sdk is still doing for a task ------------------------
+
+    async def _setup_message_execution(self, params: Any, context: Any) -> Any:
+        setup = await super()._setup_message_execution(params, context)
+        task_id = context.state[_OPEN_TASK] = setup[1]
+        self._open[task_id] += 1
+        return setup
+
+    def _track_background_task(self, task: asyncio.Task[Any]) -> None:
+        super()._track_background_task(task)
+        task_id = task.get_name().partition(":")[2]  # as in cleanup_producer:<id>
+        if task_id:
+            self._open[task_id] += 1
+            task.add_done_callback(lambda _: self._close(task_id))
+
+    def _close(self, task_id: str) -> None:
+        self._open[task_id] -= 1
+        if self._open[task_id] <= 0:
+            del self._open[task_id]
+
+    def _end_call(self, params: Any, context: Any) -> None:
+        task_id = context.state.pop(_OPEN_TASK, None)
+        if task_id is not None:
+            self._close(task_id)
+        elif params.message.task_id:  # refused before the handler could start
+            self._executor.starting.discard(params.message.task_id)
+
+    @property
+    def _executor(self) -> _TacoAgentExecutor:
+        return cast(_TacoAgentExecutor, self.agent_executor)
+
+    def _settling(self, task_id: str) -> bool:
+        """Whether something is about to happen to a task whose handler returned."""
+        executor = self._executor
+        return not executor.is_working(task_id) and (
+            executor.is_running(task_id) or task_id in executor.starting or self._open[task_id] > 0
+        )
+
+    async def _settled(self, task_id: str, *, seconds: float) -> bool:
+        """Wait until a task is at rest or working again; ``False`` if it takes too long."""
+        give_up = time.monotonic() + seconds
+        while self._settling(task_id):
+            if time.monotonic() > give_up:
+                return False
+            await asyncio.sleep(0.002)
+        return True
+
+    # -- Messages ------------------------------------------------------
+
+    async def _accept(self, params: Any, context: Any) -> None:
+        if self.check_input_types:
+            _refuse_unsupported_input(params.message, self._agent_card)
         task_id = params.message.task_id
-        executor = cast(_TacoAgentExecutor, self.agent_executor)
-        # Asking the store first keeps "not yours" the same as "not found".
+        # Asking the store first keeps "not yours" the same as "not found",
+        # which a2a-sdk reports.
+        if not task_id or await self.task_store.get(task_id, context) is None:
+            return
+        executor = self._executor
         if (
-            task_id
-            and executor.is_running(task_id)
-            and await self.task_store.get(task_id, context) is not None
+            task_id in executor.starting
+            or not await self._settled(task_id, seconds=_SETTLE_SECONDS)
+            or executor.is_running(task_id)
         ):
             raise UnsupportedOperationError(_STILL_RUNNING)
+        executor.starting.add(task_id)  # from here on, this message has the task
+        try:
+            await self._continue_task(params, context)
+        except BaseException:
+            executor.starting.discard(task_id)
+            raise
+
+    async def _continue_task(self, params: Any, context: Any) -> None:
+        """Give a message to an existing task that task's type and job.
+
+        A2A clients that do not know TACO answer a question without naming
+        either. The bearer check could not see what the task is then, so its
+        scopes are checked here.
+        """
+        task = await self.task_store.get(params.message.task_id, context)
+        if task is None:
+            return
+        task_type = dict(task.metadata).get("taskType")
+        if not isinstance(task_type, str):
+            return
+        stated = dict(params.metadata).get("taskType")
+        if stated and stated != task_type:
+            raise InvalidParamsError(f"This task is of type {task_type}, not {stated}")
+        auth = auth_from_call_context(context)
+        if auth is not None:
+            needed = [task_scope(task_type)] if self.require_task_scope else []
+            if self.project_scoped():
+                needed += [project_scope(project) for project in _projects(task)]
+            for scope in needed:
+                if not auth.allows(scope):
+                    raise InvalidRequestError(f"Forbidden: token lacks scope {scope}")
+        params.metadata["taskType"] = task_type
+        if SWARM_EXTENSION_URI in task.metadata and SWARM_EXTENSION_URI not in params.metadata:
+            params.metadata.fields[SWARM_EXTENSION_URI].CopyFrom(
+                task.metadata.fields[SWARM_EXTENSION_URI]
+            )
 
     async def on_message_send(self, params: Any, context: Any) -> Any:
-        await self._refuse_if_running(params, context)
-        return await super().on_message_send(params, context)
+        await self._accept(params, context)
+        try:
+            return await super().on_message_send(params, context)
+        finally:
+            self._end_call(params, context)
 
     async def on_message_send_stream(self, params: Any, context: Any) -> Any:
-        await self._refuse_if_running(params, context)
-        async for event in super().on_message_send_stream(params, context):
-            yield event
+        await self._accept(params, context)
+        try:
+            async with contextlib.aclosing(
+                super().on_message_send_stream(params, context)
+            ) as events:
+                async for event in events:
+                    yield event
+        finally:
+            self._end_call(params, context)
+
+    async def _send_push_notification_if_needed(self, task_id: str, event: Any) -> None:
+        """Do not wait for the webhook that gets a question.
+
+        It may answer before it returns, and the answer waits for this run.
+        """
+        send = super()._send_push_notification_if_needed(task_id, event)
+        status = getattr(event, "status", None)
+        if status is None or status.state != pb.TASK_STATE_INPUT_REQUIRED:
+            await send
+            return
+        push = asyncio.ensure_future(send)
+        self._pushes.add(push)
+        push.add_done_callback(self._pushes.discard)
+
+    # -- Cancel and follow ---------------------------------------------
+
+    async def on_cancel_task(self, params: Any, context: Any) -> Any:
+        task_id = params.id
+        executor = self._executor
+        if await self.task_store.get(task_id, context) is None:
+            return await super().on_cancel_task(params, context)  # not found
+        while True:
+            if not await self._settled(task_id, seconds=_SETTLE_SECONDS):
+                raise UnsupportedOperationError(_STILL_RUNNING)
+            waiting = not executor.is_running(task_id)
+            if waiting:  # no answer may come in between
+                executor.starting.add(task_id)
+            try:
+                canceled = await super().on_cancel_task(params, context)
+            except _JustStopped:
+                continue
+            finally:
+                if waiting:
+                    executor.starting.discard(task_id)
+            # What the stopped run reported last may be saved after the cancel.
+            if not waiting and await self._settled(task_id, seconds=2):
+                stored = await self.task_store.get(task_id, context)
+                state = stored.status.state if stored is not None else canceled.status.state
+                if state not in _FINAL_STATES:
+                    await self.task_store.save(canceled, context)
+                elif state != canceled.status.state:  # it was done just before
+                    raise TaskNotCancelableError("The task ended before it could be canceled")
+            return canceled
+
+    async def on_subscribe_to_task(self, params: Any, context: Any) -> Any:
+        """Follow a task to its end, also past a question.
+
+        a2a-sdk's own stream ends when the handler returns.
+        """
+        task_id = params.id
+        executor = self._executor
+        # The first event is the task as stored, after a2a-sdk's own checks.
+        async with contextlib.aclosing(super().on_subscribe_to_task(params, context)) as from_sdk:
+            task = await anext(from_sdk)
+        with executor.follow(task_id) as events:
+            if not executor.is_working(task_id):
+                events.put_nowait(_RUN_ENDED)  # it may have ended just now
+            state = task.status.state
+            yield task
+            while True:
+                event = await events.get()
+                if event is _TOO_SLOW:
+                    return
+                if event is _RUN_ENDED:
+                    # Catch up on what was not saved yet when following began.
+                    await self._settled(task_id, seconds=math.inf)
+                    event = await self.task_store.get(task_id, context)
+                    if event is None:
+                        return
+                    # If it went on meanwhile, that is in the queue.
+                    if not events.empty() or event.status.state == state:
+                        continue
+                yield event
+                if not isinstance(event, pb.TaskArtifactUpdateEvent):
+                    state = event.status.state
+                    if state in _FINAL_STATES:
+                        return
+
+
+def _projects(task: Any) -> list[str]:
+    """Every ``projectId`` the caller has named in this task."""
+    history = cast(Task, _pb_task_to_compat(task)).history or []
+    parts = [p for m in history if m.role == Role.user for p in m.parts]
+    data = [extract_structured_data(part) for part in parts]
+    named = [d.get("projectId") for d in data if isinstance(d, dict)]
+    return [str(project) for project in named if project]
+
+
+class _FollowedQueue:
+    """An event queue that also hands each event to the task's followers."""
+
+    def __init__(self, queue: EventQueue, executor: _TacoAgentExecutor, task_id: str) -> None:
+        self._queue = queue
+        self._executor = executor
+        self._task_id = task_id
+
+    async def enqueue_event(self, event: Any) -> None:
+        await self._queue.enqueue_event(event)
+        self._executor.tell_followers(self._task_id, event)
 
 
 class _TacoAgentExecutor(AgentExecutor):
@@ -296,6 +595,11 @@ class _TacoAgentExecutor(AgentExecutor):
         self._canceled: dict[str, asyncio.Event] = {}
         # Swarm state of the running tasks: job limits, child tasks, approvals.
         self._scopes: dict[str, TaskScope] = {}
+        # Tasks whose handler just asked a question and is about to return.
+        self._asked: set[str] = set()
+        # Existing tasks that a message or a cancel is about to take on.
+        self.starting: set[str] = set()
+        self._followers: dict[str, set[asyncio.Queue[Any]]] = {}
         self.agent_name = "agent"
         self.share_cancel_report = False
 
@@ -352,6 +656,44 @@ class _TacoAgentExecutor(AgentExecutor):
             ),
         )
 
+    async def _emit_stopped(
+        self, eq: EventQueue, task_id: str, ctx_id: str, task_type: str, exc: Exception
+    ) -> None:
+        """Report a handler that raised: it has a question, or it failed."""
+        if not isinstance(exc, InputRequired):
+            await self._emit_failure(eq, task_id, ctx_id, _failure_text(task_type, exc))
+            return
+        logger.info("Task handler for %s needs input", task_type)
+        link = self._scopes[task_id].link
+        self._asked.add(task_id)
+        try:
+            parts = [make_text_part(exc.question)]
+            if exc.data is not None:
+                parts.append(make_data_part(exc.data))
+            await _enqueue(
+                eq,
+                TaskStatusUpdateEvent(
+                    task_id=task_id,
+                    context_id=ctx_id,
+                    status=TaskStatus(
+                        state=TaskState.input_required,
+                        message=Message(
+                            role=Role.agent,
+                            parts=parts,
+                            message_id=str(uuid.uuid4()),
+                            task_id=task_id,
+                            context_id=ctx_id,
+                        ),
+                    ),
+                    # The answer goes on with the same job and its limits.
+                    metadata=_write(None, job=_dump(link)) if link else None,
+                    final=True,
+                ),
+            )
+        except Exception as bad:  # such as a date in the question's data
+            self._asked.discard(task_id)
+            await self._emit_failure(eq, task_id, ctx_id, _failure_text(task_type, bad))
+
     @staticmethod
     async def _emit_completed(
         eq: EventQueue,
@@ -374,13 +716,44 @@ class _TacoAgentExecutor(AgentExecutor):
         """Whether a handler is working on this task right now."""
         return task_id in self._running
 
+    def is_working(self, task_id: str) -> bool:
+        """Whether the handler runs and has not just asked its question."""
+        return self.is_running(task_id) and task_id not in self._asked
+
+    @contextlib.contextmanager
+    def follow(self, task_id: str) -> Iterator[asyncio.Queue[Any]]:
+        """Receive what happens to a task from now on."""
+        events: asyncio.Queue[Any] = asyncio.Queue()
+        followers = self._followers.setdefault(task_id, set())
+        followers.add(events)
+        try:
+            yield events
+        finally:
+            followers.discard(events)
+            if not followers and self._followers.get(task_id) is followers:
+                del self._followers[task_id]
+
+    def tell_followers(self, task_id: str, event: Any) -> None:
+        followers = self._followers.get(task_id, set())
+        for follower in list(followers):
+            if follower.qsize() >= _MAX_BACKLOG:  # it does not read: let it go
+                followers.discard(follower)
+                follower.put_nowait(_TOO_SLOW)
+            else:
+                follower.put_nowait(event)
+
+    def _followed(self, event_queue: EventQueue, task_id: str) -> EventQueue:
+        return cast(EventQueue, _FollowedQueue(event_queue, self, task_id))
+
     async def execute(self, context, event_queue: EventQueue) -> None:
         """Run the handler for this task as a job :meth:`cancel` can stop."""
         task_id = context.task_id or str(uuid.uuid4())
         if self.is_running(task_id):  # two messages at the same moment
             raise UnsupportedOperationError(_STILL_RUNNING)
+        event_queue = self._followed(event_queue, task_id)
         work = asyncio.ensure_future(self._run(context, event_queue, task_id))
         self._running[task_id] = work
+        self.starting.discard(task_id)
         try:
             await work
         except asyncio.CancelledError:
@@ -399,10 +772,12 @@ class _TacoAgentExecutor(AgentExecutor):
             raise
         finally:
             self._running.pop(task_id, None)
+            self._asked.discard(task_id)
             scope = self._scopes.pop(task_id, None)
             if scope is not None and not scope.canceling:
                 scope.abandon()  # a failed handler may leave some running
             self._canceled.pop(task_id, None)
+            self.tell_followers(task_id, _RUN_ENDED)
 
     async def _run(self, context, event_queue: EventQueue, task_id: str) -> None:
         """Dispatch to the registered TACO handler for this task type."""
@@ -412,6 +787,8 @@ class _TacoAgentExecutor(AgentExecutor):
         metadata = context.metadata
         message = _pb_message_to_compat(context.message)
         context_id = context.context_id or str(uuid.uuid4())
+        if context.current_task is not None:  # a2a-sdk 1.1 makes up a new one
+            context_id = context.current_task.context_id or context_id
 
         try:
             task_type = self._resolve_task_type(metadata)
@@ -504,9 +881,7 @@ class _TacoAgentExecutor(AgentExecutor):
                 )
                 await self._emit_completed(event_queue, task_id, context_id)
             except Exception as exc:
-                await self._emit_failure(
-                    event_queue, task_id, context_id, _failure_text(task_type, exc)
-                )
+                await self._emit_stopped(event_queue, task_id, context_id, task_type, exc)
         elif use_streaming:
             try:
                 collected_parts: list[Part] = []
@@ -554,9 +929,7 @@ class _TacoAgentExecutor(AgentExecutor):
                     )
                 await self._emit_completed(event_queue, task_id, context_id)
             except Exception as exc:
-                await self._emit_failure(
-                    event_queue, task_id, context_id, _failure_text(task_type, exc)
-                )
+                await self._emit_stopped(event_queue, task_id, context_id, task_type, exc)
         else:
             await self._emit_failure(
                 event_queue,
@@ -573,7 +946,10 @@ class _TacoAgentExecutor(AgentExecutor):
         """
         task_id = context.task_id or str(uuid.uuid4())
         context_id = context.context_id or str(uuid.uuid4())
+        event_queue = self._followed(event_queue, task_id)
         work = self._running.get(task_id)
+        if task_id not in self.starting and not self.is_working(task_id):
+            raise _JustStopped
         scope = self._scopes.get(task_id)
         reported = asyncio.Event()
         report_metadata = None
@@ -657,8 +1033,14 @@ class A2AServer:
         require_project_scope: bool | None = None,
         allow_private_push_urls: bool = False,
         share_cancel_report: bool = False,
+        check_input_types: bool = True,
     ) -> None:
         """Create the server.
+
+        A file whose media type the card does not list, in
+        ``default_input_modes`` or a skill's ``input_modes``, is refused with
+        A2A's ``ContentTypeNotSupportedError``. ``check_input_types=False``
+        turns that off while you complete the card.
 
         Push notifications are delivered to the webhooks callers register
         (see :mod:`taco.push`). Webhook URLs that resolve to non-public
@@ -732,6 +1114,11 @@ class A2AServer:
             )
         finally:
             card_logger.removeFilter(url_filter)
+        self._request_handler.check_input_types = check_input_types
+        self._request_handler.require_task_scope = require_task_scope
+        self._request_handler.project_scoped = lambda: is_project_scoped(  # type: ignore[method-assign]
+            self.agent_card, require_project_scope
+        )
 
         # Build the FastAPI app and mount the v1 JSON-RPC routes (with v0.3
         # compat enabled so legacy method names like ``message/send`` still
@@ -940,11 +1327,24 @@ class A2AServer:
     # Agent card endpoint (serves TACO card with x-construction)
     # ------------------------------------------------------------------
 
-    async def _serve_agent_card(self, request: Request) -> JSONResponse:
+    async def _serve_agent_card(self, request: Request) -> Response:
         # A2A clients connect to the card's url; an empty one makes the agent
         # unreachable through standard clients. Fall back to the address this
         # request reached.
-        return JSONResponse(_advertised_card(self.agent_card, str(request.base_url).rstrip("/")))
+        response = JSONResponse(
+            _advertised_card(self.agent_card, str(request.base_url).rstrip("/"))
+        )
+        # Readers may keep the card for a minute, then ask whether it changed
+        # (A2A section 8.6.1).
+        etag = f'"{hashlib.sha256(response.body).hexdigest()[:32]}"'
+        caching = {"Cache-Control": f"public, max-age={_CARD_MAX_AGE}", "ETag": etag}
+        known = request.headers.get("if-none-match", "")
+        if known.strip() == "*" or etag in {
+            tag.strip().removeprefix("W/") for tag in known.split(",")
+        }:
+            return Response(status_code=304, headers=caching)
+        response.headers.update(caching)
+        return response
 
     # ------------------------------------------------------------------
     # A2A SDK card sync

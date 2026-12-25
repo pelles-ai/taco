@@ -1083,7 +1083,9 @@ async def _ask_one(
     pause, failures = _POLL_FIRST, 0
     while task.status.state not in _TERMINAL:
         if task.status.state == TaskState.input_required:
-            return Reply(ask, "failed", reason="asked for more input", task=task)
+            question = _status_words(task)
+            reason = f"asked: {question}" if question else "asked for more input"
+            return Reply(ask, "failed", reason=reason, task=task)
         if task.status.state == TaskState.auth_required:
             waiting.add(id(ask))
         else:
@@ -1099,12 +1101,17 @@ async def _ask_one(
                 return Reply(ask, "failed", reason=f"lost contact: {type(exc).__name__}")
     child.finished = True
     if task.status.state != TaskState.completed:
-        said = task.status.message
-        words = " ".join(p.root.text for p in said.parts if hasattr(p.root, "text")) if said else ""
-        return Reply(ask, "failed", reason=words or task.status.state.value, task=task)
+        return Reply(
+            ask, "failed", reason=_status_words(task) or task.status.state.value, task=task
+        )
     if not task.artifacts:
         return Reply(ask, "failed", reason="finished without an answer", task=task)
     return Reply(ask, "answered", task=task)
+
+
+def _status_words(task: Task) -> str:
+    said = task.status.message
+    return " ".join(p.root.text for p in said.parts if hasattr(p.root, "text")) if said else ""
 
 
 # Cancels nobody waits for, and the client each one uses. An agent that does

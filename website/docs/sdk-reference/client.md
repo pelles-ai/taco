@@ -157,7 +157,7 @@ converted, so callers see ``"state": "completed"`` either way.
 ### `send_message()`
 
 ```python
-async def send_message(self, task_type: 'str', input_data: 'dict[str, Any]', *, context_id: 'str | None' = None, reference_task_ids: 'list[str] | None' = None, return_immediately: 'bool' = False, headers: 'dict[str, str] | None' = None, metadata: 'dict[str, Any] | None' = None) -> 'Task'
+async def send_message(self, task_type: 'str', input_data: 'dict[str, Any]', *, context_id: 'str | None' = None, reference_task_ids: 'list[str] | None' = None, return_immediately: 'bool' = False, headers: 'dict[str, str] | None' = None, metadata: 'dict[str, Any] | None' = None, task_id: 'str | None' = None) -> 'Task'
 ```
 
 Send a message to the agent and return the resulting Task.
@@ -177,16 +177,23 @@ the Monitor UI, an event bus).
 ``metadata`` is sent with the request next to ``taskType``, for A2A
 extensions that carry data there (key it by the extension's URI).
 
+``task_id`` answers a task that waits in ``input-required``: the
+question is its status message, ``input_data`` is your answer, and
+the task that comes back is the same one, further along. Use the
+task type of the first request. An agent refuses a message to a
+task that is finished or still being worked on.
+
 ### `stream_message()`
 
 ```python
-def stream_message(self, task_type: 'str', input_data: 'dict[str, Any]', *, context_id: 'str | None' = None, reference_task_ids: 'list[str] | None' = None, headers: 'dict[str, str] | None' = None) -> 'AsyncIterator[dict[str, Any]]'
+def stream_message(self, task_type: 'str', input_data: 'dict[str, Any]', *, context_id: 'str | None' = None, reference_task_ids: 'list[str] | None' = None, headers: 'dict[str, str] | None' = None, task_id: 'str | None' = None) -> 'AsyncIterator[dict[str, Any]]'
 ```
 
 Send a streaming message and yield SSE event dicts.
 
 Each yielded dict has ``event`` (str) and ``data`` (parsed JSON).
 ``reference_task_ids`` (A2A v1) links this message to prior tasks.
+``task_id`` answers a task that waits for input, as in :meth:`send_message`.
 ``data`` is the JSON-RPC response for one event, its ``result`` in
 the v0.3 shape (``"kind": "status-update"``, ``"state": "working"``)
 in either protocol.

@@ -100,6 +100,8 @@ class TacoAgent:
             ``headers=`` — never forward the caller's token.
         require_task_scope: With ``token_verifier``, require the
             ``taco:task:<taskType>`` scope (default ``True``).
+        check_input_types: Refuse files of a media type the card does not
+            list (``default_input_modes``). On by default.
         share_cancel_report: When a task is canceled, tell the caller the
             name and outcome of every agent it had asked (see
             :class:`A2AServer`). Only for agents that your own company alone
@@ -126,6 +128,7 @@ class TacoAgent:
         require_task_scope: bool = True,
         require_project_scope: bool | None = None,
         share_cancel_report: bool = False,
+        check_input_types: bool = True,
     ) -> None:
         if peer_protocol not in ("auto", "1.0", "0.3"):
             raise ValueError(f"peer_protocol must be one of auto, 1.0, 0.3, not {peer_protocol!r}")
@@ -141,6 +144,7 @@ class TacoAgent:
             require_task_scope=require_task_scope,
             require_project_scope=require_project_scope,
             share_cancel_report=share_cancel_report,
+            check_input_types=check_input_types,
         )
 
         # Peer communication (lazy imports to avoid requiring [client] extra)

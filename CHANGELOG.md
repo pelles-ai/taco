@@ -11,6 +11,24 @@ been dated yet) as that version's GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+- **A handler can ask the caller a question.** Raise `InputRequired("Is the new unit 208 V or 480 V?")` and the task waits in A2A's `input-required` state. The caller answers with `TacoClient.send_message(..., task_id=task.id)`, and the handler runs again. `all_input(task)` has everything the caller sent so far. Whoever follows the task keeps seeing what happens to it. `fan_out()` still counts such a reply as failed, and now gives the question as the reason. [Guide](https://taco-protocol.com/docs/sdk#ask-the-caller-a-question).
+- [A2A's official test kit](https://github.com/a2aproject/a2a-tck) runs on every change, against a TACO agent over JSON-RPC. One check fails by design: it asks for an answer without a task, and a TACO agent always answers with a task.
+- `ConstructionAgentCard(default_input_modes=[...])` lists the file types your agent reads.
+- Agent cards are served with `Cache-Control` and an `ETag`, so a client can ask whether a card changed without downloading it again.
+
+### Changed
+- **Files of a type your card does not list are refused**, as A2A requires (`-32005`, before a task is made). If your agent takes PDFs, drawings or images, add them to `default_input_modes`. A `ConstructionAgentCard` lists only `application/json` otherwise. `A2AServer(check_input_types=False)` turns the check off while you complete the card. This also goes for text that is marked `text/plain`. Parts that do not state their type are let through as before.
+- A message to an existing task is of that task's type. It may leave `taskType` out, and naming another type is an error.
+
+### Fixed
+- **With `require_project_scope`, every data part counts.** Only the first one was checked, so a request could name another project in a second part, and a handler that read all parts would see it. A follow-up message also needs the scope for the task's own project.
+- Following a task (`tasks/resubscribe`, `SubscribeToTask`) lasts until the task ends. It could miss the end and wait forever when the task finished at that moment.
+- A cancel at the moment a task finishes no longer reports `canceled` for a task that is stored as something else.
+- Every task status says when it was reached.
+
+## [0.10.0] — 2026-12-25
+
 ### Fixed
 - **A shared job that asked nobody is no longer `complete`.** `fan_out([])` and a `coordinate()` whose function returned no questions said `complete: True`, so a caller could take a total of 0 for a finished job. This happened when no peer had been found yet, or when the task type was misspelled. Both now say `complete: False` and log a warning. If asking nobody is fine in your code, check for that before you call.
 
