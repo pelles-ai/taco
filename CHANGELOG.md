@@ -11,6 +11,16 @@ been dated yet) as that version's GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+- **A shared job that asked nobody is no longer `complete`.** `fan_out([])` and a `coordinate()` whose function returned no questions said `complete: True`, so a caller could take a total of 0 for a finished job. This happened when no peer had been found yet, or when the task type was misspelled. Both now say `complete: False` and log a warning. If asking nobody is fine in your code, check for that before you call.
+
+### Added
+- The results of `fan_out()` and `coordinate()` have `missing_peers`: the addresses in `peers=` that had never answered when the job started. Those agents were never asked, so `complete` and `not_usable` say nothing about them.
+- `TacoAgent.discover_peers()` looks for peers once and returns the ones still missing. A script that does not serve its agent needs it before `find_peers()`.
+- `examples/shared_job.py`: one change, three companies and a person who approves the prices, in one file.
+
+## [0.9.0] — 2026-12-24
+
 ### Added
 - **Jobs shared by several agents** (experimental, proposed in [ADR-0011](https://taco-protocol.com/docs/decisions/swarm-layer), [guide](https://taco-protocol.com/docs/jobs-across-companies)). An optional A2A extension, `x-swarm`, and SDK support for it:
   - `TacoAgent.find_peers()` returns every peer that matches, and `TacoAgent.fan_out()` asks several at once. The result names who is missing, late, out of date or not approved, and late agents are canceled.

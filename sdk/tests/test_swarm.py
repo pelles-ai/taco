@@ -216,9 +216,10 @@ class TestFanOut:
         with pytest.raises(ValueError, match="peers="):
             await alone.fan_out([Ask(boss.find_peers("price")[0], "price", {})])
 
-    async def test_no_asks(self, net):
+    async def test_nobody_asked_is_not_complete(self, net, caplog):
         got = await net.add("boss", fine).fan_out([])
-        assert got.complete and got.replies == []
+        assert not got.complete and got.replies == []
+        assert "Nobody was asked" in caplog.text
 
     @pytest.mark.parametrize("bad", [{"need": 0}, {"need": 3}, {"deadline": 0}])
     async def test_bad_arguments(self, net, bad):
@@ -1312,6 +1313,30 @@ class TestPeersThatWereDown:
         async with boss.app.router.lifespan_context(boss.app):
             assert [p.name for p in boss.find_peers("price")] == ["up"]
             assert boss.missing_peers == ["http://down"] and "http://down" in caplog.text
+            asks = [Ask(p, "price", {}) for p in boss.find_peers("price")]
+            boss._client_pool["http://up"] = net.client("up")
+            got = await boss.fan_out(asks)  # whoever was asked did answer
+            assert got.complete and got.missing_peers == ["http://down"]
+            late = await boss.coordinate(lambda _: asks)
+            assert late.complete and late.missing_peers == ["http://down"]
             serving.add("http://down")
             await until(lambda: not boss.missing_peers)
             assert [p.name for p in boss.find_peers("price")] == ["up", "down"]
+            assert (await boss.fan_out(asks)).missing_peers == []
+
+    async def test_a_script_looks_for_them_itself(self, monkeypatch):
+        net = Network()
+        net.add("up", fine)
+        boss = net.add("boss", fine, task_type="lead", peers=["up", "down"])
+
+        async def register(url):
+            if url != "http://up":
+                raise httpx.ConnectError("down")
+            card = net.agents["up"].agent_card.to_a2a()
+            boss.registry.register_card(url, card)
+            return card
+
+        monkeypatch.setattr(boss.registry, "register", register)
+        assert boss.find_peers("price") == []
+        assert await boss.discover_peers() == ["http://down"]
+        assert [p.name for p in boss.find_peers("price")] == ["up"]

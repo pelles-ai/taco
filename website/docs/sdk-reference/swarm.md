@@ -66,7 +66,7 @@ Every reply, sorted into the ones to use and the ones not to.
 #### Constructor
 
 ```python
-FanOutResult(replies: 'list[Reply]', needed: 'int') -> None
+FanOutResult(replies: 'list[Reply]', needed: 'int', missing_peers: 'list[str]' = <factory>) -> None
 ```
 
 
@@ -80,7 +80,7 @@ How a :meth:`~taco.TacoAgent.coordinate` ended.
 #### Constructor
 
 ```python
-Coordination(replies: 'list[Reply]', stopped: 'Stopped', rounds: 'int', requests: 'int') -> None
+Coordination(replies: 'list[Reply]', stopped: 'Stopped', rounds: 'int', requests: 'int', missing_peers: 'list[str]' = <factory>) -> None
 ```
 
 

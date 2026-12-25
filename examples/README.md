@@ -8,6 +8,7 @@ Quick-start examples you can run immediately with zero configuration (no LLM key
 |---|---|
 | [`quick_start.py`](quick_start.py) | Minimal single-file agent with the monitor UI |
 | [`peer_communication.py`](peer_communication.py) | Two agents talking to each other via `TacoAgent` with peer discovery |
+| [`shared_job.py`](shared_job.py) | One change, three companies: agents asked in rounds, then firm prices that wait for your approval (experimental) |
 
 ```bash
 # Install the TACO SDK from this checkout (run from examples/)
@@ -22,9 +23,12 @@ python quick_start.py
 python peer_communication.py data          # Terminal 1
 python peer_communication.py orchestrator  # Terminal 2
 # Open http://localhost:9000/monitor to see inter-agent traffic
+
+# A job shared by three companies, in one terminal
+python shared_job.py
 ```
 
-Each file's docstring has a `curl` command that sends it a task.
+The docstrings of the first two have a `curl` command that sends them a task.
 
 ---
 
@@ -275,6 +279,7 @@ examples/
 ├── README.md
 ├── quick_start.py               # Minimal single-file agent
 ├── peer_communication.py        # Two agents communicating
+├── shared_job.py                # A job shared by three companies
 ├── .env.example
 ├── requirements.txt             # Demo dependencies (install the SDK from ../sdk first)
 ├── Dockerfile

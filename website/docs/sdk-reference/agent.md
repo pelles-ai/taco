@@ -140,14 +140,26 @@ Args:
 Returns:
     The last reply to every question that still stood. Check
     ``complete`` before using a total: it is false when the rounds
-    stopped early or an agent that was asked is missing. It cannot
-    know about an agent that *questions* never asked.
+    stopped early, an agent that was asked is missing, or nobody was
+    asked. It cannot know about an agent that *questions* never asked;
+    peers that were never found are in ``missing_peers``.
 
 Raises:
     JobLimitError: The first round does not fit the job's limits. A
         later one ends the rounds with ``out-of-budget`` instead.
     ValueError: *questions* returned two asks of the same task type
         for one agent.
+
+### `discover_peers()`
+
+```python
+async def discover_peers(self) -> 'list[str]'
+```
+
+Look once for the peers not found yet, and return those still missing.
+
+A served agent does this by itself. A script that only asks others
+calls it before :meth:`find_peers`, which finds nobody otherwise.
 
 ### `fan_out()`
 
@@ -178,6 +190,11 @@ Args:
         and the revisions, not your task ids or budget.
     max_depth: How many times the job may be passed on.
 
+Returns:
+    One reply per ask. Check ``complete`` before relying on it: it is
+    false when someone who was asked is missing, or nobody was asked.
+    Peers that were never found are in ``missing_peers`` instead.
+
 Raises:
     JobLimitError: The job may not be passed on again, or the budgets
         in *asks* exceed this job's own.
@@ -196,7 +213,8 @@ fields are compared, never its name or description: that text is
 written by the other company.
 
 A peer that has not answered yet is not in the list, whatever it does.
-Check :attr:`missing_peers` when everybody has to be asked.
+Check :attr:`missing_peers` when everybody has to be asked. In a script
+that does not serve the agent, call :meth:`discover_peers` first.
 
 ### `pending_approvals()`
 

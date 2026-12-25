@@ -205,6 +205,10 @@ jobs:
         working-directory: website
         run: node scripts/check-job.mjs
 
+      - name: Run the code on the homepage and in the shared-jobs guide
+        working-directory: website
+        run: python scripts/check-snippets.py
+
       - name: Check the conformance checks
         working-directory: website
         run: node scripts/check-conformance.mjs

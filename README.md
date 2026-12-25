@@ -50,13 +50,13 @@ Different companies. Different AI models. One shared language.
 
 ### One job, several companies
 
-A drawing changes. The contractor's agent asks mechanical; mechanical's answer means electrical and structural have to be asked; theirs reach plumbing. TACO 0.9 runs such a job in rounds until nothing changes, names whoever did not answer, stops every company when you cancel, and holds firm prices until a person approves them.
+A drawing changes. The contractor's agent asks mechanical; mechanical's answer means electrical and structural have to be asked; theirs reach plumbing. TACO 0.9 runs such a job in rounds until nothing changes, names whoever did not answer, passes a cancel on to every company, and holds firm prices until a person approves them.
 
 ```python
 result = await agent.coordinate(questions, deadline=600, hop="subcontracted")
 ```
 
-[Watch it run and break it](https://taco-protocol.com/#break-it), or read [the guide](https://taco-protocol.com/docs/jobs-across-companies). This part is experimental and may change in a minor version.
+[Watch it run and break it](https://taco-protocol.com/#break-it), read [the guide](https://taco-protocol.com/docs/jobs-across-companies), or run [`examples/shared_job.py`](examples/shared_job.py): three agents on your machine, and you approve the prices. This part is experimental and may change in a minor version.
 
 ## Examples
 

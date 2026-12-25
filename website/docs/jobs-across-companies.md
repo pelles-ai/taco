@@ -12,7 +12,9 @@ A drawing changes. The general contractor's agent asks six trades, and two of th
 This is an optional A2A extension, [`x-swarm`](./decisions/swarm-layer). The Python methods may still change in a minor version. Agents that do not know the extension keep working.
 :::
 
-To see one run first, [play the recorded job on the homepage](pathname:///#break-it). It has nine agents, and you can make one go quiet, change the drawing or cancel halfway.
+To see one run first, [play the recorded job on the homepage](pathname:///#break-it). It has nine agents, and you can make one go quiet, change the drawing or cancel halfway. To run one yourself, start [`shared_job.py`](https://github.com/pelles-ai/taco/blob/main/examples/shared_job.py): three agents in one file, and you approve the prices.
+
+The code below goes inside an `async` function. `card` is your own [agent card](./getting-started/build-agent), and `change` is the data you send.
 
 ## Ask several agents
 
@@ -21,10 +23,10 @@ from taco import Ask, TacoAgent
 
 agent = TacoAgent(card, peers=["https://mech.example/", "https://elec.example/"])
 
-# In a handler, or any time after the agent has started and found its peers:
-trades = agent.find_peers("change-order")  # every match, in the order of peers=
+await agent.discover_peers()      # only in a script: a running agent does it by itself
+trades = agent.find_peers("change-order-analysis")  # every match, in the order of peers=
 result = await agent.fan_out(
-    [Ask(peer, "change-order", change) for peer in trades],
+    [Ask(peer, "change-order-analysis", change) for peer in trades],
     deadline=60,                  # seconds; late agents are canceled
     basis={"M-201": "4"},         # the drawing revision to work from
     hop="subcontracted",          # they are other companies
@@ -32,11 +34,15 @@ result = await agent.fan_out(
 
 for reply in result.answers:
     print(reply.peer.name, reply.data)
-for reply in result.not_usable:   # nobody goes missing silently
+for reply in result.not_usable:   # asked, but no usable answer
     print(reply.peer.name, reply.state, reply.reason)
+for url in result.missing_peers:  # never reached, so never asked
+    print(url, "could not be reached")
 ```
 
-`result.complete` says whether everyone you asked answered. An agent that was down when yours started is not in `find_peers` yet: `agent.missing_peers` lists those addresses, and your agent keeps trying them. Pass `need=3` to stop after three usable answers.
+`result.complete` says whether everyone you asked answered. It is false when you asked nobody.
+
+It does not cover an agent that was never reached. Such an agent is not in `find_peers`, because nobody knows yet what it does, so you cannot have asked it. `result.missing_peers` lists those addresses, and a running agent keeps trying them. If everybody in `peers=` matters, check both. Pass `need=3` to stop after three usable answers.
 
 | State | Meaning |
 |---|---|
@@ -65,10 +71,10 @@ class Need(BaseModel):
     amount: float
 
 class Impact(BaseModel):
-    cost: float
+    totalCostImpact: float
     needs: list[Need] = []
 
-trades = {peer.trade: peer for peer in agent.find_peers("change-order")}  # one per trade
+trades = {peer.trade: peer for peer in agent.find_peers("change-order-analysis")}  # one per trade
 lead = trades["mechanical"]                     # fails here if nobody does mechanical
 
 def check(reply):
@@ -82,7 +88,7 @@ def questions(answers):
         for need in Impact.model_validate(reply.data).needs:
             needs[need.trade].append({"kind": need.kind, "amount": need.amount})
     return [
-        Ask(peer, "change-order", {"change": change, "needs": needs[trade]})
+        Ask(peer, "change-order-analysis", {"change": change, "needs": needs[trade]})
         for trade, peer in trades.items()
         if peer is lead or needs[trade]
     ]
@@ -95,8 +101,8 @@ result = await agent.coordinate(
     deadline=600,          # seconds for all rounds together
     round_deadline=120,    # one silent agent cannot use up all of it
 )
-if result.complete:
-    total = sum(reply.data["cost"] for reply in result.answers)
+if result.complete and not result.missing_peers:
+    total = sum(reply.data["totalCostImpact"] for reply in result.answers)
 ```
 
 - Return **every** question that should stand now, not only the new ones. TACO sends the ones that changed.
@@ -117,7 +123,7 @@ if result.complete:
 | `out-of-time` | The deadline passed |
 | `out-of-budget` | The next round does not fit this job's budget |
 
-Use a total only when `result.complete` is true: it settled and nobody who was asked is missing. It cannot know about a trade you never asked, which is why the example refuses a need nobody can take. `result.not_usable` names the rest and why. Here `out-of-date` also covers an answer whose question changed later without being asked again.
+Use a total only when `result.complete` is true: it settled, somebody was asked and nobody who was asked is missing. It cannot know about a trade you never asked. That is why the example also looks at `missing_peers` and refuses a need nobody can take. `result.not_usable` names the rest and why. Here `out-of-date` also covers an answer whose question changed later without being asked again.
 
 An agent that fails or is late is not asked again while its question and the drawing revisions stay the same.
 
@@ -148,7 +154,7 @@ A budget is what a branch may spend on doing the work, not the price of the work
 
 ## Cancel the whole job
 
-Cancel the task you started. Every request made with `fan_out` inside its handler is canceled too, all the way down.
+Cancel the task you started. Every request made with `fan_out` inside its handler is canceled too, all the way down. Agents built with the SDK stop. Another company's agent may ignore it, and then you see that it could not be stopped.
 
 ```python
 from taco import get_all_stopped, get_cancel_report
@@ -208,7 +214,9 @@ The server adds the agent's name itself. If you pass on an answer you got from a
 
 ## In a script
 
-A served agent finishes its cancels when it shuts down. A script that uses `fan_out` without serving the agent has to wait for them itself, or late agents may keep working:
+A script that asks others without serving its own agent has to do two things itself. First, call `await agent.discover_peers()`, or `find_peers` finds nobody.
+
+Second, close the agent. A served agent finishes its cancels when it shuts down. A script has to wait for them, or late agents may keep working:
 
 ```python
 try:
@@ -239,7 +247,7 @@ For agents that do not use the Python SDK. Everything is optional and lives in `
 ```json
 {
   "metadata": {
-    "taskType": "change-order",
+    "taskType": "change-order-analysis",
     "https://taco.construction/extensions/x-swarm/v1": {
       "job": {
         "hop": "subcontracted",

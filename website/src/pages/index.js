@@ -11,6 +11,7 @@ import CopyButton from '@site/src/components/CopyButton';
 import SchemaGraph from '@site/src/components/SchemaGraph';
 import HeroJob, {FINAL_COST, FIRST_COST} from '@site/src/components/job/HeroJob';
 import JobLab from '@site/src/components/job/JobLab';
+import {APPROVE, ASK, ROUNDS, SERVE} from '@site/src/data/home-snippets';
 import {money} from '@site/src/lib/job';
 import faults from '@site/../benchmarks/results/2026-12-24-faults-after.json';
 
@@ -87,7 +88,7 @@ function BreakIt() {
 
 const checkText = {
   'everyone-is-asked': 'Everyone who can do the work is asked',
-  'cancel-reaches-every-branch': 'Canceling stops every company, two levels down',
+  'cancel-reaches-every-branch': 'A cancel reaches every company, two levels down',
   'missing-answers-are-named': 'A missing answer is named, and nothing hangs',
   'old-drawings-are-caught': 'Prices for an old drawing are caught',
   'nothing-binds-without-a-person': 'No price is firm until a person approves it',
@@ -151,8 +152,10 @@ function Checks() {
           </tfoot>
         </table>
         <p className="checks__note">
-          We wrote these checks ourselves, and the agents in them are scripts. They show what the standard
-          guarantees, not how well a model prices a change. Shared jobs are experimental and may still change.{' '}
+          We wrote these checks ourselves, and the agents in them are scripts. They show how agents
+          built with the SDK behave, not how well a model prices a change. A company can still run an agent that
+          ignores a cancel; you then see that it could not be stopped. Shared jobs are experimental and may still
+          change.{' '}
           <a href={`${GITHUB}/tree/main/benchmarks`} target="_blank" rel="noopener noreferrer">
             Run the benchmark
           </a>
@@ -165,70 +168,6 @@ function Checks() {
 /* ------------------------------------------------------------------
    4. Code
    ------------------------------------------------------------------ */
-
-const askCode = `from taco import Ask, TacoAgent
-
-agent = TacoAgent(card, peers=["https://mech.example/", "https://elec.example/"])
-
-result = await agent.fan_out(
-    [Ask(peer, "change-order-analysis", change)
-     for peer in agent.find_peers("change-order-analysis")],
-    deadline=60,             # seconds; late agents are canceled
-    basis={"M-201": "4"},    # the drawing revision to work from
-    hop="subcontracted",     # they are other companies
-)
-
-for reply in result.answers:
-    print(reply.peer.name, reply.data)
-for reply in result.not_usable:    # nobody goes missing silently
-    print(reply.peer.name, reply.state, reply.reason)`;
-
-const roundsCode = `# One answer often changes the next question.
-# You write one function: given the answers so far, who should be asked what?
-
-def questions(answers):
-    needs = collect_needs(answers)          # empty the first time
-    return [
-        Ask(peer, "change-order-analysis", {"change": change, "needs": needs[trade]})
-        for trade, peer in trades.items()
-        if trade == "mechanical" or needs[trade]
-    ]
-
-# TACO asks again until nothing changes.
-result = await agent.coordinate(questions, deadline=600, hop="subcontracted")
-
-if result.complete:
-    total = sum(reply.data["totalCostImpact"] for reply in result.answers)`;
-
-const approveCode = `from taco import request_approval
-
-async def quote(task, data):
-    artifact = build_quote(data)
-    # Waits here. No message from another agent can approve it.
-    return await request_approval(artifact, commitment="firm-offer")
-
-# In your own tool, behind your own login:
-for item in agent.pending_approvals():
-    show(item.artifact)
-    agent.approve(item.approval_id, person="Priya Nair")`;
-
-const exposeCode = `from taco import ConstructionAgentCard, ConstructionSkill
-
-card = ConstructionAgentCard(
-    name="My Mechanical Takeoff Agent",
-    trade="mechanical",
-    csi_divisions=["22", "23"],
-    skills=[
-        ConstructionSkill(
-            id="generate-bom",
-            task_type="takeoff",
-            output_schema="bom-v1",
-        )
-    ],
-)
-
-# Serve the agent card for discovery
-card.serve(host="0.0.0.0", port=8080)`;
 
 const installCommands = [
   {label: 'pip', value: 'pip', cmd: 'pip install "taco-agent[all]"'},
@@ -273,22 +212,26 @@ function QuickStart() {
           />
           <InstallTabs />
           <p className="quick__more">
-            <Link to="/docs/jobs-across-companies">Read the guide to jobs across companies</Link>
+            <Link to="/docs/jobs-across-companies">Read the guide to jobs across companies</Link>, or run{' '}
+            <a href={`${GITHUB}/blob/main/examples/shared_job.py`} target="_blank" rel="noopener noreferrer">
+              a whole job on your own machine
+            </a>
+            : three agents, and you sign the prices.
           </p>
         </div>
         <div className="code-section">
           <Tabs>
             <TabItem value="expose" label="Serve an agent" default>
-              <CodeBlock language="python">{exposeCode}</CodeBlock>
+              <CodeBlock language="python">{SERVE}</CodeBlock>
             </TabItem>
             <TabItem value="ask" label="Ask several">
-              <CodeBlock language="python">{askCode}</CodeBlock>
+              <CodeBlock language="python">{ASK}</CodeBlock>
             </TabItem>
             <TabItem value="rounds" label="Ask in rounds">
-              <CodeBlock language="python">{roundsCode}</CodeBlock>
+              <CodeBlock language="python">{ROUNDS}</CodeBlock>
             </TabItem>
             <TabItem value="approve" label="Wait for a person">
-              <CodeBlock language="python">{approveCode}</CodeBlock>
+              <CodeBlock language="python">{APPROVE}</CodeBlock>
             </TabItem>
           </Tabs>
         </div>
@@ -322,16 +265,16 @@ function Vocabulary({taskTypeCount, schemaCount}) {
           <div className="pillar">
             <h3 className="pillar__title">{schemaCount} data schemas</h3>
             <p className="pillar__body">
-              Typed JSON for what moves between trades. One agent’s output is valid input for the next, so
-              nobody writes a mapping.
+              Typed JSON for bills of materials, estimates, quotes, RFIs, schedules and change orders. You map
+              your data once, not once per partner. More schemas are planned.
             </p>
             <Link to="/docs/schemas/">Read the schemas</Link>
           </div>
           <div className="pillar">
             <h3 className="pillar__title">Discovery by trade</h3>
             <p className="pillar__body">
-              Find the mechanical estimator that knows Division 23 and works with Procore. Trade, CSI
-              division and platform are part of every agent card.
+              Every agent card says its trade, its CSI divisions and the platforms it works with, so you can
+              pick the right agent among the ones you connect to. There is no public directory yet.
             </p>
             <Link to="/docs/agent-card-extensions">See the agent card fields</Link>
           </div>
@@ -429,7 +372,7 @@ const generalNotes = [
   },
   {
     title: 'Open, and written in public.',
-    body: 'Apache 2.0. Every task type, schema and extension is proposed, discussed and versioned on GitHub.',
+    body: 'Apache 2.0, with the spec, the code and every design decision on GitHub. Pelles started TACO and maintains it today; anyone can propose a change.',
   },
 ];
 
