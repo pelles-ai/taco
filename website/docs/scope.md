@@ -8,7 +8,7 @@ sidebar_position: 3
 
 A protocol that tries to do everything ends up being a worse version of the things it competes with. TACO has a deliberately narrow scope; this page makes that scope explicit so visitors don't have to infer it.
 
-The shortest version: **TACO is a construction-specific ontology layer on top of the [A2A protocol](https://a2a-protocol.org). It defines what construction agents say to each other, not how they're built or how they reach their tools.**
+The shortest version: **TACO is the open standard that lets AI agents from different construction companies work on the same job, on top of the [A2A protocol](https://a2a-protocol.org). It defines what construction agents say to each other, not how they're built or how they reach their tools.**
 
 ## What TACO is
 

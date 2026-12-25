@@ -15,7 +15,7 @@ export const MESSAGE = {run: 'quiet', id: 3};
 export const BY = {
   a2a: {name: 'A2A', says: 'the same in every industry'},
   taco: {name: 'TACO', says: 'the same for every construction company'},
-  job: {name: 'This job', says: 'details these agents agreed on'},
+  job: {name: 'This job', says: 'agreed between these agents, not part of TACO'},
 };
 
 /**
@@ -28,18 +28,18 @@ export const ASKED = [
   {by: 'job', at: `${DATA}.change`, value: 'Replace RTU-2 with a larger unit', means: 'This is the change.'},
   {by: 'job', at: `${DATA}.needs.0`, value: {kind: 'circuit-load', amount: 84, unit: 'A'}, means: 'The new unit needs 84 amps.'},
   {by: 'taco', at: `${JOB}.basis`, value: {'M-201': '4'}, means: 'Work from drawing M-201, revision 4.'},
-  {by: 'taco', at: `${JOB}.maxDepth`, value: 5, means: 'You can ask others, who can ask others. Five levels at most.'},
+  {by: 'taco', at: `${JOB}.maxDepth`, value: 5, means: 'You can ask others, and they can ask others, up to five levels deep.'},
 ];
 
 export const REPLIED = [
   {by: 'a2a', at: 'response.result.status.state', value: 'TASK_STATE_COMPLETED', means: 'The work is done.'},
   {by: 'taco', at: `${ANSWER}.totalCostImpact`, value: 41000, means: 'It costs $41,000.'},
-  {by: 'taco', at: `${ANSWER}.lineItems.0.scheduleImpactDays`, value: 3, means: 'It takes three more days.'},
+  {by: 'taco', at: `${ANSWER}.lineItems.0.scheduleImpactDays`, value: 3, means: 'It adds three days.'},
   {
     by: 'job',
     at: `${ANSWER}.needs.0`,
-    value: {trade: 'mechanical', kind: 'room-heat', amount: 18, unit: 'MBH'},
-    means: 'The new feeder heats the electrical room. Mechanical has to cool it.',
+    value: {trade: 'mechanical', kind: 'room-heat', amount: 5, unit: 'MBH'},
+    means: 'The new transformer heats the electrical room. Mechanical has to cool it.',
     next: true,
   },
 ];

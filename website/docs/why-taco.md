@@ -1,73 +1,69 @@
 ---
 sidebar_position: 0
 title: Why TACO?
-description: TACO is the superintendent's vocabulary, machine-readable. The shared language that lets construction agents discover, trust, and exchange typed data.
+description: One change on a construction job touches many companies. TACO is the open standard that lets their agents ask each other, so the whole price can turn up before anyone agrees to it.
 ---
 
 # Why TACO?
 
-## The Superintendent Analogy
+TACO is the open standard that lets AI agents from different construction companies work on the same job.
 
-Think of a construction superintendent. Every day, they coordinate across dozens of trades, tools, and companies — translating between electrical engineers and plumbers, reconciling schedules with budgets, making sure the right material shows up at the right time.
+## The problem
 
-**TACO is the superintendent's vocabulary, machine-readable.**
+A rooftop unit gets bigger. The mechanical contractor prices it at $118,900. But the bigger unit needs more power, so there is work for the electrician. It weighs more, so the roof steel has to be checked. Its wider duct has six sprinkler heads in the way. In [our recorded job](pathname:///), the change ends up at $222,900.
 
-It gives every AI agent on a construction project — estimators, schedulers, RFI generators, supplier bots — a shared language so they can find each other, understand each other's capabilities, and exchange typed data without custom integrations.
+Usually those extra costs turn up one phone call at a time, after somebody has agreed to the first price.
 
-## Where TACO Fits
+More and more of the companies on a job have software that can work out its own part. That software doesn't reach the next company. Each product has its own connections and its own words, so two agents can only work together after somebody builds a link between those two products.
 
-| Layer | Protocol | What it does |
-|-------|----------|-------------|
-| **Communication** | [A2A Protocol](https://a2a-protocol.org) | Agent-to-agent messaging, task lifecycle, streaming |
-| **Tool Access** | [MCP](https://modelcontextprotocol.io) | Connects AI models to external tools and data sources |
-| **Construction Intelligence** | **TACO** | Task types, data schemas, and discovery for the built environment |
+## What TACO does about it
 
-A2A handles _how_ agents talk. MCP connects agents to _tools_. TACO defines _what construction agents know_ — the domain vocabulary that makes interoperability meaningful.
+- **The same words.** A change order, a takeoff or an RFI has one name, and for six kinds of work also one form for the answer.
+- **A way to find the right agent.** Each agent has a card that says its trade, its CSI divisions and the work it takes.
+- **Rules for a job that several companies share.** The agents are asked in rounds until no answer changes another one. There is a deadline, a drawing revision everybody works from, and a cancel that is passed on to everyone. This part is experimental.
+- **A person decides.** An agent built with the TACO SDK holds a firm price until somebody at that company approves it.
 
-## TACO vs. Raw A2A
+[See how it works](pathname:///how-it-works), or [read it without code](./for-contractors).
 
-A2A is domain-agnostic by design. TACO fills the gap:
+## Where TACO fits
 
-| Capability | Raw A2A | TACO on A2A |
-|-----------|---------|-------------|
-| Agent discovery | By name/URL | By **trade**, CSI division, task type, platform |
-| Task semantics | Freeform strings | **Typed task types** (takeoff, estimate, rfi-generation, ...) |
-| Data interchange | Unstructured artifacts | **Typed schemas** (bom-v1, rfi-v1, estimate-v1, schedule-v1, ...) |
-| Security scopes | Generic OAuth | **Construction-scoped** (taco:trade:mechanical, taco:project:PRJ-0042:write) |
-| Several agents on one job | Left to each agent | **[Shared jobs](/docs/jobs-across-companies)**: rounds, limits, cancel and approvals (experimental) |
-| Registry | Not defined | An in-process registry in the SDK that finds agents by **trade**, CSI division, task type and platform. There is no public directory yet |
+| | What it does |
+|---|---|
+| [MCP](https://modelcontextprotocol.io) | Connects one agent to its own tools and data |
+| [A2A](https://a2a-protocol.org) | Carries questions and answers between agents, in any industry |
+| **TACO** | Adds what construction needs on top of A2A |
 
-Every TACO agent is a valid A2A agent. Zero lock-in — you can always drop back to raw A2A.
+[A2A, MCP and TACO side by side](./protocol-stack) goes further.
 
-## TACO vs. Proprietary Integrations
+## What you get over plain A2A
 
-| | Proprietary | TACO |
-|---|------------|------|
-| **Standard** | Vendor-specific API | Open standard (Apache 2.0) |
-| **Interop** | Only within one platform | Cross-vendor, cross-platform |
-| **Community** | Closed roadmap | Community-driven, public spec |
-| **Cost** | License fees, integration costs | Free and open source |
-| **Lock-in** | High | None — built on A2A + open schemas |
+| | Plain A2A | With TACO |
+|---|---|---|
+| Finding an agent | By its address | By trade, CSI division, task type and platform, among the agents you know. There is no public directory yet |
+| Naming the work | Free text | 18 [task types](./task-types), such as `change-order-analysis` and `takeoff` |
+| The answer | Any content | [Schemas](/docs/schemas/) for six of them, such as `change-order-v1` |
+| Access | Up to you | [Named scopes](./security), such as `taco:trade:mechanical` and `taco:project:PRJ-0042:write` |
+| Several agents on one job | Left to each agent | [Shared jobs](./jobs-across-companies): rounds, limits, cancel and approvals (experimental) |
 
-## Who Benefits
+Every TACO agent is a valid A2A agent, so an agent that doesn't know TACO can still send it work.
 
-### Agent Builders
-Build once, work everywhere. Define your agent's trade, task types, and schemas — any TACO-compatible system can discover and use it.
+## What it doesn't do for you
 
-### Platform Vendors
-Add TACO support to your existing platform via an [agent sidecar](/docs/getting-started/integrate-platform). Your users get interoperability without rebuilding.
+- Two companies still have to agree on what goes into a question. TACO defines the answer for six kinds of work, not yet the question.
+- It doesn't check whether a price is right.
+- It is before version 1.0, and no outside company is listed as using it yet.
 
-### General Contractors & Owners
-Get a unified view across all agents and platforms on your project. Discover agents by trade, enforce project-scoped security, and let tools coordinate automatically.
+[What TACO is and isn't](./scope) has the full list.
 
-### The Ecosystem
-TACO turns construction AI from a collection of isolated tools into a connected ecosystem. The more agents that speak TACO, the more valuable every agent becomes.
+## Who it is for
 
-## Get Started
+- **You build agents.** Describe your agent once, and any system that knows TACO can find it and ask it for work.
+- **You have a construction product.** Put a [small agent in front of it](./getting-started/integrate-platform), so other companies' agents can ask it for work.
+- **You run jobs.** Read [TACO for contractors](./for-contractors). It has no code.
 
-- [Core Concepts](/docs/core-concepts) — understand Agent Cards, Tasks, Messages, Parts, and Artifacts
-- [Quick Start](/docs/getting-started/quick-start) — run a TACO agent in under 2 minutes
-- [Build a custom agent](/docs/getting-started/build-agent) — define trades, schemas, and handlers
-- [Agent-to-agent communication](/docs/getting-started/multi-agent) — connect agents with peer discovery
-- [Jobs across companies](/docs/jobs-across-companies): ask several agents, in rounds, with a person approving what binds
-- [CLI Reference](/docs/cli) — interact with agents from the terminal
+## Get started
+
+- [Quick start](./getting-started/quick-start): run an agent on your machine
+- [Build your first agent](./getting-started/build-agent)
+- [Jobs across companies](./jobs-across-companies): ask several agents, with a person approving what binds
+- [Core concepts](./core-concepts): cards, tasks, messages and artifacts

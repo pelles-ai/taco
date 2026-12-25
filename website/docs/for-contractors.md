@@ -17,7 +17,7 @@ TACO is a free, public set of rules for how such agents talk to each other about
 
 ## What it changes on a job
 
-A drawing changes and the rooftop unit gets bigger. Usually this starts a round of phone calls. The mechanical contractor prices the unit. Days later somebody notices that it needs more power, that the roof steel has to be checked, and that sprinkler heads are now in the way.
+A drawing changes and the rooftop unit gets bigger. Usually this starts a round of phone calls. The mechanical contractor prices the unit. Days later somebody notices that it needs more power, that the roof steel has to be checked, and that sprinkler heads are in the way of the wider duct.
 
 When every company has an agent that follows TACO:
 
@@ -37,7 +37,7 @@ You can [watch a recorded job](pathname:///) like this. The companies and prices
 
 ## What it doesn't do yet
 
-- No company outside the project is listed as using it. You would be one of the first.
+- No outside company is listed as using it yet. Pelles, which builds TACO, is the only one behind it. You would be one of the first.
 - There is no public list of companies to connect to. You choose who your agent talks to.
 - Working across several companies is experimental. Try it next to your normal process, not instead of it.
 - An approval in TACO is a record of who approved what. It is not a legal signature, and TACO does not say whether it binds anybody.

@@ -27,7 +27,8 @@ function RoundSheet() {
       </Heading>
       <p className="part__lede">
         Mechanical answers {money(STEPS[0].total)} and names three trades its unit affects. The general contractor’s agent asks
-        them, their answers name more, and it keeps going until nobody is left to ask.
+        them, their answers name more, and it keeps going until no answer changes anything. A new price replaces the one
+        before it.
       </p>
       <Rounds />
     </section>
@@ -79,7 +80,7 @@ function Checks() {
         <CheckList title="Works either way" checks={HELD_BEFORE} />
         <CheckList title="Works only on a shared job" checks={HELD_NOW} />
         <p className="checks__note">
-          We wrote these checks ourselves and broke each one on purpose, with real agents over HTTP. The agents are scripts,
+          A shared job is one job that several companies’ agents work on together. We wrote these checks ourselves and broke each one on purpose, with real agents over HTTP. The agents are scripts,
           so this shows how agents built with the SDK behave, not how well a model prices a change. A company can still run
           an agent that ignores a cancel; you then see that it could not be stopped. Shared jobs are experimental and may
           still change.{' '}
@@ -110,7 +111,7 @@ const ABILITIES = [
   },
   {
     title: 'Keeps asking until the answers fit',
-    body: 'A bigger unit needs more power, and the new feeder heats the room. It goes back to whoever is affected until nothing changes.',
+    body: 'A bigger unit needs more power, and the new transformer heats a room. It goes back to whoever is affected until nothing changes.',
     code: ROUNDS,
     experimental: true,
   },

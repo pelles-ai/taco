@@ -12,7 +12,7 @@ export default [
   {
     q: 'Who uses it today?',
     home: true,
-    a: 'It is new, and no outside company is listed yet. The first ones on it get to shape the vocabulary everyone else will use.',
+    a: 'It is new. Pelles builds it, and no outside company is listed yet. The first ones to try it get to shape it.',
   },
   {
     q: 'Which agents can it work with?',

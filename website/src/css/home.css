@@ -210,6 +210,11 @@ html[data-page='home'] .navbar__inner :is(.navbar__toggle, .clean-btn) {
   border-radius: 9px 9px 0 9px;
 }
 
+.mark s {
+  display: block;
+  opacity: 0.75;
+}
+
 .mark b {
   display: block;
   font-size: 1.18rem;

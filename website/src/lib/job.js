@@ -26,8 +26,8 @@ const KINDS = {
   'sprinkler-moves': (n) => `${n.amount} sprinkler heads in the way`,
   'room-heat': (n) => `${n.amount} MBH more heat`,
   'ceiling-removal': (n) => `${n.amount} SF of ceiling open`,
-  'drain-flow': (n) => `a drain for ${n.amount} GPM`,
-  'floor-cores': (n) => `${n.amount} holes in the slab`,
+  'condensate-drain': () => 'a drain for the cooling unit',
+  'floor-cores': (n) => `${n.amount} floors to drill through`,
 };
 
 export const needText = (n) => (KINDS[n.kind] ? KINDS[n.kind](n) : n.kind);

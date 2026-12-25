@@ -14,7 +14,10 @@ function Agent() {
         An agent is software you can hand a job to. You give it a goal, not a list of clicks. It works out the steps, does
         them, and comes back with an answer or a question.
       </p>
-      <p>This one belongs to the electrician. Its job today: the new unit needs 84 amps, so what will that cost?</p>
+      <p>
+        Let’s follow one of the nine. It belongs to the electrician, and its job is to answer this: the new unit needs 84
+        amps, so what will that cost?
+      </p>
       <p className="told__note">
         Many agents use an AI model to work out the steps. They don’t have to. A set of rules or a spreadsheet can stand
         behind one too.
@@ -35,8 +38,8 @@ function Tools() {
       </p>
       <p className="told__note">
         In practice, a small program called an MCP server stands in front of one or more tools. The agent asks it for a list
-        of what it can do (<code>tools/list</code>), then uses what it needs (<code>tools/call</code>). The agents in our
-        recording are scripts and don’t use MCP. TACO works with it or without it.
+        of what it can do (<code>tools/list</code>), then uses what it needs (<code>tools/call</code>). Our recorded
+        agents are simple enough to do without MCP. TACO works either way.
       </p>
     </section>
   );
@@ -54,8 +57,8 @@ function Others() {
       </p>
       <ol className="asks">
         <li>
-          <b>Find it.</b> You give your agent the other company’s web address. A card there says who their agent is, what it
-          can do and how to sign in.
+          <b>Find it.</b> An agent starts from the other company’s web address. A card there says who their agent is, what
+          it can do and how to sign in.
           <code>/.well-known/agent-card.json</code>
         </li>
         <li>
@@ -138,8 +141,9 @@ function Message() {
         They need the same words. That is <span className="by by--taco">TACO</span>.
       </Heading>
       <p>
-        A2A delivers a message without knowing what a change order is. TACO adds the construction part. These lines are from
-        the recorded question and its reply. The color shows who decided how each one is written.
+        A2A delivers a message without knowing what a change order is. (It is the priced change to a job, like this one.)
+        TACO adds the construction part. Below is the recorded question and its reply, with each line in plain words. The
+        color shows whose rule the line follows.
       </p>
       <ul className="key">
         {Object.entries(BY).map(([by, {name, says}]) => (
@@ -152,6 +156,10 @@ function Message() {
         <Lines title="The general contractor’s agent asks" lines={ASKED} />
         <Lines title="The electrician’s agent answers" lines={REPLIED} />
       </div>
+      <p className="told__note">
+        TACO doesn’t say yet how one trade names what it <code>needs</code> from another. The agents in this job agreed on
+        that themselves. The TACO SDK, a free Python library, runs the rounds that follow from it.
+      </p>
       <Whole />
     </section>
   );
@@ -162,18 +170,19 @@ function Swarm() {
     <section className="told" id="swarm" data-stop>
       <Heading as="h2">One answer raises the next question. That is a swarm.</Heading>
       <p>
-        The electrician’s answer said a room gets hot, so mechanical was asked again. Every answer can name what it needs from
-        others, and the contractor’s agent asks them next. Nobody planned the route. It took {ROUTE.length} questions between
-        nine agents until no answer changed anything.
+        The electrician’s answer said a room gets hot, so the general contractor’s agent asked mechanical again. Every answer
+        can name what it needs from others, and they are asked next. Nobody planned that route. It took {ROUTE.length}{' '}
+        questions until no answer changed anything, and two of them went to suppliers: mechanical and electrical each asked
+        their own for a price.
       </p>
       <p>
-        Left alone, agents can ask in circles, work from old drawings or wait forever. So TACO gives the whole job a
-        deadline, a depth limit and a drawing revision. It passes a cancel on to everyone and tells you if it couldn’t stop
-        them all.
+        Left alone, agents can ask in circles, work from old drawings or wait forever. So a job on
+        TACO has a deadline, a depth limit and a drawing revision, and every question carries them. The SDK passes a cancel on
+        to everyone and tells you if it couldn’t stop them all.
       </p>
       <p className="told__note">
-        “Swarm” has no single official definition. We mean many agents, owned by different companies, on one job. This part
-        of TACO is experimental. <Link to="/how-it-works#checks">See how we tried to break it</Link>
+        People use “swarm” in different ways. We mean many agents, owned by different companies, on one job. Our docs call it
+        a shared job. This part of TACO is experimental. <Link to="/how-it-works#checks">See how we tried to break it</Link>
       </p>
     </section>
   );
@@ -204,7 +213,7 @@ function Quiz() {
 
   return (
     <div className="quiz" ref={card}>
-      <p className="quiz__count">{done ? 'That was all of them' : `Which one is it? ${at + 1} of ${QUIZ.length}`}</p>
+      <p className="quiz__count">{done ? 'That was all of them' : `Try it: which one is this? ${at + 1} of ${QUIZ.length}`}</p>
       <p className="quiz__q" aria-live="polite">
         {done ? `You got ${right} of ${QUIZ.length}.` : q}
       </p>

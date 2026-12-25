@@ -11,7 +11,7 @@ sidebar_position: 12
 
 ## Context
 
-One trade's answer often changes what another has to be asked. A larger unit needs more power, the new feeder heats a room, and that room needs a drain. Asking everybody once is not enough: with scripted agents that never make a mistake, one pass solved 0 of 30 [benchmark](https://github.com/pelles-ai/taco/tree/main/benchmarks) cases. Asking again until nothing changes solved all 30.
+One trade's answer often changes what another has to be asked. A larger unit needs more power, the new transformer heats a room, and that room needs a drain. Asking everybody once is not enough: with scripted agents that never make a mistake, one pass solved 0 of 30 [benchmark](https://github.com/pelles-ai/taco/tree/main/benchmarks) cases. Asking again until nothing changes solved all 30.
 
 Somebody has to run those rounds. In a small practice run with a real model (three cases, one run each), a model that coordinated in plain text and code that coordinated with typed messages both solved 3 of 3. The model cost $0.72 per case and the code $0.45. A model that coordinated with typed messages cost at least $0.83. So the saving came from who coordinates, not from the message types. Three cases are too few for a firm number.
 

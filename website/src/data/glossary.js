@@ -291,7 +291,7 @@ export const TERMS = [
     full: 'The A2A Construction Open-standard',
     audience: 'protocol',
     short:
-      'A construction-specific ontology built on the A2A protocol — task types, data schemas, agent discovery, and security scopes.',
+      'The open standard that lets AI agents from different construction companies work on the same job. It adds task types, data schemas, agent discovery and security scopes to the A2A protocol.',
     seeAlso: [
       {label: 'Why TACO', href: '/docs/why-taco'},
       {label: 'Introduction', href: '/docs/intro'},

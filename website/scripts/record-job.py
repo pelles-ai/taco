@@ -87,17 +87,17 @@ def work_for(trade: str, wants: dict[str, int], revision: str) -> tuple[list[Wor
         ]
         if wants.get("room-heat"):
             work.append(("room-cooling", "Cool the electrical room", 14_300, 2))
-            needs.append(need("plumbing", "drain-flow", 6, "GPM"))
+            needs.append(need("plumbing", "condensate-drain", 1, "EA"))
         return work, needs
     if trade == "electrical":
         return (
-            [("feeder", "Run a new feeder to the roof", 41_000, 3)],
-            [need("mechanical", "room-heat", 18, "MBH")],
+            [("power", "Set a transformer and run a feeder to the roof", 41_000, 3)],
+            [need("mechanical", "room-heat", 5, "MBH")],
         )
     if trade == "structural":
         work = [("joists", "Reinforce the roof joists", 18_600, 3)]
         if wants.get("floor-cores"):
-            work.append(("cores", "Core and reinforce the slab", 5_400, 1))
+            work.append(("cores", "Core three floors for the drain", 5_400, 1))
         return work, [need("architectural", "ceiling-removal", 260, "SF")]
     if trade == "architectural":
         return (
@@ -108,7 +108,7 @@ def work_for(trade: str, wants: dict[str, int], revision: str) -> tuple[list[Wor
         heads = wants["sprinkler-moves"]
         return [("heads", f"Move {heads} sprinkler heads", heads * 700, 1)], []
     return (
-        [("drain", "Run a new drain line", 7_900, 2)],
+        [("drain", "Run a drain for the cooling unit", 7_900, 2)],
         [need("structural", "floor-cores", 3, "EA")],
     )
 
@@ -150,14 +150,14 @@ def quote(supplier: str) -> dict[str, Any]:
         "validUntil": "2027-02-28",
         "lineItems": [
             {
-                "bomItemId": "RTU-2" if unit else "FDR-7",
-                "description": "Rooftop unit, 40 ton" if unit else "Breaker and feeder set, 100 A",
+                "bomItemId": "RTU-2" if unit else "XFMR-7",
+                "description": "Rooftop unit, 40 ton" if unit else "Transformer, 75 kVA, with breaker",
                 "quantity": 1,
                 "unit": "EA",
                 "unitPrice": price,
                 "extendedPrice": price,
                 "manufacturer": "Example",
-                "partNumber": "EX-40" if unit else "EX-100",
+                "partNumber": "EX-40" if unit else "EX-75",
                 "leadTimeDays": 42 if unit else 14,
                 "availability": "made-to-order" if unit else "in-stock",
             }
@@ -300,7 +300,7 @@ async def play(story: str) -> dict[str, Any]:
                 await asyncio.sleep(60)
             await asyncio.sleep(PACE[name] / 2)
             if buys and data["revision"] not in bought:
-                item = "RTU-2" if name == "mechanical" else "FDR-7"
+                item = "RTU-2" if name == "mechanical" else "XFMR-7"
                 peers = agents[name].find_peers(BUY)
                 got = await agents[name].fan_out(
                     [Ask(p, BUY, {"items": [{"id": item, "quantity": 1}]}) for p in peers],

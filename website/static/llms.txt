@@ -1,7 +1,7 @@
 # TACO — The A2A Construction Open-standard
 
-> An open-source construction ontology layer built on the A2A protocol (Linux Foundation).
-> Task types, data schemas, agent discovery, and jobs shared by agents from several companies.
+> The open standard that lets AI agents from different construction companies work on the same job, built on the A2A protocol (Linux Foundation).
+> Task types, answer schemas, agent discovery, and jobs shared by agents from several companies.
 
 ## Start here
 
@@ -11,13 +11,13 @@
 
 ## Docs
 
-- [Introduction](https://taco-protocol.com/docs/intro): Overview of TACO — the problem it solves, what it adds to A2A, and a quick example.
-- [Why TACO?](https://taco-protocol.com/docs/why-taco): Ecosystem positioning, comparison with raw A2A and proprietary solutions, who benefits.
+- [Introduction](https://taco-protocol.com/docs/intro): What TACO adds to A2A, what it leaves to you, and a first agent. For people who are going to build with it.
+- [Why TACO?](https://taco-protocol.com/docs/why-taco): The problem it solves, told with one change on a job, what it adds to A2A and MCP, and what it does not do.
 - [TACO for Contractors](https://taco-protocol.com/docs/for-contractors): The plain-language version for people who do not write code: what it does, what it does not do, what to ask software vendors, and who to talk to.
 - [Quick Start](https://taco-protocol.com/docs/getting-started/quick-start): Run a TACO agent in two minutes with `pip install "taco-agent[all]"`.
 - [Build Your First Agent](https://taco-protocol.com/docs/getting-started/build-agent): Step-by-step guide to building a TACO-compatible construction agent.
 - [Agent-to-Agent Communication](https://taco-protocol.com/docs/getting-started/multi-agent): Connect agents with `TacoAgent` peer discovery.
-- [Jobs Across Companies](https://taco-protocol.com/docs/jobs-across-companies): Several agents on one job (experimental, taco-agent 0.9): `fan_out` asks many at once, `coordinate` asks in rounds until answers fit, canceling reaches every level, limits only get tighter on the way down, and `request_approval` holds a firm offer until a person approves it.
+- [Jobs Across Companies](https://taco-protocol.com/docs/jobs-across-companies): Several agents on one job (experimental): `fan_out` asks many at once, `coordinate` asks in rounds until answers fit, canceling reaches every level, limits only get tighter on the way down, and `request_approval` holds a firm offer until a person approves it.
 - [Integrate an Existing Platform](https://taco-protocol.com/docs/getting-started/integrate-platform): How to add TACO support to an existing construction platform via an agent sidecar.
 - [Task Types](https://taco-protocol.com/docs/task-types): The typed vocabulary of construction workflows — takeoff, estimate, rfi-generation, and more.
 - [Agent Card Extensions](https://taco-protocol.com/docs/agent-card-extensions): Construction-specific extensions to A2A Agent Cards for discovery by trade, CSI division, and more.
