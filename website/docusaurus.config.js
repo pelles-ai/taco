@@ -73,20 +73,26 @@ const FONT_FACES = FONTS.map(
     `@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};${stretch ? `font-stretch:${stretch};` : ''}font-display:swap;src:url('${file}') format('woff2')}`,
 ).join('');
 
-/** The GitHub code theme, with the three colors that are too pale to read darkened. */
-const READABLE = {'#e3116c': '#bf0f5b', '#999988': '#67675a', '#36acaa': '#16706e'};
-const lightCode = {
-  ...prismThemes.github,
-  styles: prismThemes.github.styles.map((rule) => ({
+/** A code theme with the colors that are too pale to read replaced. */
+const readable = (theme, colors) => ({
+  ...theme,
+  styles: theme.styles.map((rule) => ({
     ...rule,
-    style: {...rule.style, ...(READABLE[rule.style.color] && {color: READABLE[rule.style.color]})},
+    style: {...rule.style, ...(colors[rule.style.color] && {color: colors[rule.style.color]})},
   })),
-};
+});
+const lightCode = readable(prismThemes.github, {
+  '#e3116c': '#bf0f5b',
+  '#999988': '#67675a',
+  '#36acaa': '#16706e',
+  '#d73a49': '#bd2c3b',
+});
+const darkCode = readable(prismThemes.dracula, {'rgb(98, 114, 164)': 'rgb(150, 165, 208)'});
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'TACO',
-  tagline: 'One change. Every trade answers.',
+  tagline: 'Put your agent on the job.',
   favicon: 'img/favicon.ico',
 
   customFields: {
@@ -238,7 +244,7 @@ const config = {
         title: 'TACO',
         logo: {
           alt: 'TACO Logo',
-          src: 'img/taco_logo.png',
+          src: 'img/taco-logo-small.png',
         },
         items: [
           {
@@ -273,11 +279,6 @@ const config = {
             position: 'left',
           },
           {
-            to: '/blog',
-            label: 'Blog',
-            position: 'left',
-          },
-          {
             type: 'html',
             position: 'right',
             value: `<a href="https://pypi.org/project/taco-agent/" target="_blank" rel="noopener noreferrer" class="navbar__version-badge" title="taco-agent ${SDK_VERSION} on PyPI">v${SDK_VERSION}</a>`,
@@ -298,6 +299,7 @@ const config = {
             title: 'Learn',
             items: [
               {label: 'Why TACO?', to: '/docs/why-taco'},
+              {label: 'TACO for contractors', to: '/docs/for-contractors'},
               {label: 'Introduction', to: '/docs/intro'},
               {label: 'Build your first agent', to: '/docs/getting-started/build-agent'},
               {label: 'Jobs across companies', to: '/docs/jobs-across-companies'},
@@ -341,7 +343,7 @@ const config = {
       },
       prism: {
         theme: lightCode,
-        darkTheme: prismThemes.dracula,
+        darkTheme: darkCode,
         additionalLanguages: ['bash', 'json', 'python'],
       },
     }),

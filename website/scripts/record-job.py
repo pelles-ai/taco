@@ -8,8 +8,12 @@ together with the released SDK. The agents are short scripts with made-up
 prices, and no language model is involved. What is recorded is what went over
 the wire: who asked whom, when, and the exact JSON.
 
-Writes ``src/data/job-runs.json`` (the timeline) and
-``static/data/job-wire.json`` (the messages, loaded when somebody opens one).
+Visitors put their own agent on the job and sign its price, or refuse to. That
+is recorded once for each trade, so the page never has to make anything up.
+
+Writes ``src/data/job-runs.json`` (the timelines) and one file per run in
+``static/data/job-wire/`` for the runs that go wrong (the messages, loaded when
+somebody opens one).
 """
 
 from __future__ import annotations
@@ -228,8 +232,9 @@ def port() -> int:
         return int(s.getsockname()[1])
 
 
-async def play(story: str) -> dict[str, Any]:
-    """One run. ``story`` says what goes wrong, if anything."""
+async def play(story: str, you: str = "") -> dict[str, Any]:
+    """One run. ``story`` says what goes wrong, if anything; ``you`` is the
+    trade whose person the visitor plays, so its signature comes last."""
     rec = Recorder()
     drawing = {"M-201": "4"}
     ports = {name: port() for name in [*TRADES, *SUPPLIERS, "contractor"]}
@@ -364,8 +369,8 @@ async def play(story: str) -> dict[str, Any]:
         return make_artifact(parts=[make_data_part({"done": True})], name="Summary")
 
     async def people() -> None:
-        """Everybody signs after a moment. Electrical is last: the visitor plays that person."""
-        names = [t for t in TRADES if t != "electrical"]
+        """Everybody signs after a moment. The person the visitor plays is last."""
+        names = [t for t in TRADES if t != you]
         while not all(agents[t].pending_approvals() for t in TRADES):
             await asyncio.sleep(0.02)
         for name in names:
@@ -375,17 +380,15 @@ async def play(story: str) -> dict[str, Any]:
             )
             rec.add("approved", to=name, person=TRADES[name])
         await asyncio.sleep(0.6)
-        item = agents["electrical"].pending_approvals()[0]
-        rec.add("your-turn", to="electrical", person=TRADES["electrical"])
+        item = agents[you].pending_approvals()[0]
+        rec.add("your-turn", to=you, person=TRADES[you])
         await asyncio.sleep(0.4)
         if story == "approve":
-            agents["electrical"].approve(item.approval_id, person=TRADES["electrical"])
-            rec.add("approved", to="electrical", person=TRADES["electrical"])
+            agents[you].approve(item.approval_id, person=TRADES[you])
+            rec.add("approved", to=you, person=TRADES[you])
         else:
-            agents["electrical"].reject(
-                item.approval_id, person=TRADES["electrical"], reason="margin too low"
-            )
-            rec.add("rejected", to="electrical", person=TRADES["electrical"])
+            agents[you].reject(item.approval_id, person=TRADES[you], reason="margin too low")
+            rec.add("rejected", to=you, person=TRADES[you])
 
     for name in TRADES:
         buys = [s for s, t in SUPPLIERS.items() if t == name]
@@ -451,8 +454,15 @@ async def play(story: str) -> dict[str, Any]:
 
 
 async def main() -> None:
-    stories = ("approve", "reject", "quiet", "revised", "canceled")
-    runs = dict(zip(stories, await asyncio.gather(*(play(s) for s in stories)), strict=True))
+    signed = [(story, you) for you in TRADES for story in ("approve", "reject")]
+    todo = [*signed, ("quiet", ""), ("revised", ""), ("canceled", "")]
+    runs = {}
+    for n in range(0, len(todo), 5):  # a few at a time, so the machine sets no pace
+        batch = todo[n : n + 5]
+        for (story, you), run in zip(
+            batch, await asyncio.gather(*(play(*run) for run in batch)), strict=True
+        ):
+            runs[f"{story}-{you}" if you else story] = run
     wires = {}
     for name, run in runs.items():
         messages = {}
@@ -473,13 +483,16 @@ async def main() -> None:
         wires[name] = messages
     sdk = version("taco-agent")
     events = {n: r["events"] for n, r in runs.items()}
-    (SITE / "static/data").mkdir(exist_ok=True)
+    folder = SITE / "static/data/job-wire"
+    folder.mkdir(parents=True, exist_ok=True)
     (SITE / "src/data/job-runs.json").write_text(
         json.dumps({"sdk": sdk, "runs": events}, separators=(",", ":")) + "\n"
     )
-    (SITE / "static/data/job-wire.json").write_text(
-        json.dumps({"sdk": sdk, "runs": wires}, separators=(",", ":")) + "\n"
-    )
+    for name in ("quiet", "revised", "canceled"):  # the runs where a message can be opened
+        messages = wires[name]
+        (folder / f"{name}.json").write_text(
+            json.dumps({"sdk": sdk, "messages": messages}, separators=(",", ":")) + "\n"
+        )
 
 
 if __name__ == "__main__":

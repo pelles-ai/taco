@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Run the code on the homepage and in the "Jobs across companies" guide.
+"""Run the code on the homepage, in SKILL.md and in the "Jobs across companies" guide.
 
 Every homepage snippet runs as its own file against two small agents. The two
-main blocks of the guide run after each other, the way the guide says. CI runs
+main blocks of the guide run after each other, the way the guide says, and the
+agent in SKILL.md has to give the three results that the file promises. CI runs
 this against the SDK in the repo, so an example that breaks fails the pull
 request. Run it from website/ with taco-agent[server,client] installed:
 
@@ -35,6 +36,7 @@ from taco import (
     make_artifact,
     make_data_part,
 )
+from taco.schemas import get_schema_model
 
 SITE = Path(__file__).resolve().parent.parent
 CHANGE = "change-order-analysis"
@@ -53,8 +55,8 @@ def snippets() -> dict[str, str]:
     return json.loads(found.stdout)
 
 
-def guide_blocks() -> list[str]:
-    text = (SITE / "docs/jobs-across-companies.md").read_text()
+def blocks(path: str) -> list[str]:
+    text = (SITE / path).read_text()
     return re.findall(r"```python\n(.*?)```", text, re.S)
 
 
@@ -125,9 +127,18 @@ def load(code: str) -> dict:
     return names
 
 
-async def ask(url: str) -> object:
+async def ask(url: str, data: dict | None = None) -> object:
     async with TacoClient(agent_url=url) as client:
-        return await asyncio.wait_for(client.send_message(CHANGE, {"drawing": "M-201"}), 20)
+        sent = client.send_message(CHANGE, data or {"drawing": "M-201"})
+        return await asyncio.wait_for(sent, 20)
+
+
+async def run_inside(code: str, names: dict) -> None:
+    """Code that the docs put inside an async function."""
+    compiled = compile(code, "docs", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True)
+    ran = eval(compiled, names)
+    if inspect.isawaitable(ran):
+        await ran
 
 
 async def main() -> None:
@@ -158,24 +169,40 @@ async def main() -> None:
         assert out.startswith("No total yet") and down in out, out
         print("ok    homepage: ask in rounds, and one that is down")
 
-        first, rounds = guide_blocks()[:2]
+        first, rounds = blocks("docs/jobs-across-companies.md")[:2]
         names = {"card": load(code["SERVE"])["card"], "change": {"drawing": "M-201"}}
         shown = io.StringIO()
         with contextlib.redirect_stdout(shown):
             for block in (at(first, mech, elec), rounds):
-                flags = ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
-                ran = eval(compile(block, "guide", "exec", flags, dont_inherit=True), names)
-                if inspect.isawaitable(ran):
-                    await ran
+                await run_inside(block, names)
         assert "mechanical" in shown.getvalue() and names["total"] == 174_200, shown.getvalue()
         await names["agent"].close()
         print("ok    guide: ask several, ask in rounds")
+
+        served, asking = blocks("static/SKILL.md")
+        skill = load(served)
+        async with serving(skill["agent"].app) as url:
+            task = await ask(url, {"projectId": "PRJ-1"})
+            assert task.status.state.value == "completed", task
+            price = extract_structured_data(task.artifacts[0].parts[0])
+            get_schema_model("change-order-v1").model_validate(price)
+            task = await ask(url, {"projectId": "PRJ-1", "firm": True})
+            assert task.status.state.value == "auth-required", task
+            task = await ask(url)
+            assert task.status.state.value == "failed", task
+            assert "projectId is required" in task.status.model_dump_json(), task
+        names = {"card": skill["card"], "TacoAgent": TacoAgent}
+        await run_inside(at(asking, mech, down), names)
+        assert len(names["result"].answers) == 1 and names["result"].missing_peers == [down]
+        await names["agent"].close()
+        print("ok    SKILL.md: the three checks, a missing input, and asking others")
 
     module = load(code["APPROVE"])
     async with serving(module["agent"].app) as url, TacoClient(agent_url=url) as client:
         task = await client.send_message(CHANGE, {"drawing": "M-201"})
         assert task.status.state.value == "auth-required" and not task.artifacts, task
-        module["sign_all"]("Priya Nair")
+        [waiting] = module["agent"].pending_approvals()
+        module["approve"](waiting.approval_id, "Priya Nair")
         while task.status.state.value != "completed":
             await asyncio.sleep(0.02)
             task = await client.get_task(task.id)

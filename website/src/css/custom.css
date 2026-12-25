@@ -251,7 +251,6 @@ h1, h2 {
   margin: 0 0 2rem;
 }
 
-.hero__install,
 .install__cmd {
   display: inline-flex;
   align-items: center;
@@ -266,20 +265,12 @@ h1, h2 {
   margin-bottom: 1.25rem;
 }
 
-.hero__install code,
 .install__cmd code {
   background: none;
   border: none;
   padding: 0;
   font-size: inherit;
   color: inherit;
-}
-
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
 }
 
 /* Title block */
@@ -292,10 +283,6 @@ h1, h2 {
   padding: 5rem 0;
   border-bottom: 1px solid var(--taco-line);
   scroll-margin-top: 70px;
-}
-
-.sheet--alt {
-  background: var(--taco-paper-2);
 }
 
 .sheet-head {
@@ -322,127 +309,8 @@ h1, h2 {
 }
 
 /* ============================================================
-   General notes
+   Wide tables
    ============================================================ */
-
-.notes {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 3rem;
-  border-top: 1px solid var(--taco-line-2);
-}
-
-.note {
-  display: grid;
-  grid-template-columns: 2.5rem 1fr;
-  gap: 0.75rem;
-  padding: 1.25rem 0;
-  border-bottom: 1px solid var(--taco-line);
-}
-
-.note__num {
-  font-family: var(--taco-font-mono);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--taco-gold-ink);
-  padding-top: 0.2rem;
-}
-
-.note__title {
-  font-family: var(--taco-font-display);
-  font-weight: 650;
-  font-stretch: 94%;
-  font-size: 1.05rem;
-  line-height: 1.3;
-  color: var(--taco-ink);
-  margin-bottom: 0.35rem;
-}
-
-.note__body {
-  font-size: 0.93rem;
-  line-height: 1.6;
-  color: var(--taco-ink-2);
-  margin: 0;
-}
-
-/* ============================================================
-   Stack: three protocols, three jobs
-   ============================================================ */
-
-.stack {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.stack-note {
-  padding-top: 1rem;
-  border-top: 4px solid transparent;
-}
-
-.stack-note--taco { border-top-color: var(--taco-gold); }
-.stack-note--a2a { border-top-color: var(--taco-blue); }
-.stack-note--mcp { border-top-color: var(--taco-ink-3); }
-
-.stack-note__title {
-  margin: 0 0 0.5rem;
-  font-size: 1.15rem;
-  font-weight: 650;
-  color: var(--taco-ink);
-}
-
-.stack-note__body {
-  margin: 0 0 0.4rem;
-  color: var(--taco-ink-2);
-  line-height: 1.6;
-  max-width: 60ch;
-}
-
-.stack-note a {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--taco-blue);
-  text-decoration: none;
-}
-
-.stack-note a:hover {
-  color: var(--taco-ink);
-  text-decoration: underline;
-}
-
-/* ============================================================
-   Vocabulary: pillars
-   ============================================================ */
-
-.pillars {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin-bottom: 3rem;
-}
-
-.pillar {
-  background: var(--taco-card);
-  border: 1px solid var(--taco-line);
-  border-top: 3px solid var(--taco-gold);
-  padding: 1.5rem 1.5rem 1.4rem;
-  display: flex;
-  flex-direction: column;
-}
-
-.pillar__body {
-  font-size: 0.93rem;
-  line-height: 1.6;
-  color: var(--taco-ink-2);
-  margin: 0 0 1rem;
-  flex: 1;
-}
 
 .standardization-table-wrap {
   overflow-x: auto;
@@ -554,21 +422,6 @@ h1, h2 {
    Quick start
    ============================================================ */
 
-.code-section .tabs {
-  font-family: var(--taco-font-display);
-  font-stretch: 94%;
-  font-weight: 600;
-}
-
-.code-section .tabs__item {
-  border-bottom-width: 2px;
-}
-
-.code-section .tabs__item--active {
-  border-bottom-color: var(--taco-gold);
-  color: var(--taco-ink);
-}
-
 .install {
   display: flex;
   flex-wrap: wrap;
@@ -613,156 +466,6 @@ h1, h2 {
 
 .install__cmd {
   margin-bottom: 0;
-}
-
-/* ============================================================
-   Status, entry points, call to action
-   ============================================================ */
-
-.status {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2rem;
-  padding-bottom: 3rem;
-  margin-bottom: 3rem;
-  border-bottom: 1px solid var(--taco-line-2);
-}
-
-.status__h {
-  margin: 0 0 0.75rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--taco-line-2);
-  font-size: 1.1rem;
-  font-weight: 650;
-  color: var(--taco-ink);
-}
-
-.status ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.status li {
-  position: relative;
-  padding: 0.45rem 0 0.45rem 1.1rem;
-  font-size: 0.93rem;
-  line-height: 1.55;
-  color: var(--taco-ink-2);
-}
-
-.status li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.95rem;
-  width: 6px;
-  height: 6px;
-  background: var(--taco-gold);
-}
-
-.status__col:nth-child(2) li::before {
-  background: transparent;
-  border: 1.5px solid var(--taco-gold-ink);
-}
-
-.status__col:nth-child(3) li::before {
-  background: var(--taco-ink-3);
-}
-
-.paths {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-  margin-bottom: 4rem;
-}
-
-.path {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  gap: 0.35rem;
-  padding: 1.25rem 1.25rem 1.1rem;
-  background: var(--taco-card);
-  border: 1px solid var(--taco-line);
-  color: inherit;
-  text-decoration: none;
-  transition: border-color 0.15s ease, transform 0.15s ease;
-}
-
-.path:hover {
-  border-color: var(--taco-gold);
-  color: inherit;
-  text-decoration: none;
-  transform: translateY(-2px);
-}
-
-.path__who {
-  font-size: 0.85rem;
-  color: var(--taco-ink-3);
-}
-
-.path__title {
-  font-family: var(--taco-font-display);
-  font-weight: 650;
-  font-stretch: 94%;
-  font-size: 1.05rem;
-  color: var(--taco-ink);
-}
-
-.path__body {
-  font-size: 0.88rem;
-  line-height: 1.55;
-  color: var(--taco-ink-2);
-}
-
-.cta {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) auto;
-  gap: 2rem;
-  align-items: center;
-  padding: 2.25rem 2.5rem;
-  background: var(--taco-navy);
-  border: 1.5px solid var(--taco-navy);
-  color: #eef1f6;
-}
-
-[data-theme='dark'] .cta {
-  background: var(--taco-card);
-  border-color: var(--taco-ink);
-}
-
-.cta__title {
-  font-size: clamp(1.5rem, 2.6vw, 2rem);
-  font-weight: 700;
-  font-stretch: 92%;
-  letter-spacing: -0.02em;
-  color: #fff;
-  margin: 0 0 0.5rem;
-}
-
-.cta__body {
-  margin: 0;
-  color: rgba(238, 241, 246, 0.75);
-  line-height: 1.6;
-  max-width: 56ch;
-}
-
-.cta__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: flex-end;
-}
-
-.cta .btn--ghost {
-  color: #eef1f6;
-  border-color: rgba(238, 241, 246, 0.35);
-}
-
-.cta .btn--ghost:hover {
-  color: #fff;
-  border-color: #fff;
-  background: rgba(255, 255, 255, 0.06);
 }
 
 /* ============================================================
@@ -832,6 +535,10 @@ h1, h2 {
 /* ============================================================
    Navbar version badge and announcement bar
    ============================================================ */
+
+.header-github-link svg {
+  display: block;
+}
 
 .navbar__version-badge {
   font-family: var(--taco-font-mono);
@@ -929,36 +636,6 @@ h1, h2 {
    Responsive
    ============================================================ */
 
-@media (max-width: 996px) {
-
-  .stack {
-    grid-template-columns: 1fr;
-    gap: 2rem;
-  }
-
-  .pillars {
-    grid-template-columns: 1fr;
-  }
-
-  .status {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-
-  .paths {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .cta {
-    grid-template-columns: 1fr;
-    padding: 2rem 1.75rem;
-  }
-
-  .cta__actions {
-    justify-content: flex-start;
-  }
-}
-
 @media (max-width: 768px) {
   .hero {
     padding: 3rem 0 3rem;
@@ -972,38 +649,17 @@ h1, h2 {
     padding: 3.5rem 0;
   }
 
-  .notes {
-    grid-template-columns: 1fr;
-  }
-
   .standardization-table-wrap {
     overflow-x: visible;
     border: none;
     background: transparent;
   }
-
-  .cta__title {
-    font-size: 1.5rem;
-  }
 }
 
 @media (max-width: 560px) {
 
-  .hero__install,
   .install__cmd {
     font-size: 0.82rem;
-  }
-
-  .hero__actions .btn {
-    flex: 1 1 100%;
-  }
-
-  .paths {
-    grid-template-columns: 1fr;
-  }
-
-  .cta__actions .btn {
-    flex: 1 1 100%;
   }
 }
 
@@ -1013,13 +669,8 @@ h1, h2 {
 
 @media (prefers-reduced-motion: reduce) {
   .btn,
-  .path,
   .copy-btn {
     transition: none;
-  }
-
-  .path:hover {
-    transform: none;
   }
 }
 
@@ -2023,33 +1674,44 @@ h1, h2 {
   margin: 1.25rem 0 2rem;
 }
 
-.sgraph__scroll {
-  overflow-x: auto;
-  border: 1px solid var(--taco-line-2);
+.sgraph__frame {
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--taco-ink);
   background: var(--taco-card);
-  background-image:
-    linear-gradient(var(--taco-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--taco-grid) 1px, transparent 1px);
-  background-size: 30px 30px;
 }
 
 .sgraph__svg {
   display: block;
   width: 100%;
-  min-width: 640px;
   height: auto;
+}
+
+.sgraph__svg.sgraph__svg--tall {
+  display: none;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+@media (max-width: 640px) {
+  .sgraph__svg.sgraph__svg--wide {
+    display: none;
+  }
+
+  .sgraph__svg.sgraph__svg--tall {
+    display: block;
+  }
 }
 
 .sgraph__box {
   fill: var(--taco-card);
   stroke: var(--taco-ink);
-  stroke-width: 1.25;
+  stroke-width: 2;
 }
 
 .sgraph__node:hover .sgraph__box,
 .sgraph__node:focus-visible .sgraph__box {
   stroke: var(--taco-gold);
-  stroke-width: 2;
+  stroke-width: 3.5;
 }
 
 .sgraph__node:focus-visible {
@@ -2064,15 +1726,15 @@ h1, h2 {
 }
 
 .sgraph__via {
-  font-family: var(--taco-font-mono);
-  font-size: 9.5px;
-  fill: var(--taco-gold-ink);
+  font-family: var(--taco-font-body);
+  font-size: 12px;
+  fill: var(--taco-ink-2);
 }
 
 .sgraph__edge {
   fill: none;
   stroke: var(--taco-ink-3);
-  stroke-width: 1.4;
+  stroke-width: 1.8;
 }
 
 .sgraph__edge--source {
@@ -2084,11 +1746,9 @@ h1, h2 {
 }
 
 .sgraph__source {
-  font-family: var(--taco-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  fill: var(--taco-ink-3);
+  font-family: var(--taco-font-body);
+  font-size: 13px;
+  fill: var(--taco-ink-2);
 }
 
 .sgraph__caption {

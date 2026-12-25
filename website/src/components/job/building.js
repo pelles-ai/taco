@@ -41,12 +41,15 @@ const ease = (v) => 1 - (1 - clamp(v)) ** 3;
 /** Where each trade's label points. */
 const ANCHORS = {
   mechanical: [4, ROOF + 3, 1.4],
-  structural: [8.4, ROOF - 0.5, -0.6],
-  electrical: [RISER[0], L2 + 2.4, RISER[1]],
+  structural: [6.2, ROOF - 0.4, -2.2],
+  electrical: [RISER[0], ROOF + 0.25, RISER[1]],
   'fire-protection': [-1.4, CEILING - 0.4, 4],
   architectural: [7.4, CEILING - 0.9, 1.6],
   plumbing: [-1.2, L1 - 0.2, 5],
 };
+
+/** With labels outside the building, this one is reached from the right. */
+const SPRINKLER_AT_THE_EDGE = [6, CEILING - 0.4, 4.3];
 
 /** How one trade's work reaches the next: request kind -> path through the building. */
 const RIPPLES = {
@@ -415,6 +418,20 @@ export function createBuilding(canvas, {onLabels, still = false}) {
   }
 
   const projected = new Vector3();
+  const onScreen = (point) => {
+    projected.set(...point).project(camera);
+    return [((projected.x + 1) / 2) * size[0], ((1 - projected.y) / 2) * size[1]];
+  };
+
+  /** The outline of the building at rest, so that labels can stand clear of it. */
+  function outline() {
+    aim(0);
+    const corners = [-X, X].flatMap((x) => [-Z, Z].flatMap((z) => [L1 - 0.4, ROOF].map((y) => onScreen([x, y, z]))));
+    const xs = corners.map((c) => c[0]);
+    const ys = corners.map((c) => c[1]);
+    return {left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys)};
+  }
+
   function update(t, state, yaw = 0) {
     aim(yaw);
     const cloudGrows = ease(t / 0.7);
@@ -446,11 +463,8 @@ export function createBuilding(canvas, {onLabels, still = false}) {
     renderer.render(scene, camera);
     if (onLabels) {
       const spots = {};
-      for (const [id, anchor] of Object.entries(ANCHORS)) {
-        projected.set(...anchor).project(camera);
-        spots[id] = [((projected.x + 1) / 2) * size[0], ((1 - projected.y) / 2) * size[1]];
-      }
-      onLabels(spots);
+      for (const [id, anchor] of Object.entries(ANCHORS)) spots[id] = onScreen(anchor);
+      onLabels(spots, onScreen(SPRINKLER_AT_THE_EDGE), outline);
     }
   }
 

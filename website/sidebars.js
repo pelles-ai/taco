@@ -7,7 +7,7 @@ const sidebars = {
       type: 'category',
       label: 'Overview',
       collapsed: false,
-      items: ['why-taco', 'intro', 'scope'],
+      items: ['why-taco', 'for-contractors', 'intro', 'scope'],
     },
     {
       type: 'category',
