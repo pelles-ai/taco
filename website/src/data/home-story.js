@@ -18,7 +18,7 @@ export const STEPS = [
   },
   {
     title: 'Those answers change things too.',
-    text: 'The new feeder heats the electrical room, and the ceiling has to open.',
+    text: 'The new feeder heats the electrical room, so mechanical raises its price. And the ceiling has to open.',
     total: 206800,
     who: '5 companies',
   },

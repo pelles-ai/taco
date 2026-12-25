@@ -6,6 +6,7 @@ import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 
 import AgentPrompt from '@site/src/components/AgentPrompt';
+import Lesson from '@site/src/components/dusk/Lesson';
 import Stage, {StepPrices} from '@site/src/components/dusk/Stage';
 import {PRICES, STEPS} from '@site/src/data/home-story';
 import questions from '@site/src/data/questions';
@@ -28,6 +29,9 @@ function Hero() {
           See how a job runs
         </a>
       </div>
+      <p className="opening__new">
+        New to A2A, MCP or swarms? <a href="#learn">Start here</a>
+      </p>
     </header>
   );
 }
@@ -58,11 +62,12 @@ function Point() {
         It was {money(STEPS.at(-1).total)}.
       </Heading>
       <p>
-        One change reaches companies nobody thought to call. When the agents can ask each other, the whole price turns up
-        before you agree to it.
+        One change reaches companies nobody thought to call. When the agents can ask each other, the whole price can
+        turn up before you agree to it.
       </p>
       <p className="told__note">
-        A recorded run of nine scripted agents. The prices are made up and no AI model is involved.{' '}
+        A recorded run of nine scripted agents: a general contractor, six trades and two suppliers. The prices are made up
+        and no AI model is involved.{' '}
         <Link to="/how-it-works">See every price and message</Link>
       </p>
     </section>
@@ -114,6 +119,10 @@ function Control({answer, onAnswer}) {
           )}
         </div>
       </div>
+      <p className="told__note">
+        While you decide, the task waits in a state A2A calls <code>auth-required</code>. The TACO SDK lets no message from
+        another agent release it.
+      </p>
     </section>
   );
 }
@@ -181,6 +190,7 @@ export default function Home() {
       <main>
         <Job />
         <Point />
+        <Lesson />
         <Control answer={answer} onAnswer={setAnswer} />
         <Start />
       </main>
