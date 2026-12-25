@@ -2,10 +2,7 @@
  * The recorded change-order job, as pure functions of time.
  *
  * src/data/job-runs.json holds the runs made by scripts/record-job.py with the
- * released SDK: one approved and one refused for each trade, and three that go
- * wrong. Everything on screen (the building, the round sheet,
- * the running total) is worked out from the events up to a moment, so playing,
- * scrubbing and jumping all show the same thing.
+ * released SDK: one where every price is approved and three that go wrong.
  */
 
 import recorded from '@site/src/data/job-runs.json';
@@ -23,18 +20,6 @@ export const TRADES = [
 ];
 export const SUPPLIERS = {'air-unit-supplier': 'mechanical', 'switchgear-supplier': 'electrical'};
 
-export const NAMES = {
-  contractor: 'General contractor',
-  mechanical: 'Mechanical',
-  electrical: 'Electrical',
-  structural: 'Structural',
-  'fire-protection': 'Fire protection',
-  architectural: 'Architectural',
-  plumbing: 'Plumbing',
-  'air-unit-supplier': 'Air unit supplier',
-  'switchgear-supplier': 'Switchgear supplier',
-};
-
 const KINDS = {
   'circuit-load': (n) => `${n.amount} A more power`,
   'steel-load': (n) => `${n.amount.toLocaleString('en-US')} lb more weight`,
@@ -45,68 +30,9 @@ const KINDS = {
   'floor-cores': (n) => `${n.amount} holes in the slab`,
 };
 
-export const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 export const needText = (n) => (KINDS[n.kind] ? KINDS[n.kind](n) : n.kind);
 export const eventTime = (run, type) => run.find((e) => e.type === type)?.t ?? null;
 export const duration = (run) => run[run.length - 1].t;
-
-const list = (names) =>
-  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-
-/**
- * What the agent of trade ``you`` is doing at time ``t``, told to its owner.
- * ``step`` changes when the sentence does.
- */
-export function yourAgent(run, you, t) {
-  let step = 'idle';
-  let text = 'It is on the job, and nobody needs it yet.';
-  let asked = 0;
-  const known = new Set();
-  const firm = new Set();
-  /** Only what has not been said before. */
-  const fresh = (words) => list([...new Set(words)].filter((w) => !known.has(w) && known.add(w)));
-  for (const e of run) {
-    if (e.t > t) break;
-    if (e.type === 'ask' && e.by === you) {
-      step = 'supplier';
-      text = 'It asks its own supplier for a price. The contractor never sees who that is.';
-    }
-    if (e.type === 'settled' && step !== 'idle') {
-      step = 'settled';
-      text = 'Nothing is left to ask, so the contractor asks everyone for a firm price.';
-    }
-    if (e.type === 'bound') {
-      step = e.complete ? 'done' : 'refused';
-      text = e.complete
-        ? `You approved. All six prices are firm: ${money(e.cost)}, each with the name of the person who approved it.`
-        : 'You didn’t approve, so there is no firm price from you and no firm total.';
-    }
-    if (e.to !== you) continue;
-    if (e.type === 'ask' && e.firm) firm.add(e.id);
-    if (e.type === 'ask' && !e.firm) {
-      asked += 1;
-      const needs = fresh(e.needs.map(needText));
-      step = `asked-${asked}`;
-      text = needs
-        ? `${asked > 1 ? 'It is asked again, because the job now also has' : 'It is asked to price'} ${needs}.`
-        : 'It is asked first: what does the larger rooftop unit take?';
-    }
-    if (e.type === 'answer' && !firm.has(e.id)) {
-      const next = fresh(e.needs.map((n) => NAMES[n.trade].toLowerCase()));
-      step = `answered-${asked}`;
-      text = `It answers ${money(e.cost)}${next ? `, and says this also touches ${next}` : ''}.`;
-    }
-    if (e.type === 'approved') {
-      step = 'approved';
-      text = 'You approved, so your price goes out as a firm offer with your name on it.';
-    }
-    if (e.type === 'waiting') {
-      step = 'waiting';
-      text = `Your firm price of ${money(e.cost)} is ready. It doesn’t go out until you approve it.`;
-    }
-  }
-  return {step, text};
-}
 
 /**
  * The run as rounds: who was asked, why, and what came back. Rounds priced from
@@ -157,7 +83,6 @@ export function stateAt(run, t) {
     settled: null,
     bound: null,
     canceled: null,
-    yourTurn: false,
     log: [],
     parts: {}, // work id -> moment it was priced
     asks: {}, // open requests by id
@@ -198,16 +123,7 @@ export function stateAt(run, t) {
         break;
       case 'approved':
         Object.assign(a, {state: 'approved', since: e.t, person: e.person});
-        s.yourTurn = false;
         s.log.push(e);
-        break;
-      case 'rejected':
-        Object.assign(a, {state: 'rejected', since: e.t, person: e.person});
-        s.yourTurn = false;
-        s.log.push(e);
-        break;
-      case 'your-turn':
-        s.yourTurn = true;
         break;
       case 'stopped':
         delete s.asks[e.id];

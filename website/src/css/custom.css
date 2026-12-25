@@ -1,8 +1,8 @@
 /* ============================================================
-   TACO design system: every trade has its color
-   On a coordination drawing each trade is drawn in its own color, so
-   you can see whose work is whose. The site does the same. Color says
-   who; everything else is black on white, in one typeface.
+   TACO design system: the job site at dusk
+   Deep blue evening, warm work lights. The lamp color marks what is lit:
+   the thing to do next, and the price that just changed. Everything else
+   is ink on paper, in one typeface.
    ============================================================ */
 
 /* ---------- Self-hosted fonts ---------- */
@@ -12,49 +12,38 @@
 /* ---------- Tokens ---------- */
 
 :root {
-  /* One color for each trade, as on a coordination drawing. Black text is
-     readable on all of them. */
-  --mechanical: #5b9dff;
-  --electrical: #ffcb1f;
-  --structural: #b9bfc4;
-  --fire-protection: #ff5c47;
-  --architectural: #f79ac3;
-  --plumbing: #3cc47c;
-  /* The homepage sets this to the visitor's trade. */
-  --trade: var(--electrical);
-
   /* Brand */
-  --taco-navy: #000000; /* text on yellow */
-  --taco-gold: #ffcb1f;
-  --taco-gold-hover: #ffd854;
-  --taco-gold-ink: #7a5600; /* yellow usable as text on light grounds */
-  --taco-gold-dim: rgba(255, 203, 31, 0.2);
-  --taco-blue: #1a55c4;
-  --taco-blue-dim: rgba(26, 85, 196, 0.1);
+  --taco-navy: #14181f; /* text on the lamp color */
+  --taco-gold: #ffbf73;
+  --taco-gold-hover: #ffd19a;
+  --taco-gold-ink: #8a4b00; /* the lamp color as text on light grounds */
+  --taco-gold-dim: rgba(255, 176, 84, 0.22);
+  --taco-blue: #1f56b8;
+  --taco-blue-dim: rgba(31, 86, 184, 0.1);
 
   /* Ink and paper (light) */
-  --taco-ink: #000000;
-  --taco-ink-2: #3d3d3d;
-  --taco-ink-3: #696969;
+  --taco-ink: #14181f;
+  --taco-ink-2: #414954;
+  --taco-ink-3: #626b77;
   --taco-paper: #ffffff;
-  --taco-paper-2: #f3f3f3;
+  --taco-paper-2: #f2f4f6;
   --taco-card: #ffffff;
-  --taco-line: #dedede;
-  --taco-line-2: #b8b8b8;
+  --taco-line: #dde1e6;
+  --taco-line-2: #b5bcc5;
 
   /* Type */
-  --taco-font-display: 'Special Gothic', 'Helvetica Neue', Arial, sans-serif;
-  --taco-font-body: 'Special Gothic', 'Helvetica Neue', Arial, sans-serif;
+  --taco-font-display: 'Mona Sans', 'Helvetica Neue', Arial, sans-serif;
+  --taco-font-body: 'Mona Sans', 'Helvetica Neue', Arial, sans-serif;
   --taco-font-mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
 
   /* Docusaurus */
-  --ifm-color-primary: #000000;
-  --ifm-color-primary-dark: #000000;
-  --ifm-color-primary-darker: #000000;
-  --ifm-color-primary-darkest: #000000;
-  --ifm-color-primary-light: #1f1f1f;
-  --ifm-color-primary-lighter: #2b2b2b;
-  --ifm-color-primary-lightest: #474747;
+  --ifm-color-primary: #14181f;
+  --ifm-color-primary-dark: #0f1217;
+  --ifm-color-primary-darker: #0b0e12;
+  --ifm-color-primary-darkest: #07090c;
+  --ifm-color-primary-light: #262d38;
+  --ifm-color-primary-lighter: #333c4a;
+  --ifm-color-primary-lightest: #4a5566;
   --ifm-background-color: var(--taco-paper);
   --ifm-background-surface-color: var(--taco-card);
   --ifm-font-color-base: var(--taco-ink);
@@ -68,65 +57,45 @@
   --ifm-link-hover-color: var(--taco-ink);
   --ifm-navbar-background-color: var(--taco-paper);
   --ifm-toc-border-color: var(--taco-line);
-  --docusaurus-highlighted-code-line-bg: rgba(255, 203, 31, 0.2);
+  --docusaurus-highlighted-code-line-bg: rgba(255, 176, 84, 0.24);
 }
 
-[data-theme='dark'] {
-  --taco-gold-ink: #ffcb1f;
-  --taco-gold-dim: rgba(255, 203, 31, 0.14);
-  --taco-blue: #8ab6ff;
-  --taco-blue-dim: rgba(138, 182, 255, 0.14);
+html[data-theme='dark'] {
+  --taco-gold-ink: #ffbf73;
+  --taco-gold-dim: rgba(255, 191, 115, 0.15);
+  --taco-blue: #9cc0ff;
+  --taco-blue-dim: rgba(156, 192, 255, 0.14);
 
-  --taco-ink: #ffffff;
-  --taco-ink-2: #cfcfcf;
-  --taco-ink-3: #999999;
-  --taco-paper: #141414;
-  --taco-paper-2: #1f1f1f;
-  --taco-card: #1a1a1a;
-  --taco-line: #363636;
-  --taco-line-2: #555555;
+  --taco-ink: #f3f0ea;
+  --taco-ink-2: #cfd2d6;
+  --taco-ink-3: #9aa4b1;
+  --taco-paper: #0e141d;
+  --taco-paper-2: #18212d;
+  --taco-card: #131b26;
+  --taco-line: #2a3544;
+  --taco-line-2: #48566a;
 
-  --ifm-color-primary: #ffcb1f;
-  --ifm-color-primary-dark: #f5bd00;
-  --ifm-color-primary-darker: #e8b300;
-  --ifm-color-primary-darkest: #bf9300;
-  --ifm-color-primary-light: #ffd447;
-  --ifm-color-primary-lighter: #ffd854;
-  --ifm-color-primary-lightest: #ffe385;
+  --ifm-color-primary: #ffbf73;
+  --ifm-color-primary-dark: #ffb052;
+  --ifm-color-primary-darker: #ffa842;
+  --ifm-color-primary-darkest: #f59015;
+  --ifm-color-primary-light: #ffce94;
+  --ifm-color-primary-lighter: #ffd6a4;
+  --ifm-color-primary-lightest: #ffecd6;
   --ifm-background-color: var(--taco-paper);
   --ifm-background-surface-color: var(--taco-paper-2);
   --ifm-font-color-base: var(--taco-ink);
   --ifm-link-color: var(--taco-blue);
   --ifm-link-hover-color: var(--taco-ink);
   --ifm-navbar-background-color: var(--taco-paper);
-  --docusaurus-highlighted-code-line-bg: rgba(255, 203, 31, 0.16);
-}
-
-html[data-trade='mechanical'] {
-  --trade: var(--mechanical);
-}
-
-html[data-trade='structural'] {
-  --trade: var(--structural);
-}
-
-html[data-trade='fire-protection'] {
-  --trade: var(--fire-protection);
-}
-
-html[data-trade='architectural'] {
-  --trade: var(--architectural);
-}
-
-html[data-trade='plumbing'] {
-  --trade: var(--plumbing);
+  --docusaurus-highlighted-code-line-bg: rgba(255, 191, 115, 0.16);
 }
 
 /* ---------- Global typography ---------- */
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--taco-font-display);
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -140,8 +109,8 @@ h1, h2 {
 
 .navbar__title {
   font-family: var(--taco-font-display);
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 /* ---------- Buttons ---------- */
@@ -153,7 +122,7 @@ h1, h2 {
   gap: 0.5rem;
   min-height: 44px;
   padding: 0.65rem 1.4rem;
-  border-radius: 3px;
+  border-radius: 999px;
   font-family: var(--taco-font-body);
   font-size: 0.95rem;
   font-weight: 600;
@@ -185,6 +154,16 @@ h1, h2 {
   color: var(--taco-navy);
 }
 
+.btn--soft {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.btn--soft:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
 .btn--ghost {
   background: transparent;
   color: var(--taco-ink);
@@ -209,7 +188,7 @@ h1, h2 {
   color: var(--taco-navy);
   border: none;
   font-weight: 700;
-  border-radius: 3px;
+  border-radius: 999px;
 }
 
 .button--accent:hover {
@@ -223,7 +202,7 @@ h1, h2 {
   gap: 0.6rem;
   background: var(--taco-card);
   border: 1px solid var(--taco-line-2);
-  border-radius: 3px;
+  border-radius: 8px;
   padding: 0.25rem 0.25rem 0.25rem 0.9rem;
   font-family: var(--taco-font-mono);
   font-size: 0.92rem;
@@ -361,7 +340,7 @@ h1, h2 {
 .install__tabs {
   display: inline-flex;
   border: 1px solid var(--taco-line-2);
-  border-radius: 3px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -407,7 +386,7 @@ h1, h2 {
   padding: 0.6rem;
   min-width: 40px;
   min-height: 40px;
-  border-radius: 3px;
+  border-radius: 8px;
   color: var(--taco-ink-3);
   transition: color 0.15s ease, background 0.15s ease;
   display: inline-flex;
@@ -453,13 +432,14 @@ h1, h2 {
 
 .menu__link--active:not(.menu__link--sublist),
 .menu__link--active:not(.menu__link--sublist):hover {
-  background: var(--taco-gold);
-  color: #000000;
+  background: var(--taco-gold-dim);
+  color: var(--taco-ink);
+  font-weight: 600;
 }
 
 .theme-admonition.theme-admonition {
   border: 0;
-  border-radius: 0;
+  border-radius: 12px;
   box-shadow: none;
   background: var(--taco-paper-2);
   color: var(--taco-ink);
@@ -593,7 +573,7 @@ h1, h2 {
 .page-feedback__buttons {
   display: inline-flex;
   border: 1px solid var(--taco-line-2);
-  border-radius: 3px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -636,7 +616,7 @@ h1, h2 {
    ============================================================ */
 
 .navbar__search-input {
-  border-radius: 3px;
+  border-radius: 8px;
   background-color: var(--taco-card);
   border: 1px solid var(--taco-line-2);
   font-family: var(--taco-font-body);
@@ -793,7 +773,7 @@ h1, h2 {
   display: flex;
   align-items: center;
   border: 1px solid var(--taco-line-2);
-  border-radius: 3px;
+  border-radius: 8px;
   background: var(--taco-card);
 }
 
@@ -841,7 +821,7 @@ h1, h2 {
 .glossary__tabs {
   display: inline-flex;
   border: 1px solid var(--taco-line-2);
-  border-radius: 3px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -1379,7 +1359,7 @@ h1, h2 {
   width: 100%;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--taco-line-2);
-  border-radius: 3px;
+  border-radius: 8px;
   background: var(--taco-card);
   color: var(--taco-ink);
   font-family: var(--taco-font-body);
@@ -1637,21 +1617,22 @@ h1, h2 {
 
 .page-hero {
   padding: 3.5rem 0 2.75rem;
-  --taco-ink: #000000;
-  --taco-ink-2: #000000;
-  background: var(--trade);
-  color: #000000;
+  --taco-ink: #f3f0ea;
+  --taco-ink-2: #dcd9d4;
+  /* The evening sky from the homepage */
+  background: linear-gradient(#17223a, #3c4a68 58%, #a86f58 135%);
+  color: #f3f0ea;
+}
+
+.page-hero code {
+  border-color: transparent;
+  background: rgba(8, 11, 17, 0.45);
+  color: inherit;
 }
 
 .page-hero a {
   color: inherit;
   text-decoration: underline;
-}
-
-.page-hero code {
-  border: 0;
-  background: rgba(255, 255, 255, 0.55);
-  color: inherit;
 }
 
 .page-hero__title {
@@ -1683,7 +1664,7 @@ h1, h2 {
   --cf-skip: var(--taco-ink-3);
 }
 
-[data-theme='dark'] {
+html[data-theme='dark'] {
   --cf-pass: #4ade80;
   --cf-fail: #fb923c;
   --cf-warn: #eab308;
@@ -2291,11 +2272,11 @@ h1, h2 {
    ============================================================ */
 
 .footer {
-  --ifm-footer-background-color: var(--trade);
-  --ifm-footer-color: #000000;
-  --ifm-footer-link-color: #000000;
-  --ifm-footer-link-hover-color: #000000;
-  --ifm-footer-title-color: #000000;
+  --ifm-footer-background-color: #080b11;
+  --ifm-footer-color: #a9b1bc;
+  --ifm-footer-link-color: #d9dbde;
+  --ifm-footer-link-hover-color: #ffffff;
+  --ifm-footer-title-color: #ffffff;
 }
 
 .footer .footer__copyright {
