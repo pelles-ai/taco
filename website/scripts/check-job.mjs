@@ -90,6 +90,28 @@ assert.equal(STEPS.at(-1).total, last.bound.cost);
 assert.ok(SAID[1].text.includes(dollars(PRICES.mechanical[1])));
 assert.ok(SAID[2].text.includes(dollars(PRICES.electrical[2])));
 
+// The lesson: the lines of the message are the recorded ones, and so is the route.
+const {ASKED, MESSAGE, REPLIED, ROUTE} = await import(
+  `data:text/javascript,${encodeURIComponent(read('../src/data/lesson.js'))}`
+);
+const question = RUNS[MESSAGE.run].find((e) => e.type === 'ask' && e.id === MESSAGE.id);
+assert.deepEqual([question.by, question.to], ['contractor', 'electrical']);
+const message = wires[MESSAGE.run].messages[MESSAGE.id];
+const TACO_JOB = /https:\/\/[^ ]+\/v\d+/;
+for (const {at, value} of [...ASKED, ...REPLIED]) {
+  // The extension's address has dots of its own, so it is kept in one piece.
+  const [address] = at.match(TACO_JOB) || [];
+  const path = at.replace(address, '@').split('.').map((key) => (key === '@' ? address : key));
+  const found = path.reduce((o, key) => o?.[key], message);
+  assert.deepEqual(found, value, `the message does not say this at ${at}`);
+}
+const questions = run.filter((e) => e.type === 'ask' && !e.firm);
+assert.deepEqual(ROUTE.map(([, from, to]) => [from, to]), questions.map((e) => [e.by, e.to]), 'the route');
+for (const [round, from, to] of ROUTE) {
+  if (from === 'contractor') assert.ok(normal[round - 1].cells[to], `${to} is asked in round ${round}`);
+}
+assert.equal(new Set(ROUTE.flatMap(([, from, to]) => [from, to])).size, 9, 'nine agents');
+
 assert.equal(end('quiet').agents.plumbing.state, 'late');
 assert.equal(end('quiet').settled.complete, false);
 

@@ -116,6 +116,7 @@ html[data-page='home'] .navbar__inner :is(.navbar__toggle, .clean-btn) {
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, rgba(9, 13, 20, 0.42), rgba(9, 13, 20, 0.24) 34%, transparent 56%);
+  transition: background-color 0.6s ease;
 }
 
 /* Beside a step the words need more night behind them than on the first screen. */
@@ -124,6 +125,10 @@ html[data-page='home'] .navbar__inner :is(.navbar__toggle, .clean-btn) {
   background: linear-gradient(90deg, rgba(9, 13, 20, 0.7), rgba(9, 13, 20, 0.45) 34%, transparent 58%);
   opacity: 0;
   transition: opacity 0.6s ease;
+}
+
+.stage--reading .stage__shade {
+  background: rgba(9, 13, 20, 0.86);
 }
 
 .stage--story .stage__shade::after {
@@ -342,7 +347,7 @@ html[data-story='on'] .story [data-on] .story__words {
   align-items: flex-start;
   justify-content: center;
   min-height: 112vh;
-  padding-inline: var(--edge);
+  padding: 4rem var(--edge);
 }
 
 .told > * {
@@ -431,6 +436,396 @@ html[data-story='on'] .story [data-on] .story__words {
 }
 
 .offer .btn--soft:hover {
+  background: #d1ccc2;
+}
+
+/* ---------- The lesson: who decides what, in one color each ---------- */
+
+.home {
+  --mcp: #f5adba;
+  --a2a: #9ccbff;
+  --taco: #ffbf73;
+}
+
+.by--mcp {
+  --by: var(--mcp);
+}
+
+.by--a2a {
+  --by: var(--a2a);
+}
+
+.by--taco {
+  --by: var(--taco);
+}
+
+.by--job {
+  --by: #d5d8dd;
+}
+
+.by {
+  color: var(--by);
+}
+
+.home .told > p + p {
+  margin-top: 1.1rem;
+}
+
+.home code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--taco-font-mono);
+  font-size: 0.92em;
+}
+
+.home .opening__new {
+  margin-top: 1.4rem;
+  color: var(--sky-ink-2);
+  font-size: 1.05rem;
+}
+
+.opening__new a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.opening__new a:hover {
+  color: var(--taco-gold);
+}
+
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wire {
+  color: var(--a2a);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.wire.wire--tool {
+  color: var(--mcp);
+}
+
+/* The questions of a round appear together, one round after the other. */
+.wire.wire--on {
+  opacity: 1;
+  transition-delay: calc(var(--round, 0) * 0.55s);
+}
+
+.wire path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-opacity: 0.6;
+}
+
+.wire .wire__word {
+  stroke-width: 4;
+  stroke-opacity: 1;
+  stroke-linecap: round;
+  stroke-dasharray: 5 95;
+  animation: wire 2.6s linear infinite;
+}
+
+.wire:not(.wire--on) .wire__word {
+  animation: none;
+}
+
+@keyframes wire {
+  from {
+    stroke-dashoffset: 5;
+  }
+  to {
+    stroke-dashoffset: -95;
+  }
+}
+
+.home .mark.mark--agent p {
+  padding-block: 0.45rem 0.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.mark small {
+  display: block;
+  color: var(--a2a);
+  font-size: 0.85rem;
+}
+
+.tool {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #14181f;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.tool.tool--on {
+  opacity: 1;
+}
+
+.home .tool p {
+  position: absolute;
+  padding: 0.42rem 0.8rem 0.5rem;
+  border-radius: 9px;
+  background: var(--mcp);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.asks {
+  margin: 1.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.asks li {
+  color: var(--sky-ink-2);
+  font-size: 1.12rem;
+  line-height: 1.45;
+}
+
+.asks li + li {
+  margin-top: 0.95rem;
+}
+
+.asks b {
+  color: var(--sky-ink);
+  font-weight: 600;
+}
+
+.asks code {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--a2a);
+}
+
+/* Without the script nothing dims the picture, so the long reading brings its own night. */
+html:not([data-story]) .told--wide {
+  background: rgba(9, 13, 20, 0.9);
+}
+
+.told--wide > * {
+  max-width: none;
+}
+
+.told--wide > p {
+  max-width: 47rem;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 2rem;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1rem;
+}
+
+.key b {
+  color: var(--by);
+  font-weight: 600;
+}
+
+.message {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem clamp(2rem, 5vw, 5.5rem);
+  width: 100%;
+  max-width: 82rem;
+  margin-top: 2.2rem;
+}
+
+.home .message h3 {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.lines {
+  margin: 0.9rem 0 0;
+}
+
+.lines__one {
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 3px solid var(--by);
+}
+
+.lines__one + .lines__one {
+  margin-top: 0.85rem;
+}
+
+.lines dt {
+  color: var(--by);
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.lines dd {
+  margin: 0.1rem 0 0;
+  color: var(--sky-ink);
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
+.lines strong {
+  font-weight: 600;
+}
+
+.whole {
+  width: 100%;
+  max-width: 82rem;
+  margin: 1.8rem 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--sky-ink);
+}
+
+.whole summary {
+  width: fit-content;
+  font-size: 1.1rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.whole summary:hover {
+  color: var(--taco-gold);
+}
+
+.whole pre {
+  max-height: 60vh;
+  margin: 1rem 0 0;
+  overflow: auto;
+  border-radius: 14px;
+  background: #131b26;
+  color: var(--sky-ink-2);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.recap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 3rem clamp(2.5rem, 7vw, 8rem);
+  width: 100%;
+  max-width: 82rem;
+}
+
+.home .recap > div > h2 + p {
+  margin-top: 1.5rem;
+  font-size: clamp(1.25rem, 1.75vw, 1.6rem);
+  line-height: 1.45;
+}
+
+.recap b {
+  font-weight: 600;
+}
+
+.home .recap .recap__more {
+  margin-top: 1.5rem;
+  color: var(--sky-ink-2);
+  font-size: 1.1rem;
+  line-height: 1.55;
+}
+
+/* The same paper as the offer that follows: something to decide on. */
+.quiz {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.6rem 1.75rem 1.75rem;
+  border-radius: 18px;
+  background: #f3f0ea;
+  color: #14181f;
+}
+
+.home .quiz__count {
+  color: #4a525d;
+  font-size: 1rem;
+}
+
+.home .quiz__q {
+  margin-top: 0.5rem;
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.quiz__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  margin-top: 1.25rem;
+}
+
+.quiz__choices button {
+  min-height: 52px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #dedad2;
+  color: #14181f;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quiz__choices button:hover {
+  background: #d1ccc2;
+}
+
+.quiz__choices button[data-is] {
+  cursor: default;
+}
+
+.quiz__choices button[data-is='right'] {
+  background: #14181f;
+  color: #f3f0ea;
+}
+
+.quiz__choices button[data-is='wrong'] {
+  border-color: #a63c22;
+  background: none;
+  color: #a63c22;
+}
+
+.quiz__choices button[data-is='other'] {
+  background: #e8e4dc;
+  color: #5c636d;
+}
+
+.home .quiz__why:not(:empty) {
+  margin-top: 1rem;
+  font-size: 1.08rem;
+  line-height: 1.45;
+}
+
+.home .quiz .btn {
+  min-height: 46px;
+  margin-top: 1.1rem;
+  background: #dedad2;
+  color: #14181f;
+}
+
+.home .quiz .btn:hover {
   background: #d1ccc2;
 }
 
@@ -594,6 +989,11 @@ html[data-page='home'] .footer {
   z-index: 2;
 }
 
+/* Beside the scene, the lesson's longer text keeps clear of the building. */
+.told:not(.told--wide) > * {
+  max-width: min(36vw, 36rem);
+}
+
 /* ---------- Phones: the scene on top, the words under it ---------- */
 
 @media (max-width: 1240px) {
@@ -706,8 +1106,47 @@ html[data-page='home'] .footer {
     background: linear-gradient(transparent 52svh, var(--night) 52svh);
   }
 
-  .told > * {
+  .told:not(.told--wide) > * {
     max-width: none;
+  }
+
+  .home .told > p:not(.told__note) {
+    font-size: 1.12rem;
+  }
+
+  .asks li {
+    font-size: 1.08rem;
+  }
+
+  /* Long reading needs no scene above it. */
+  .told.told--wide {
+    padding-top: 5rem;
+    padding-bottom: 5rem;
+    background: var(--night);
+  }
+
+  .message,
+  .recap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home .mark.mark--agent p,
+  .home .mark.mark--agent::before {
+    opacity: 1;
+  }
+
+  .home .mark.mark--agent p,
+  .home .tool p {
+    font-size: 0.8rem;
+  }
+
+  .mark small {
+    font-size: 0.7rem;
+  }
+
+  /* Nine names do not fit here. */
+  .home .mark--agent:not(.mark--fresh) small {
+    display: none;
   }
 
   .tally {
@@ -740,13 +1179,29 @@ html[data-page='home'] .footer {
   }
 }
 
+@media (max-width: 700px) {
+  .home .mark.mark--extra p,
+  .home .mark.mark--extra::before {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stage__canvas,
+  .stage__shade,
   .stage__shade::after,
+  .wire.wire--on,
+  .wire,
+  .tool,
   .mark,
   .say,
   .tally,
   html[data-story='on'] .story__words {
     transition: none;
+  }
+
+  .wire .wire__word {
+    animation: none;
+    stroke-dashoffset: -45;
   }
 }

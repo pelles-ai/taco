@@ -23,6 +23,12 @@ const LIT = [
   TRADES,
   TRADES,
   TRADES,
+  // The lesson: one agent, its tools, a second agent, their message, all nine, the recap.
+  ['electrical'],
+  ['electrical'],
+  ['electrical'],
+  ['electrical'],
+  TRADES,
   TRADES,
   ['mechanical'],
 ];
@@ -31,7 +37,7 @@ const LIT_APPROVED = ['mechanical', 'electrical'];
 const DECIDE = LIT.length - 1;
 
 /** How bright the work lights are at each stop. */
-const WORK = [0.75, 0.28, 0.38, 0.48, 0.58, 1, 1, 1, 0.06];
+const WORK = [0.75, 0.28, 0.38, 0.48, 0.58, 1, 1, 1, 0.16, 0.1, 0.16, 0.1, 0.4, 0.3, 0.06];
 
 /** Camera position and what it looks at, for each stop. */
 const CAMERA = [
@@ -43,6 +49,12 @@ const CAMERA = [
   [[66, 34, 78], [0, 10, 0]],
   [[80, 24, 100], [0, 11.5, 0]],
   [[86, 11, 92], [0, 11.5, 0]],
+  [[2, 15, 68], [-15.5, 10.5, 4]],
+  [[-6, 13, 62], [-16, 9, 6]],
+  [[22, 11, 88], [-7, 8, 6]],
+  [[30, 13, 92], [-3, 8.5, 5]],
+  [[46, 30, 112], [-2, 8.5, 4]],
+  [[56, 32, 112], [0, 9, 3]],
   [[24, 13, 88], [-9, 9.5, 0]],
 ].map(([from, to]) => [new THREE.Vector3(...from), new THREE.Vector3(...to)]);
 
@@ -301,6 +313,9 @@ export function createScene(canvas) {
     'fire-protection': () => [1.8, H - 4.8, 11],
     architectural: () => [-6, 6.6, 11],
     plumbing: () => [9.4, 6.2, 11],
+    // The suppliers are not on the site, so they stand off it.
+    'air-unit-supplier': () => [27, 1.2, 15],
+    'switchgear-supplier': () => [-15, 1.2, 14],
   };
   const at = new THREE.Vector3();
 
