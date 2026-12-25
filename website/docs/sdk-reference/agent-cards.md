@@ -37,7 +37,7 @@ Example::
 #### Constructor
 
 ```python
-ConstructionAgentCard(*, name: 'str', description: 'str' = '', url: 'str' = '', version: 'str' = '1.0.0', trade: 'Trade', csi_divisions: 'list[str]', project_types: 'list[str] | None' = None, data_formats: 'dict[str, list[str]] | None' = None, integrations: 'list[str] | None' = None, certifications: 'list[Certification] | None' = None, skills: 'list[ConstructionSkill] | None' = None, security_schemes: 'Mapping[str, Mapping[str, Any] | BaseModel] | None' = None, security: 'list[dict[str, list[str]]] | None' = None, construction_security: 'SecurityExt | None' = None) -> 'None'
+ConstructionAgentCard(*, name: 'str', description: 'str' = '', url: 'str' = '', version: 'str' = '1.0.0', trade: 'Trade', csi_divisions: 'list[str]', project_types: 'list[str] | None' = None, data_formats: 'dict[str, list[str]] | None' = None, integrations: 'list[str] | None' = None, certifications: 'list[Certification] | None' = None, skills: 'list[ConstructionSkill] | None' = None, security_schemes: 'Mapping[str, Mapping[str, Any] | BaseModel] | None' = None, security: 'list[dict[str, list[str]]] | None' = None, construction_security: 'SecurityExt | None' = None, default_input_modes: 'list[str] | None' = None) -> 'None'
 ```
 
 #### Methods
@@ -122,7 +122,7 @@ without losing them.
 #### Constructor
 
 ```python
-AgentCard(*, name: typing.Annotated[str, MinLen(min_length=1)], description: typing.Annotated[str, MinLen(min_length=1)], url: str, version: str = '1.0.0', defaultInputModes: list[str] = <factory>, defaultOutputModes: list[str] = <factory>, capabilities: a2a.compat.v0_3.types.AgentCapabilities = <factory>, skills: list[taco.types.AgentSkill] = <factory>, securitySchemes: dict[str, dict[str, typing.Any]] | None = None, security: list[dict[str, list[str]]] | None = None, x_construction: taco.types.AgentConstructionExt | None = None, **extra_data: Any) -> None
+AgentCard(*, name: Annotated[str, MinLen(min_length=1)], description: Annotated[str, MinLen(min_length=1)], url: str, version: str = '1.0.0', defaultInputModes: list[str] = <factory>, defaultOutputModes: list[str] = <factory>, capabilities: a2a.compat.v0_3.types.AgentCapabilities = <factory>, skills: list[taco.types.AgentSkill] = <factory>, securitySchemes: dict[str, dict[str, typing.Any]] | None = None, security: list[dict[str, list[str]]] | None = None, x_construction: taco.types.AgentConstructionExt | None = None, **extra_data: Any) -> None
 ```
 
 

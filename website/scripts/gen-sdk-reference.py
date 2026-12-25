@@ -111,6 +111,7 @@ GROUPS: list[GroupSpec] = [
         symbols=[
             SymbolSpec("A2AServer", "class"),
             SymbolSpec("TacoTaskError", "class"),
+            SymbolSpec("InputRequired", "class"),
             SymbolSpec("enable_monitor", "function"),
         ],
         see_also=[
@@ -289,6 +290,7 @@ GROUPS: list[GroupSpec] = [
             SymbolSpec("make_artifact", "function"),
             SymbolSpec("extract_text", "function"),
             SymbolSpec("extract_structured_data", "function"),
+            SymbolSpec("all_input", "function"),
             SymbolSpec("restore_integers", "function"),
             SymbolSpec("get_text_parts", "function"),
             SymbolSpec("get_data_parts", "function"),

@@ -12,7 +12,7 @@ A drawing changes. The general contractor's agent asks six trades, and two of th
 This is an optional A2A extension, [`x-swarm`](./decisions/swarm-layer). The Python methods may still change in a minor version. Agents that do not know the extension keep working.
 :::
 
-To see one run first, [play the recorded job on the homepage](pathname:///#break-it). It has nine agents, and you can make one go quiet, change the drawing or cancel halfway. To run one yourself, start [`shared_job.py`](https://github.com/pelles-ai/taco/blob/main/examples/shared_job.py): three agents in one file, and you approve the prices.
+To see one first, [follow a recorded job](pathname:///how-it-works). It shows round by round who asks whom, and what each answer changes. To run one yourself, start [`shared_job.py`](https://github.com/pelles-ai/taco/blob/main/examples/shared_job.py): three agents in one file, and you approve the prices.
 
 The code below goes inside an `async` function. `card` is your own [agent card](./getting-started/build-agent), and `change` is the data you send.
 

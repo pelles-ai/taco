@@ -10,6 +10,7 @@ except ImportError:
 # A2A protocol models (via types.py which re-exports from a2a-sdk)
 # Compatibility helpers
 from ._compat import (
+    all_input,
     extract_structured_data,
     extract_text,
     get_data_parts,
@@ -36,7 +37,7 @@ from .auth import AuthContext, TokenVerifier, current_auth, project_scope, task_
 
 # Swarm layer (no server or client dependencies at import time)
 from .coordination import Coordination
-from .errors import TacoTaskError
+from .errors import InputRequired, TacoTaskError
 
 # TACO data schemas
 from .schemas import (
@@ -243,6 +244,7 @@ __all__ = [
     "get_construction_ext",
     "get_skill_construction_ext",
     # Compatibility helpers (TACO)
+    "all_input",
     "extract_structured_data",
     "extract_text",
     "make_artifact",
@@ -309,6 +311,7 @@ __all__ = [
     "ConstructionAgentCard",
     "ConstructionSkill",
     # Errors
+    "InputRequired",
     "TacoTaskError",
     # Auth
     "AuthContext",

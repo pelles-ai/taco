@@ -61,6 +61,8 @@ Args:
         ``headers=`` — never forward the caller's token.
     require_task_scope: With ``token_verifier``, require the
         ``taco:task:<taskType>`` scope (default ``True``).
+    check_input_types: Refuse files of a media type the card does not
+        list (``default_input_modes``). On by default.
     share_cancel_report: When a task is canceled, tell the caller the
         name and outcome of every agent it had asked (see
         :class:`A2AServer`). Only for agents that your own company alone
@@ -72,7 +74,7 @@ Args:
 #### Constructor
 
 ```python
-TacoAgent(agent_card: 'ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, peers: 'list[str] | str | None' = None, peer_retry_attempts: 'int' = 5, peer_retry_delay: 'float' = 2.0, peer_startup_wait: 'float' = 2.0, peer_protocol: 'str' = 'auto', cors_origins: 'list[str] | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, share_cancel_report: 'bool' = False) -> 'None'
+TacoAgent(agent_card: 'ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, peers: 'list[str] | str | None' = None, peer_retry_attempts: 'int' = 5, peer_retry_delay: 'float' = 2.0, peer_startup_wait: 'float' = 2.0, peer_protocol: 'str' = 'auto', cors_origins: 'list[str] | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, share_cancel_report: 'bool' = False, check_input_types: 'bool' = True) -> 'None'
 ```
 
 #### Methods

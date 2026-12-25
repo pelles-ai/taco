@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .server import A2AServer
+    from .types import AgentCard
 
 logger = logging.getLogger("taco.auth")
 
@@ -260,32 +261,40 @@ class BearerAuthMiddleware:
         if self._project_scoped():
             message = params.get("message")
             message = message if isinstance(message, dict) else {}
-            project_id = _project_id(message)
-            if project_id is None:
-                # A follow-up message on an existing task (already authorized
-                # and owner-scoped) may carry no data.
-                if message.get("taskId"):
-                    return None
+            parts = message.get("parts")
+            data_parts = [
+                part
+                for part in (parts if isinstance(parts, list) else [])
+                if isinstance(part, dict) and isinstance(part.get("data"), dict)
+            ]
+            # v0.3 would drop this data, so it must not count as naming a project.
+            if any(part.get("kind", "data") != "data" for part in data_parts):
+                return "a part with data has to be of kind data"
+            # A handler can read every part, so every part counts.
+            project_ids = [part["data"].get("projectId") or None for part in data_parts]
+            # A follow-up may leave the project out: the request handler then
+            # checks the project of the task.
+            if not message.get("taskId") and (not project_ids or project_ids[0] is None):
                 return "this agent is project-scoped; the request data needs a projectId"
-            if not auth.allows(project_scope(project_id)):
-                return f"token lacks scope {project_scope(project_id)}"
+            for project_id in project_ids:
+                if project_id is None:
+                    continue
+                if not isinstance(project_id, str):
+                    return "a projectId has to be text"
+                if not auth.allows(project_scope(project_id)):
+                    return f"token lacks scope {project_scope(project_id)}"
         return None
 
     def _project_scoped(self) -> bool:
-        if self.require_project_scope is not None:
-            return self.require_project_scope
-        xc = self.server.agent_card.x_construction
-        return bool(xc is not None and xc.security is not None and xc.security.project_scoped)
+        return is_project_scoped(self.server.agent_card, self.require_project_scope)
 
 
-def _project_id(message: dict[str, Any]) -> str | None:
-    """``projectId`` from the message's first data part (v0.3 or v1 wire shape)."""
-    for part in message.get("parts") or []:
-        data = part.get("data") if isinstance(part, dict) else None
-        if isinstance(data, dict):
-            project_id = data.get("projectId")
-            return project_id if isinstance(project_id, str) and project_id else None
-    return None
+def is_project_scoped(card: AgentCard, required: bool | None) -> bool:
+    """Whether tokens must cover the project: ``required``, or else what the card says."""
+    if required is not None:
+        return required
+    xc = card.x_construction
+    return bool(xc is not None and xc.security is not None and xc.security.project_scoped)
 
 
 def _bearer_token(scope: Any) -> str | None:

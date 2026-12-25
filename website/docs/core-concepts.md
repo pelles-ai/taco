@@ -124,13 +124,14 @@ submitted → working → completed
 |-------|-----------------------|---------|
 | `submitted` | `TASK_STATE_SUBMITTED` | Task received, not yet started |
 | `working` | `TASK_STATE_WORKING` | Handler is processing the task |
+| `input-required` | `TASK_STATE_INPUT_REQUIRED` | Handler asked the caller a question and waits for the answer |
 | `completed` | `TASK_STATE_COMPLETED` | Handler finished successfully — artifacts are available |
 | `failed` | `TASK_STATE_FAILED` | Handler threw an exception or returned an error |
 | `canceled` | `TASK_STATE_CANCELED` | Task was canceled by the client |
 
 The Python SDK uses the first column (`TaskState.completed`) whichever version is on the wire.
 
-You don't manage task states directly — the server handles transitions automatically. Your handler just returns an `Artifact` (success) or raises an exception (failure). Raise `taco.TacoTaskError("...")` when the caller should see why; any other exception reaches the caller only as a generic message with an error id, and the details stay in your logs.
+You don't manage task states directly — the server handles transitions automatically. Your handler just returns an `Artifact` (success) or raises an exception (failure). Raise `taco.TacoTaskError("...")` when the caller should see why; any other exception reaches the caller only as a generic message with an error id, and the details stay in your logs. Raise `taco.InputRequired("...")` to [ask the caller a question](./sdk#ask-the-caller-a-question).
 
 ### Task structure
 

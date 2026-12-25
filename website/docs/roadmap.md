@@ -110,7 +110,7 @@ The `AgentRegistry` is in-process today with optional JSON persistence. A public
 A reference set of [MCP](/docs/protocol-stack) servers for common construction data sources (drawings, BIM, specifications, project DBs) so any TACO agent can plug in without inventing its own connectors.
 
 ### Conformance test suite
-The structural checks in [SPEC-005](/docs/spec/SPEC-005-conformance) already run in the browser: the [conformance check](/conformance) tests a pasted Agent Card or a live URL. Next is a test pack that exercises the agent itself: send each advertised skill a reference payload and check that the response validates against the declared output schema (the behavioral conformance SPEC-005 leaves to a future revision).
+The structural checks in [SPEC-005](/docs/spec/SPEC-005-conformance) already run in the browser: the [conformance check](/conformance) tests a pasted Agent Card or a live URL. [A2A's own test kit](https://github.com/a2aproject/a2a-tck) runs against the Python SDK on every change. Next is a test pack that exercises the agent itself: send each advertised skill a reference payload and check that the response validates against the declared output schema (the behavioral conformance SPEC-005 leaves to a future revision).
 
 ## Open questions
 

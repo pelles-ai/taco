@@ -17,7 +17,7 @@ Bearer-token authentication for `A2AServer`: a verifier you supply, the caller's
 ## `AuthContext`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/auth.py#L59)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/auth.py#L60)
 
 Who is calling, as established by a :data:`TokenVerifier`.
 
@@ -69,7 +69,7 @@ TokenVerifier = Callable[[str], Awaitable['AuthContext | None']]
 
 ## `current_auth()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/auth.py#L109)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/auth.py#L110)
 
 ```python
 current_auth() -> 'AuthContext | None'
@@ -81,7 +81,7 @@ The calling peer's :class:`AuthContext` inside a task handler.
 
 ## `task_scope()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/auth.py#L117)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/auth.py#L118)
 
 ```python
 task_scope(task_type: 'str') -> 'str'
@@ -91,7 +91,7 @@ The scope a token needs to request ``task_type`` (``taco:task:<type>``).
 
 ## `project_scope()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/auth.py#L122)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/auth.py#L123)
 
 ```python
 project_scope(project_id: 'str', action: 'str' = 'write') -> 'str'
