@@ -1,9 +1,8 @@
 /* ============================================================
-   TACO design system: "the drawing set"
-   Construction communicates through drawing sets and spec books:
-   title blocks, general notes, keynotes, sheet rules. The site is
-   set the same way. One accent (gold), engineering lettering for
-   headings, mono for labels, restrained everything else.
+   TACO design system: every trade has its color
+   On a coordination drawing each trade is drawn in its own color, so
+   you can see whose work is whose. The site does the same. Color says
+   who; everything else is black on white, in one typeface.
    ============================================================ */
 
 /* ---------- Self-hosted fonts ---------- */
@@ -13,87 +12,114 @@
 /* ---------- Tokens ---------- */
 
 :root {
+  /* One color for each trade, as on a coordination drawing. Black text is
+     readable on all of them. */
+  --mechanical: #5b9dff;
+  --electrical: #ffcb1f;
+  --structural: #b9bfc4;
+  --fire-protection: #ff5c47;
+  --architectural: #f79ac3;
+  --plumbing: #3cc47c;
+  /* The homepage sets this to the visitor's trade. */
+  --trade: var(--electrical);
+
   /* Brand */
-  --taco-navy: #0f172a;
-  --taco-navy-2: #1e293b;
-  --taco-gold: #eab308;
-  --taco-gold-hover: #facc15;
-  --taco-gold-ink: #8a6104; /* gold usable as text on light grounds */
-  --taco-gold-dim: rgba(234, 179, 8, 0.12);
-  --taco-blue: #2f5da8;
-  --taco-blue-dim: rgba(47, 93, 168, 0.1);
+  --taco-navy: #000000; /* text on yellow */
+  --taco-gold: #ffcb1f;
+  --taco-gold-hover: #ffd854;
+  --taco-gold-ink: #7a5600; /* yellow usable as text on light grounds */
+  --taco-gold-dim: rgba(255, 203, 31, 0.2);
+  --taco-blue: #1a55c4;
+  --taco-blue-dim: rgba(26, 85, 196, 0.1);
 
   /* Ink and paper (light) */
-  --taco-ink: #0f172a;
-  --taco-ink-2: #3b4352;
-  --taco-ink-3: #64718a;
-  --taco-paper: #f5f6f9;
-  --taco-paper-2: #eceef3;
+  --taco-ink: #000000;
+  --taco-ink-2: #3d3d3d;
+  --taco-ink-3: #696969;
+  --taco-paper: #ffffff;
+  --taco-paper-2: #f3f3f3;
   --taco-card: #ffffff;
-  --taco-line: #d6dae3;
-  --taco-line-2: #b7bfcc;
-  --taco-grid: rgba(15, 23, 42, 0.05);
-  --taco-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 10px 30px rgba(15, 23, 42, 0.05);
+  --taco-line: #dedede;
+  --taco-line-2: #b8b8b8;
 
   /* Type */
-  --taco-font-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
-  --taco-font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --taco-font-display: 'Special Gothic', 'Helvetica Neue', Arial, sans-serif;
+  --taco-font-body: 'Special Gothic', 'Helvetica Neue', Arial, sans-serif;
   --taco-font-mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
 
   /* Docusaurus */
-  --ifm-color-primary: #0f172a;
-  --ifm-color-primary-dark: #0c1322;
-  --ifm-color-primary-darker: #0a1020;
-  --ifm-color-primary-darkest: #070b16;
-  --ifm-color-primary-light: #162040;
-  --ifm-color-primary-lighter: #1a2650;
-  --ifm-color-primary-lightest: #253566;
+  --ifm-color-primary: #000000;
+  --ifm-color-primary-dark: #000000;
+  --ifm-color-primary-darker: #000000;
+  --ifm-color-primary-darkest: #000000;
+  --ifm-color-primary-light: #1f1f1f;
+  --ifm-color-primary-lighter: #2b2b2b;
+  --ifm-color-primary-lightest: #474747;
   --ifm-background-color: var(--taco-paper);
   --ifm-background-surface-color: var(--taco-card);
   --ifm-font-color-base: var(--taco-ink);
-  --ifm-code-font-size: 95%;
+  --ifm-code-font-size: 88%;
   --ifm-font-family-base: var(--taco-font-body);
   --ifm-font-family-monospace: var(--taco-font-mono);
   --ifm-heading-font-family: var(--taco-font-display);
-  --ifm-heading-font-weight: 700;
+  --ifm-heading-font-weight: 600;
+  --ifm-font-weight-semibold: 600;
   --ifm-link-color: var(--taco-blue);
   --ifm-link-hover-color: var(--taco-ink);
-  --ifm-navbar-background-color: rgba(245, 246, 249, 0.92);
+  --ifm-navbar-background-color: var(--taco-paper);
   --ifm-toc-border-color: var(--taco-line);
-  --docusaurus-highlighted-code-line-bg: rgba(234, 179, 8, 0.12);
+  --docusaurus-highlighted-code-line-bg: rgba(255, 203, 31, 0.2);
 }
 
 [data-theme='dark'] {
-  --taco-gold-ink: #eab308;
-  --taco-gold-dim: rgba(234, 179, 8, 0.1);
-  --taco-blue: #7ea6ea;
-  --taco-blue-dim: rgba(126, 166, 234, 0.12);
+  --taco-gold-ink: #ffcb1f;
+  --taco-gold-dim: rgba(255, 203, 31, 0.14);
+  --taco-blue: #8ab6ff;
+  --taco-blue-dim: rgba(138, 182, 255, 0.14);
 
-  --taco-ink: #eef1f6;
-  --taco-ink-2: #c3c9d6;
-  --taco-ink-3: #8b94a7;
-  --taco-paper: #0b0f1a;
-  --taco-paper-2: #10162a;
-  --taco-card: #141a2c;
-  --taco-line: #263048;
-  --taco-line-2: #34405c;
-  --taco-grid: rgba(238, 241, 246, 0.045);
-  --taco-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
+  --taco-ink: #ffffff;
+  --taco-ink-2: #cfcfcf;
+  --taco-ink-3: #999999;
+  --taco-paper: #141414;
+  --taco-paper-2: #1f1f1f;
+  --taco-card: #1a1a1a;
+  --taco-line: #363636;
+  --taco-line-2: #555555;
 
-  --ifm-color-primary: #eab308;
-  --ifm-color-primary-dark: #d4a106;
-  --ifm-color-primary-darker: #c99806;
-  --ifm-color-primary-darkest: #a57d05;
-  --ifm-color-primary-light: #ecbc20;
-  --ifm-color-primary-lighter: #edc02b;
-  --ifm-color-primary-lightest: #f1cd55;
+  --ifm-color-primary: #ffcb1f;
+  --ifm-color-primary-dark: #f5bd00;
+  --ifm-color-primary-darker: #e8b300;
+  --ifm-color-primary-darkest: #bf9300;
+  --ifm-color-primary-light: #ffd447;
+  --ifm-color-primary-lighter: #ffd854;
+  --ifm-color-primary-lightest: #ffe385;
   --ifm-background-color: var(--taco-paper);
   --ifm-background-surface-color: var(--taco-paper-2);
   --ifm-font-color-base: var(--taco-ink);
   --ifm-link-color: var(--taco-blue);
   --ifm-link-hover-color: var(--taco-ink);
-  --ifm-navbar-background-color: rgba(11, 15, 26, 0.92);
-  --docusaurus-highlighted-code-line-bg: rgba(234, 179, 8, 0.15);
+  --ifm-navbar-background-color: var(--taco-paper);
+  --docusaurus-highlighted-code-line-bg: rgba(255, 203, 31, 0.16);
+}
+
+html[data-trade='mechanical'] {
+  --trade: var(--mechanical);
+}
+
+html[data-trade='structural'] {
+  --trade: var(--structural);
+}
+
+html[data-trade='fire-protection'] {
+  --trade: var(--fire-protection);
+}
+
+html[data-trade='architectural'] {
+  --trade: var(--architectural);
+}
+
+html[data-trade='plumbing'] {
+  --trade: var(--plumbing);
 }
 
 /* ---------- Global typography ---------- */
@@ -105,20 +131,6 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 h1, h2 {
-  font-stretch: 92%;
-}
-
-.eyebrow {
-  font-family: var(--taco-font-mono);
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.eyebrow {
-  color: var(--taco-gold-ink);
-  margin: 0 0 1.25rem;
 }
 
 .navbar {
@@ -126,20 +138,9 @@ h1, h2 {
   box-shadow: none;
 }
 
-/* On its own layer: a blur on the bar itself would trap the phone menu, which
-   is fixed to the screen, inside the height of the bar. */
-.navbar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  backdrop-filter: blur(10px);
-}
-
 .navbar__title {
   font-family: var(--taco-font-display);
   font-weight: 800;
-  font-stretch: 90%;
   letter-spacing: 0.02em;
 }
 
@@ -216,41 +217,6 @@ h1, h2 {
   color: var(--taco-navy);
 }
 
-/* ============================================================
-   Hero (the drawing itself is in job.css)
-   ============================================================ */
-
-.hero {
-  position: relative;
-  padding: 4.5rem 0 4rem;
-  background-color: var(--taco-paper);
-  background-image:
-    linear-gradient(var(--taco-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--taco-grid) 1px, transparent 1px);
-  background-size: 48px 48px;
-  background-position: center top;
-  border-bottom: 1px solid var(--taco-line);
-}
-
-.hero__title {
-  font-size: clamp(2.4rem, 5.2vw, 4.25rem);
-  font-weight: 750;
-  font-stretch: 90%;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  margin: 0 0 1.25rem;
-  color: var(--taco-ink);
-  max-width: 17ch;
-}
-
-.hero__lede {
-  font-size: 1.1rem;
-  line-height: 1.65;
-  color: var(--taco-ink-2);
-  max-width: 58ch;
-  margin: 0 0 2rem;
-}
-
 .install__cmd {
   display: inline-flex;
   align-items: center;
@@ -271,41 +237,6 @@ h1, h2 {
   padding: 0;
   font-size: inherit;
   color: inherit;
-}
-
-/* Title block */
-
-/* ============================================================
-   Sheets (sections) and sheet heads
-   ============================================================ */
-
-.sheet {
-  padding: 5rem 0;
-  border-bottom: 1px solid var(--taco-line);
-  scroll-margin-top: 70px;
-}
-
-.sheet-head {
-  margin-bottom: 2.5rem;
-}
-
-.sheet-head__title {
-  font-size: clamp(1.7rem, 3.4vw, 2.5rem);
-  font-weight: 700;
-  font-stretch: 92%;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  margin: 1.1rem 0 0.75rem;
-  max-width: 24ch;
-  color: var(--taco-ink);
-}
-
-.sheet-head__lede {
-  font-size: 1.05rem;
-  line-height: 1.65;
-  color: var(--taco-ink-2);
-  max-width: 62ch;
-  margin: 0;
 }
 
 /* ============================================================
@@ -346,16 +277,13 @@ h1, h2 {
 .seq__actor-label {
   font-family: var(--taco-font-display);
   font-weight: 650;
-  font-stretch: 92%;
   font-size: 13.5px;
   fill: var(--taco-ink);
 }
 
 .seq__actor-sub {
-  font-family: var(--taco-font-mono);
+  font-family: var(--taco-font-body);
   font-size: 9.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   fill: var(--taco-ink-3);
 }
 
@@ -520,73 +448,40 @@ h1, h2 {
 }
 
 .markdown .prism-code {
-  border: 1px solid var(--taco-line);
+  background-color: var(--taco-paper-2) !important;
 }
 
-.menu__link--active:not(.menu__link--sublist) {
-  border-left: 3px solid var(--taco-gold);
-  padding-left: calc(var(--ifm-menu-link-padding-horizontal) - 3px);
+.menu__link--active:not(.menu__link--sublist),
+.menu__link--active:not(.menu__link--sublist):hover {
+  background: var(--taco-gold);
+  color: #000000;
 }
 
-.admonition {
-  border-left-color: var(--taco-gold);
+.theme-admonition.theme-admonition {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--taco-paper-2);
+  color: var(--taco-ink);
+}
+
+.theme-admonition [class*='admonitionHeading'] {
+  text-transform: none;
 }
 
 /* ============================================================
-   Navbar version badge and announcement bar
+   Navbar version
    ============================================================ */
 
 .header-github-link svg {
   display: block;
 }
 
-.navbar__version-badge {
-  font-family: var(--taco-font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.2rem 0.55rem;
-  border-radius: 3px;
-  background: var(--taco-gold);
-  color: var(--taco-navy);
-  text-decoration: none;
-  letter-spacing: 0.02em;
-  transition: background 0.15s ease;
-}
-
+.navbar__version-badge,
 .navbar__version-badge:hover {
-  background: var(--taco-gold-hover);
-  color: var(--taco-navy);
-  text-decoration: none;
-}
-
-/* The bar only: its inner placeholder and content divs have class names that
-   contain "announcementBar" too, and must not get the background or border. */
-.theme-announcement-bar {
-  background: var(--taco-navy) !important;
-  color: #eef1f6 !important;
-  font-size: 0.85rem;
-  border-bottom: 1px solid var(--taco-gold);
-}
-
-[data-theme='dark'] .theme-announcement-bar {
-  background: var(--taco-paper-2) !important;
-}
-
-.theme-announcement-bar .close {
-  color: #eef1f6;
-  opacity: 0.7;
-}
-
-.theme-announcement-bar .close:hover,
-.theme-announcement-bar .close:focus-visible {
-  opacity: 1;
-}
-
-.theme-announcement-bar a {
-  color: var(--taco-gold) !important;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  font-weight: 600;
+  padding: 0 0.4rem;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ============================================================
@@ -606,7 +501,6 @@ h1, h2 {
 .not-found__code {
   font-size: clamp(3rem, 15vw, 6rem);
   font-weight: 800;
-  font-stretch: 85%;
   color: var(--taco-gold);
   letter-spacing: -0.04em;
   margin-bottom: 0.5rem;
@@ -637,18 +531,6 @@ h1, h2 {
    ============================================================ */
 
 @media (max-width: 768px) {
-  .hero {
-    padding: 3rem 0 3rem;
-  }
-
-  .hero__title {
-    max-width: none;
-  }
-
-  .sheet {
-    padding: 3.5rem 0;
-  }
-
   .standardization-table-wrap {
     overflow-x: visible;
     border: none;
@@ -703,10 +585,8 @@ h1, h2 {
 }
 
 .page-feedback__prompt {
-  font-family: var(--taco-font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   color: var(--taco-gold-ink);
 }
 
@@ -787,7 +667,6 @@ h1, h2 {
 
 /* Search results page */
 .search-page-wrapper h1 {
-  font-stretch: 92%;
   letter-spacing: -0.025em;
 }
 
@@ -816,15 +695,13 @@ h1, h2 {
   padding: 1.1rem 1.25rem 1rem;
   background: var(--taco-card);
   border: 1px solid var(--taco-line);
-  border-left: 3px solid var(--taco-gold);
   color: inherit;
   text-decoration: none;
   transition: border-color 0.15s ease;
 }
 
 .recipe-card:hover {
-  border-color: var(--taco-line-2);
-  border-left-color: var(--taco-gold);
+  border-color: var(--taco-ink);
   color: inherit;
   text-decoration: none;
 }
@@ -838,10 +715,8 @@ h1, h2 {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  font-family: var(--taco-font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
 }
 
 .recipe-card__complexity {
@@ -855,7 +730,6 @@ h1, h2 {
 .recipe-card__title {
   font-family: var(--taco-font-display);
   font-weight: 650;
-  font-stretch: 94%;
   font-size: 1.15rem;
   line-height: 1.25;
   color: var(--taco-ink);
@@ -885,10 +759,8 @@ h1, h2 {
 }
 
 .recipe-card__meta-label {
-  font-family: var(--taco-font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   color: var(--taco-ink-3);
 }
 
@@ -979,10 +851,8 @@ h1, h2 {
   border: none;
   border-right: 1px solid var(--taco-line-2);
   background: transparent;
-  font-family: var(--taco-font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   color: var(--taco-ink-3);
   cursor: pointer;
 }
@@ -1008,10 +878,8 @@ h1, h2 {
 }
 
 .glossary__count {
-  font-family: var(--taco-font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   color: var(--taco-ink-3);
   padding-bottom: 0.6rem;
   border-bottom: 1px solid var(--taco-line-2);
@@ -1044,7 +912,6 @@ h1, h2 {
   margin: 0;
   font-size: 1.1rem;
   font-weight: 650;
-  font-stretch: 94%;
 }
 
 .glossary-entry__anchor,
@@ -1054,10 +921,8 @@ h1, h2 {
 }
 
 .glossary-entry__audience {
-  font-family: var(--taco-font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--taco-line-2);
   border-radius: 2px;
@@ -1102,10 +967,8 @@ h1, h2 {
 }
 
 .glossary-entry__see-also-label {
-  font-family: var(--taco-font-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   color: var(--taco-ink-3);
 }
 
@@ -1140,11 +1003,9 @@ h1, h2 {
 }
 
 .sx-label {
-  font-family: var(--taco-font-mono);
-  font-size: 0.66rem;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--taco-ink-3);
 }
 
@@ -1204,7 +1065,6 @@ h1, h2 {
   background: transparent;
   font-family: var(--taco-font-display);
   font-weight: 600;
-  font-stretch: 94%;
   font-size: 0.92rem;
   color: var(--taco-ink-3);
   cursor: pointer;
@@ -1316,10 +1176,8 @@ h1, h2 {
 .sx-field__type,
 .sx-field__req,
 .sx-field__constraint {
-  font-family: var(--taco-font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   padding: 0.1rem 0.4rem;
   border-radius: 2px;
   border: 1px solid var(--taco-line-2);
@@ -1486,10 +1344,8 @@ h1, h2 {
 }
 
 .sx-rels dt {
-  font-family: var(--taco-font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   color: var(--taco-ink-3);
   font-weight: 500;
 }
@@ -1547,10 +1403,8 @@ h1, h2 {
   border: 1px solid var(--taco-line-2);
   border-radius: 2px;
   background: transparent;
-  font-family: var(--taco-font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   color: var(--taco-ink-3);
   cursor: pointer;
 }
@@ -1597,11 +1451,9 @@ h1, h2 {
 
 .ttb__table th {
   text-align: left;
-  font-family: var(--taco-font-mono);
-  font-size: 0.66rem;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--taco-ink-3);
   background: var(--taco-paper-2);
   white-space: nowrap;
@@ -1627,10 +1479,8 @@ h1, h2 {
 .ttb__phase {
   display: block;
   margin-top: 0.3rem;
-  font-family: var(--taco-font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   color: var(--taco-ink-3);
 }
 
@@ -1645,10 +1495,8 @@ h1, h2 {
 .ttb__planned {
   display: inline-block;
   margin-left: 0.4rem;
-  font-family: var(--taco-font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   color: var(--taco-ink-3);
 }
 
@@ -1789,18 +1637,26 @@ h1, h2 {
 
 .page-hero {
   padding: 3.5rem 0 2.75rem;
-  background-color: var(--taco-paper);
-  background-image:
-    linear-gradient(var(--taco-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--taco-grid) 1px, transparent 1px);
-  background-size: 48px 48px;
-  border-bottom: 1px solid var(--taco-line);
+  --taco-ink: #000000;
+  --taco-ink-2: #000000;
+  background: var(--trade);
+  color: #000000;
+}
+
+.page-hero a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.page-hero code {
+  border: 0;
+  background: rgba(255, 255, 255, 0.55);
+  color: inherit;
 }
 
 .page-hero__title {
   font-size: clamp(2rem, 4.2vw, 3.2rem);
   font-weight: 750;
-  font-stretch: 90%;
   line-height: 1.05;
   letter-spacing: -0.03em;
   margin: 0 0 1rem;
@@ -1864,7 +1720,6 @@ h1, h2 {
   background: transparent;
   font-family: var(--taco-font-display);
   font-weight: 600;
-  font-stretch: 94%;
   font-size: 0.95rem;
   color: var(--taco-ink-3);
   cursor: pointer;
@@ -1999,7 +1854,6 @@ h1, h2 {
 .cf-summary__verdict {
   font-family: var(--taco-font-display);
   font-weight: 700;
-  font-stretch: 92%;
   font-size: 1.35rem;
   line-height: 1.2;
   color: var(--taco-ink);
@@ -2016,11 +1870,9 @@ h1, h2 {
 }
 
 .cf-group__title {
-  font-family: var(--taco-font-mono);
-  font-size: 0.72rem;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--taco-gold-ink);
   margin: 0 0 0.6rem;
   padding-bottom: 0.5rem;
@@ -2085,11 +1937,9 @@ h1, h2 {
   padding: 0.12rem 0.5rem;
   border: 1px solid currentColor;
   border-radius: 2px;
-  font-family: var(--taco-font-mono);
-  font-size: 0.66rem;
+  font-family: var(--taco-font-body);
+  font-size: 0.86rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .cf-pill--pass {
@@ -2144,7 +1994,6 @@ h1, h2 {
   white-space: nowrap;
   font-family: var(--taco-font-display);
   font-weight: 600;
-  font-stretch: 94%;
   font-size: 0.92rem;
   color: var(--taco-ink-3);
   cursor: pointer;
@@ -2163,13 +2012,6 @@ h1, h2 {
 .pg__tab:focus-visible {
   outline: 2px solid var(--taco-gold);
   outline-offset: -2px;
-}
-
-.pg__tab-num {
-  font-family: var(--taco-font-mono);
-  font-size: 0.68rem;
-  font-weight: 500;
-  color: var(--taco-gold-ink);
 }
 
 .pg__tab-edited {
@@ -2329,7 +2171,6 @@ h1, h2 {
 
 .pg-next__title {
   font-size: 1.5rem;
-  font-stretch: 92%;
   margin: 0 0 1.25rem;
 }
 
@@ -2443,4 +2284,20 @@ h1, h2 {
 .pg-next .cf__curl code {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* ============================================================
+   Footer
+   ============================================================ */
+
+.footer {
+  --ifm-footer-background-color: var(--trade);
+  --ifm-footer-color: #000000;
+  --ifm-footer-link-color: #000000;
+  --ifm-footer-link-hover-color: #000000;
+  --ifm-footer-title-color: #000000;
+}
+
+.footer .footer__copyright {
+  text-align: left;
 }

@@ -17,7 +17,7 @@ export default function AgentPrompt() {
   return (
     <div className="prompt">
       <p className="prompt__text">{PROMPT}</p>
-      <button type="button" className="btn btn--primary prompt__copy" onClick={copy}>
+      <button type="button" className="btn btn--black prompt__copy" onClick={copy}>
         {state === 'done' ? 'Copied' : 'Copy prompt'}
       </button>
       <p className="prompt__hint" aria-live="polite">

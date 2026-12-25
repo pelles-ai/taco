@@ -278,7 +278,7 @@ export default function Playground() {
   return (
     <div className="pg">
       <div className="pg__tabs" role="tablist" aria-label="Examples">
-        {PRESETS.map((p, i) => (
+        {PRESETS.map((p) => (
           <button
             key={p.id}
             type="button"
@@ -286,7 +286,6 @@ export default function Playground() {
             aria-selected={p.id === presetId}
             className={`pg__tab ${p.id === presetId ? 'pg__tab--active' : ''}`}
             onClick={() => setPresetId(p.id)}>
-            <span className="pg__tab-num">{String(i + 1).padStart(2, '0')}</span>
             {p.label}
             {codes[p.id] !== p.code ? <span className="pg__tab-edited" title="Edited" aria-label="edited" /> : null}
           </button>

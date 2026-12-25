@@ -18,9 +18,10 @@ export default function useJobClock({end, box}) {
     if (!box.current) return undefined;
     const watcher = new IntersectionObserver(
       ([entry]) => {
-        // Half of the box, or half a screen of it when the box is taller than that.
+        // A quarter of it, or of the screen: on a phone the box is taller than the screen,
+        // and someone who approves a price at its end must see the job go on.
         const seen = entry.intersectionRect.height;
-        onScreen.current = seen >= Math.min(entry.boundingClientRect.height, window.innerHeight) * 0.5;
+        onScreen.current = seen >= Math.min(entry.boundingClientRect.height, window.innerHeight) * 0.25;
       },
       {threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]},
     );

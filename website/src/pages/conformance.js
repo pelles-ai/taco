@@ -199,7 +199,6 @@ export default function ConformancePage() {
       description="Check a TACO Agent Card against the SPEC-005 conformance checks, in your browser. Paste a card or enter an agent URL.">
       <header className="page-hero">
         <div className="container">
-          <p className="eyebrow">Tool · SPEC-005 · runs in your browser</p>
           <Heading as="h1" className="page-hero__title">
             Check an agent card against the spec.
           </Heading>

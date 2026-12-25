@@ -10,7 +10,7 @@ const read = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const recorded = read('../src/data/job-runs.json');
 // The site resolves this import with webpack; here the data goes in directly.
 const source = read('../src/lib/job.js').replace(/^import recorded from .*$/m, `const recorded = ${recorded};`);
-const {RUNS, SDK, TRADES, SUPPLIERS, duration, eventTime, stateAt, yourAgent} = await import(
+const {RUNS, SDK, TRADES, SUPPLIERS, duration, eventTime, roundsOf, stateAt, yourAgent} = await import(
   `data:text/javascript,${encodeURIComponent(source)}`
 );
 /** The runs where the page lets you open a message. */
@@ -74,6 +74,26 @@ for (const you of TRADES) {
 }
 assert.equal(yourAgent(RUNS['approve-plumbing'], 'plumbing', 1).step, 'idle', 'plumbing is needed only later');
 assert.equal(yourAgent(RUNS['approve-mechanical'], 'mechanical', 0.5).step, 'supplier');
+
+// The round sheet: the same story, laid out by round.
+const sheet = (run) => roundsOf(RUNS[run]);
+const asked = (round) => TRADES.filter((id) => round.cells[id]);
+const normal = sheet('approve-mechanical');
+assert.equal(normal.length, 5);
+assert.deepEqual(asked(normal[0]), ['mechanical'], 'mechanical is asked first, and alone');
+assert.equal(asked(normal[1]).length, 3, 'its answer names three trades');
+for (const name of ['approve-mechanical', 'quiet', 'revised']) {
+  const rounds = sheet(name);
+  assert.equal(rounds.at(-1).cost, end(name).settled.cost, `${name}: the last total must be the settled one`);
+}
+assert.ok(normal.every((r) => !r.old && asked(r).every((id) => r.cells[id].state === 'answered')));
+assert.equal(TRADES.filter((id) => end('approve-mechanical').agents[id].state === 'approved').length, 6);
+assert.equal(sheet('quiet').at(-1).cells.plumbing.state, 'late');
+const before = sheet('revised').filter((r) => r.old);
+const after = sheet('revised').filter((r) => !r.old);
+assert.equal(before.length, 2, 'revision 5 comes out during round 2');
+for (const id of before.flatMap(asked)) assert.ok(after.some((r) => r.cells[id]), `${id} is asked again for revision 5`);
+assert.ok(asked(sheet('canceled').at(-1)).some((id) => sheet('canceled').at(-1).cells[id].state === 'stopped'));
 
 assert.equal(end('quiet').agents.plumbing.state, 'late');
 assert.equal(end('quiet').settled.complete, false);

@@ -1,16 +1,15 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {useColorMode} from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 
 import {NAMES, RUNS, TRADES, duration, eventTime, money, needText, stateAt, yourAgent} from '@site/src/lib/job';
 import Transport from './Transport';
 import useJobClock, {reducedMotion} from './useJobClock';
 
-/** The page opens on the trade that is asked first. */
-const FIRST = 'mechanical';
+/** The visitor's trade when the page opens. */
+export const FIRST = 'electrical';
 const RUN = RUNS[`approve-${FIRST}`];
 
-export const FIRST_COST = RUN.find((e) => e.type === 'answer' && e.to === FIRST).cost;
+export const FIRST_COST = RUN.find((e) => e.type === 'answer' && e.to === 'mechanical').cost;
 export const FINAL_COST = RUN.find((e) => e.type === 'settled').cost;
 
 const STORY = [
@@ -84,21 +83,15 @@ function Label({id, yours, deciding, agent, asks, refs}) {
 }
 
 const ALT =
-  'Exploded drawing of a two-storey building. A larger rooftop unit is set, and the feeder, joists, sprinkler heads, ceiling, drain and slab work it causes are added in gold.';
+  'Exploded drawing of a two-storey building. A larger rooftop unit is set, and the feeder, joists, sprinkler heads, ceiling, drain and slab work it causes are added, each in the color of its trade.';
 
 /** The finished drawing as a picture, for browsers that cannot draw it. */
 function Still() {
-  const light = useBaseUrl('/img/job-light.webp');
-  const dark = useBaseUrl('/img/job-dark.webp');
-  return (
-    <>
-      <img className="job__still job__still--light" src={light} alt={ALT} loading="lazy" />
-      <img className="job__still job__still--dark" src={dark} alt={ALT} loading="lazy" />
-    </>
-  );
+  return <img className="job__still" src={useBaseUrl('/img/job-still.webp')} alt={ALT} loading="lazy" />;
 }
 
-export default function HeroJob() {
+/** ``children`` is what the page says beside the building. ``you`` is the visitor's trade. */
+export default function HeroJob({you, onYou, children}) {
   const box = useRef(null);
   const canvas = useRef(null);
   const building = useRef(null);
@@ -107,8 +100,6 @@ export default function HeroJob() {
   const [ready, setReady] = useState(false);
   const [flat, setFlat] = useState(false);
   const [yaw, setYaw] = useState(0);
-  const {colorMode} = useColorMode();
-  const [you, setYou] = useState(FIRST);
   const [decision, setDecision] = useState(null);
   const run = RUNS[`${decision || 'approve'}-${you}`];
   const turn = eventTime(run, 'your-turn');
@@ -128,7 +119,7 @@ export default function HeroJob() {
   }, [run]);
 
   const choose = (id) => {
-    setYou(id);
+    onYou(id);
     setDecision(null);
     seek(reducedMotion() ? eventTime(RUNS[`approve-${id}`], 'your-turn') : 0);
     if (!reducedMotion()) play();
@@ -164,9 +155,11 @@ export default function HeroJob() {
       building.current = createBuilding(canvas.current, {
         onLabels(spots, sprinkler, outline) {
           // On a phone the labels stay on the drawing: there is no room around it.
-          const around = window.innerWidth > 640;
+          const around = window.innerWidth > 740;
           if (around && !places) {
-            places = placeLabels(outline(), box.current.getBoundingClientRect().right - canvas.current.getBoundingClientRect().left);
+            // A label may use half of the page's margin, not all of it.
+            const edge = box.current.getBoundingClientRect().right - parseFloat(getComputedStyle(box.current).paddingRight) / 2;
+            places = placeLabels(outline(), edge - canvas.current.getBoundingClientRect().left);
           }
           for (const id of TRADES) {
             const el = labels.current[id];
@@ -223,69 +216,59 @@ export default function HeroJob() {
   }, [play, seek]);
 
   useEffect(() => {
-    // Docusaurus switches the attribute first and tells React afterwards.
-    building.current?.theme();
     building.current?.update(t, state, yaw + Math.sin(t / 3) * 0.05);
-  }, [t, state, yaw, ready, colorMode]);
+  }, [t, state, yaw, ready]);
 
   const story = state.settled ? LAST : STORY[Math.max(0, state.round - 1)];
 
   return (
-    <div className="job" ref={box}>
-      <div className={`job__scene ${ready ? 'job__scene--ready' : ''}`}>
-        <canvas
-          ref={canvas}
-          className="job__canvas"
-          role="img"
-          aria-label={ALT}
-          hidden={flat}
-          onPointerDown={(e) => {
-            drag.current = {yaw, from: e.clientX};
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (drag.current.from === null) return;
-            const turned = drag.current.yaw - (e.clientX - drag.current.from) * 0.005;
-            setYaw(Math.max(-0.7, Math.min(0.7, turned)));
-          }}
-          onPointerUp={() => {
-            drag.current.from = null;
-          }}
-          onPointerCancel={() => {
-            drag.current.from = null;
-          }}
-        />
-        {flat ? <Still /> : null}
-        <noscript>
-          <Still />
-        </noscript>
-        <div className="job__pins" aria-hidden="true" hidden={flat}>
-          {TRADES.map((id) => (
-            <Label key={id} id={id} yours={id === you} deciding={deciding && id === you} agent={state.agents[id]} asks={Object.values(state.asks)} refs={labels} />
-          ))}
+    <>
+      <div className="page job" ref={box}>
+        <div className="job__copy">{children}</div>
+        <div className={`job__scene ${ready ? 'job__scene--ready' : ''}`}>
+          <canvas
+            ref={canvas}
+            className="job__canvas"
+            role="img"
+            aria-label={ALT}
+            hidden={flat}
+            onPointerDown={(e) => {
+              drag.current = {yaw, from: e.clientX};
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (drag.current.from === null) return;
+              const turned = drag.current.yaw - (e.clientX - drag.current.from) * 0.005;
+              setYaw(Math.max(-0.7, Math.min(0.7, turned)));
+            }}
+            onPointerUp={() => {
+              drag.current.from = null;
+            }}
+            onPointerCancel={() => {
+              drag.current.from = null;
+            }}
+          />
+          {flat ? <Still /> : null}
+          <noscript>
+            <Still />
+          </noscript>
+          <div className="job__pins" aria-hidden="true" hidden={flat}>
+            {TRADES.map((id) => (
+              <Label key={id} id={id} yours={id === you} deciding={deciding && id === you} agent={state.agents[id]} asks={Object.values(state.asks)} refs={labels} />
+            ))}
+          </div>
         </div>
-      </div>
 
-      <div className="job__block">
-        <fieldset className="seat">
-          <legend>Your agent’s trade</legend>
-          {TRADES.map((id) => (
-            <label key={id} className={`seat__trade ${id === you ? 'seat__trade--on' : ''}`}>
-              <input type="radio" name="trade" value={id} checked={id === you} onChange={() => choose(id)} />
-              {NAMES[id]}
-            </label>
-          ))}
-        </fieldset>
         <div className="job__mine">
           <p className="job__now" aria-live="polite">
             <strong>Your agent</strong> {mine.text}
           </p>
           {deciding ? (
             <div className="job__sign">
-              <button type="button" className="btn btn--primary btn--sm" onClick={() => decide('approve')}>
+              <button type="button" className="btn btn--black" onClick={() => decide('approve')}>
                 Approve {money(state.agents[you].cost)}
               </button>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => decide('reject')}>
+              <button type="button" className="btn btn--white" onClick={() => decide('reject')}>
                 Don’t approve
               </button>
             </div>
@@ -300,28 +283,25 @@ export default function HeroJob() {
             </p>
           )}
         </div>
-        <dl className="job__facts">
-          <div>
-            <dt>Round</dt>
-            <dd>{Math.max(1, state.round)}</dd>
-          </div>
-          <div>
-            <dt>Companies</dt>
-            <dd>{Math.max(1, state.companies)}</dd>
-          </div>
-          <div className="job__total">
-            <dt>{state.bound?.complete ? 'Firm total' : state.bound ? 'Not firm' : state.settled ? 'Estimate' : 'So far'}</dt>
-            <dd>{money(state.cost)}</dd>
-          </div>
-        </dl>
-        <Transport clock={controls} end={length} marks={[...rounds, turn]} label="the recorded job" />
+
+        <div className="job__bar">
+          <Transport clock={controls} end={length} marks={[...rounds, turn]} label="the recorded job" />
+          <p className="job__sum">
+            {state.bound?.complete ? 'Firm total' : state.bound ? 'Not firm' : state.settled ? 'Estimate' : 'So far'}{' '}
+            <strong>{money(state.cost)}</strong>
+          </p>
+        </div>
       </div>
-      <p className="job__source">
-        Recorded from nine scripted agents talking over HTTP. The prices are made up.{' '}
-        <a href="https://github.com/pelles-ai/taco/blob/main/website/scripts/record-job.py" target="_blank" rel="noopener noreferrer">
-          Record it yourself
-        </a>
-      </p>
-    </div>
+
+      <fieldset className="seat">
+        <legend className="page">Your agent’s trade</legend>
+        {TRADES.map((id) => (
+          <label key={id} className={`seat__trade ${id === you ? 'seat__trade--on' : ''}`} style={{'--own': `var(--${id})`}}>
+            <input type="radio" name="trade" value={id} checked={id === you} onChange={() => choose(id)} />
+            {NAMES[id]}
+          </label>
+        ))}
+      </fieldset>
+    </>
   );
 }
