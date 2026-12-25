@@ -3,7 +3,7 @@
  *
  * src/data/job-runs.json holds the runs made by scripts/record-job.py with the
  * released SDK: one approved and one refused for each trade, and three that go
- * wrong. Everything on screen (the building, the one-line diagram,
+ * wrong. Everything on screen (the building, the round sheet,
  * the running total) is worked out from the events up to a moment, so playing,
  * scrubbing and jumping all show the same thing.
  */
@@ -106,6 +106,41 @@ export function yourAgent(run, you, t) {
     }
   }
   return {step, text};
+}
+
+/**
+ * The run as rounds: who was asked, why, and what came back. Rounds priced from
+ * a drawing that was replaced later are marked ``old``.
+ */
+export function roundsOf(run) {
+  const revised = eventTime(run, 'revision');
+  const rounds = [];
+  const cells = {};
+  for (const e of run) {
+    if (e.type === 'ask' && e.by === 'contractor' && !e.firm) {
+      let round = rounds[rounds.length - 1];
+      // Requests of one round leave together.
+      if (!round || e.t - round.t > 0.2) {
+        round = {t: e.t, old: revised !== null && e.t < revised, cells: {}};
+        rounds.push(round);
+      }
+      cells[e.id] = {id: e.id, needs: e.needs, state: 'asked'};
+      round.cells[e.to] = cells[e.id];
+    }
+    const cell = cells[e.id];
+    if (!cell) continue;
+    if (e.type === 'answer') Object.assign(cell, {state: 'answered', cost: e.cost, work: e.work});
+    if (e.type === 'stopped') cell.state = 'stopped';
+  }
+  const settled = run.find((e) => e.type === 'settled');
+  for (const [id, state] of settled?.missing ?? []) {
+    const last = [...rounds].reverse().find((r) => r.cells[id]);
+    if (last) last.cells[id].state = state;
+  }
+  rounds.forEach((round, i) => {
+    round.cost = stateAt(run, i + 1 < rounds.length ? rounds[i + 1].t - 0.001 : (settled?.t ?? duration(run))).cost;
+  });
+  return rounds;
 }
 
 /** Everything that is true at time ``t`` of a run. */

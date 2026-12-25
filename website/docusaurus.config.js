@@ -64,8 +64,7 @@ const SITE_DESCRIPTION =
  * would download the preloaded file and then the same font again.
  */
 const FONTS = [
-  {family: 'Archivo', file: '/fonts/archivo-variable.woff2', weight: '100 900', stretch: '62% 125%'},
-  {family: 'Inter', file: '/fonts/inter-variable.woff2', weight: '400 800'},
+  {family: 'Special Gothic', file: '/fonts/special-gothic-variable.woff2', weight: '400 700', stretch: '75% 125%'},
   {family: 'JetBrains Mono', file: '/fonts/jetbrains-mono-variable.woff2', weight: '400 600'},
 ];
 const FONT_FACES = FONTS.map(
@@ -185,7 +184,7 @@ const config = {
           onInlineAuthors: 'ignore',
         },
         theme: {
-          customCss: ['./src/css/custom.css', './src/css/job.css'],
+          customCss: ['./src/css/custom.css', './src/css/home.css'],
         },
       }),
     ],
@@ -231,11 +230,6 @@ const config = {
         {name: 'description', content: SITE_DESCRIPTION},
         {property: 'og:description', content: SITE_DESCRIPTION},
       ],
-      announcementBar: {
-        id: 'shared_jobs_0_9',
-        content: `New in TACO 0.9: agents from several companies can work one job together. <a href="/docs/jobs-across-companies">Read the guide</a>`,
-        isCloseable: true,
-      },
       colorMode: {
         defaultMode: 'dark',
         respectPrefersColorScheme: true,
@@ -293,7 +287,7 @@ const config = {
         ],
       },
       footer: {
-        style: 'dark',
+        style: 'light',
         links: [
           {
             title: 'Learn',

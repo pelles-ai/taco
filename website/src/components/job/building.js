@@ -1,13 +1,14 @@
 /**
- * The building the job changes, drawn as an exploded axonometric: ink lines on
- * paper, and gold for whatever this one change adds. Plain three.js, no React,
- * and only loaded in the browser.
+ * The building the job changes, drawn as an exploded axonometric: a white model
+ * with black lines, and every piece this change adds in the color of the trade
+ * that adds it. Plain three.js, no React, and only loaded in the browser.
  *
  * ``update(t, state)`` draws one moment of a recorded run. The scene keeps no
  * history, so time can jump in either direction.
  */
 
 import {
+  BackSide,
   BoxGeometry,
   Color,
   CylinderGeometry,
@@ -34,6 +35,19 @@ const Z = 5;
 const [L1, L2, ROOF] = LEVEL;
 const CEILING = L2 + 2.7;
 const RISER = [-7.2, -4.1];
+
+/** Whose work each piece is. */
+const TRADE_OF = {
+  rtu: 'mechanical',
+  duct: 'mechanical',
+  'room-cooling': 'mechanical',
+  feeder: 'electrical',
+  joists: 'structural',
+  cores: 'structural',
+  heads: 'fire-protection',
+  ceiling: 'architectural',
+  drain: 'plumbing',
+};
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const ease = (v) => 1 - (1 - clamp(v)) ** 3;
@@ -119,15 +133,22 @@ export function createBuilding(canvas, {onLabels, still = false}) {
   };
   const M = {
     paper: new MeshBasicMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}),
-    gold: new MeshBasicMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}),
     ink: line(1.3),
     faint: line(1, {opacity: 0.45}),
     dashed: line(1.2, {dashed: true, dashSize: 0.28, gapSize: 0.2}),
-    goldInk: line(1.6),
+    partInk: line(1.7),
     cloud: line(2.6),
-    blue: line(2.4),
+    trail: line(3),
     dot: new MeshBasicMaterial(),
+    silhouette: new MeshBasicMaterial({side: BackSide}),
   };
+  const T = Object.fromEntries(
+    [...new Set(Object.values(TRADE_OF))].map((id) => [
+      id,
+      new MeshBasicMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}),
+    ]),
+  );
+  const paint = (id) => T[TRADE_OF[id]];
 
   const segments = (positions, material) => {
     const g = new LineSegmentsGeometry();
@@ -246,7 +267,7 @@ export function createBuilding(canvas, {onLabels, still = false}) {
     (parts[id] ??= []).push({object, apply});
   };
   const rise = (id, geometry, y) => {
-    const g = solid([geometry.translate(0, -y, 0)], M.gold, M.goldInk);
+    const g = solid([geometry.translate(0, -y, 0)], paint(id), M.partInk);
     g.position.y = y;
     part(id, g, (p) => g.scale.set(1, Math.max(0.001, p), 1));
   };
@@ -261,7 +282,9 @@ export function createBuilding(canvas, {onLabels, still = false}) {
       const geometry = round
         ? new CylinderGeometry(w, w, length, 10).rotateX(Math.PI / 2).translate(0, 0, length / 2)
         : new BoxGeometry(w, h, length).translate(0, 0, length / 2);
-      const g = solid([geometry], M.gold, round ? null : M.goldInk);
+      const g = solid([geometry], paint(id), round ? null : M.partInk);
+      // A pipe has no edges to draw, so a slightly thicker black one stands behind it.
+      if (round) g.add(new Mesh(new CylinderGeometry(w + 0.07, w + 0.07, length + 0.1, 10).rotateX(Math.PI / 2).translate(0, 0, length / 2), M.silhouette));
       g.position.copy(from);
       g.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), along));
       const [start, share] = [before / total, length / total];
@@ -280,8 +303,8 @@ export function createBuilding(canvas, {onLabels, still = false}) {
       box(1.1, 0.22, 1.1, 3.1, ROOF + 1.7, 1.4),
       box(1.1, 0.22, 1.1, 4.9, ROOF + 1.7, 1.4),
     ],
-    M.gold,
-    M.goldInk,
+    paint('rtu'),
+    M.partInk,
   );
   part('rtu', unit, (p) => {
     unit.position.y = (1 - p) * 5;
@@ -293,18 +316,18 @@ export function createBuilding(canvas, {onLabels, still = false}) {
   rise('room-cooling', box(1.3, 0.55, 0.6, -4.3, L1 + 1.9, -3), L1 + 1.9);
   run('drain', [[-4.3, L1 + 1.9, -2.6], [-3, L1 + 1.9, -2.6], [-3, L1 + 0.12, -2.6], [-3, L1 + 0.12, 3.4], [-1.2, L1 + 0.12, 3.4], [-1.2, L1 - 1.8, 3.4]], 0.1, 0.1, true);
   for (const x of [-2.1, -1.2, -0.3]) {
-    const g = solid([new CylinderGeometry(0.34, 0.34, 0.1, 20).translate(x, L1 + 0.06, 4.1)], M.gold, M.goldInk);
+    const g = solid([new CylinderGeometry(0.34, 0.34, 0.1, 20).translate(x, L1 + 0.06, 4.1)], paint('cores'), M.partInk);
     part('cores', g, () => {});
   }
   [-6, -3.6, -1.2, 1.2, 3.6, 6].forEach((x) => {
     const g = solid(
       [
-        new CylinderGeometry(0.05, 0.05, 0.6, 8).translate(x, CEILING - 0.1, 4.2),
-        new CylinderGeometry(0.26, 0.12, 0.14, 14).translate(x, CEILING - 0.42, 4.2),
+        new CylinderGeometry(0.34, 0.18, 0.18, 14).translate(x, CEILING - 0.42, 4.2),
       ],
-      M.gold,
-      null,
+      paint('heads'),
+      M.partInk,
     );
+    g.add(segments([x, CEILING + 0.2, 4.2, x, CEILING - 0.36, 4.2], M.ink));
     part('heads', g, (p) => {
       g.position.y = (1 - p) * 0.8;
     });
@@ -319,7 +342,9 @@ export function createBuilding(canvas, {onLabels, still = false}) {
   }
   const y = CEILING - 0.75;
   hatch.push(...pairs([[hx0, y, hz0], [hx1, y, hz0], [hx1, y, hz1], [hx0, y, hz1], [hx0, y, hz0]]));
-  const field = segments(hatch, M.goldInk);
+  const opening = solid([box(hx1 - hx0, 0.06, hz1 - hz0, (hx0 + hx1) / 2, y - 0.08, (hz0 + hz1) / 2)], paint('ceiling'), null);
+  part('ceiling', opening, () => {});
+  const field = segments(hatch, M.partInk);
   const fieldCount = field.geometry.instanceCount;
   part('ceiling', field, (p) => {
     field.geometry.instanceCount = Math.ceil(fieldCount * p);
@@ -332,7 +357,7 @@ export function createBuilding(canvas, {onLabels, still = false}) {
       const vectors = points.map((p) => new Vector3(...p));
       const lengths = vectors.slice(1).map((v, i) => v.distanceTo(vectors[i]));
       const group = new Group();
-      const trail = segments(new Array(6 * lengths.length).fill(0), M.blue);
+      const trail = segments(new Array(6 * lengths.length).fill(0), M.trail);
       const dot = new Mesh(new SphereGeometry(0.2, 16, 12), M.dot);
       trail.renderOrder = 5;
       dot.renderOrder = 6;
@@ -342,7 +367,7 @@ export function createBuilding(canvas, {onLabels, still = false}) {
       return [kind, {vectors, lengths, total: lengths.reduce((a, b) => a + b, 0), group, trail, dot}];
     }),
   );
-  M.blue.depthTest = false;
+  M.trail.depthTest = false;
   M.dot.depthTest = false;
 
   function drawRipple(r, progress) {
@@ -365,28 +390,21 @@ export function createBuilding(canvas, {onLabels, still = false}) {
   function theme() {
     const css = getComputedStyle(canvas);
     const get = (name) => new Color(css.getPropertyValue(name).trim());
-    const [paper, ink, gold, blue] = ['--job-paper', '--taco-ink', '--taco-gold', '--taco-blue'].map(get);
-    const dark = document.documentElement.dataset.theme === 'dark';
-    const towards = dark ? new Color('#000814') : ink;
+    const paper = new Color('#ffffff');
+    const ink = new Color('#000000');
+    const trades = new Map(Object.entries(T).map(([id, material]) => [material, get(`--${id}`)]));
     for (const [geometry, material] of toned) {
       const tones = geometry.getAttribute('tone');
       const colors = [];
-      const base = material === M.gold ? gold : paper;
-      const step = material === M.gold ? 0.1 : dark ? 0.13 : 0.035;
+      const base = trades.get(material) ?? paper;
+      const step = trades.has(material) ? 0.12 : 0.06;
       for (let i = 0; i < tones.count; i++) {
-        const c = base.clone().lerp(towards, tones.getX(i) * step);
+        const c = base.clone().lerp(ink, tones.getX(i) * step);
         colors.push(c.r, c.g, c.b);
       }
       geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
     }
-    const inkLine = dark ? ink.clone().lerp(paper, 0.35) : ink;
-    M.ink.color.copy(inkLine);
-    M.faint.color.copy(inkLine);
-    M.dashed.color.copy(inkLine);
-    M.goldInk.color.copy(dark ? new Color('#fff3c4') : ink);
-    M.cloud.color.copy(gold);
-    M.blue.color.copy(blue);
-    M.dot.color.copy(blue);
+    for (const m of [M.ink, M.faint, M.dashed, M.partInk, M.cloud, M.trail, M.dot, M.silhouette]) m.color.copy(ink);
   }
 
   let size = [1, 1];
@@ -397,8 +415,10 @@ export function createBuilding(canvas, {onLabels, still = false}) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     const span = Math.max(21.5, 20.2 * (w / h)); // keep both width and height in view
-    camera.left = -span / 2;
-    camera.right = span / 2;
+    // Most labels stand to the right of the building, so it sits left of the middle.
+    const shift = w > 600 ? span * 0.055 : 0;
+    camera.left = -span / 2 + shift;
+    camera.right = span / 2 + shift;
     camera.top = ((span / 2) * h) / w;
     camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
@@ -473,11 +493,10 @@ export function createBuilding(canvas, {onLabels, still = false}) {
   return {
     update,
     resize,
-    theme,
     dispose() {
       renderer.dispose();
       scene.traverse((o) => o.geometry?.dispose());
-      Object.values(M).forEach((m) => m.dispose());
+      [...Object.values(M), ...Object.values(T)].forEach((m) => m.dispose());
     },
   };
 }

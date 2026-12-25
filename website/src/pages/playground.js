@@ -16,7 +16,6 @@ export default function PlaygroundPage() {
       description="Run the TACO Python SDK in your browser: define an agent card, serve it, send a typed task and validate a schema, with nothing to install.">
       <header className="page-hero">
         <div className="container">
-          <p className="eyebrow">Tool · Python SDK · runs in your browser</p>
           <Heading as="h1" className="page-hero__title">
             Try the SDK without installing anything.
           </Heading>
