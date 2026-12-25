@@ -64,12 +64,12 @@ const SITE_DESCRIPTION =
  * would download the preloaded file and then the same font again.
  */
 const FONTS = [
-  {family: 'Special Gothic', file: '/fonts/special-gothic-variable.woff2', weight: '400 700', stretch: '75% 125%'},
+  {family: 'Mona Sans', file: '/fonts/mona-sans-variable.woff2', weight: '200 900'},
   {family: 'JetBrains Mono', file: '/fonts/jetbrains-mono-variable.woff2', weight: '400 600'},
 ];
 const FONT_FACES = FONTS.map(
-  ({family, file, weight, stretch}) =>
-    `@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};${stretch ? `font-stretch:${stretch};` : ''}font-display:swap;src:url('${file}') format('woff2')}`,
+  ({family, file, weight}) =>
+    `@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};font-display:swap;src:url('${file}') format('woff2')}`,
 ).join('');
 
 /** A code theme with the colors that are too pale to read replaced. */
@@ -91,7 +91,7 @@ const darkCode = readable(prismThemes.dracula, {'rgb(98, 114, 164)': 'rgb(150, 1
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'TACO',
-  tagline: 'Put your agent on the job.',
+  tagline: 'Let your agent work with theirs.',
   favicon: 'img/favicon.ico',
 
   customFields: {
@@ -184,7 +184,7 @@ const config = {
           onInlineAuthors: 'ignore',
         },
         theme: {
-          customCss: ['./src/css/custom.css', './src/css/home.css'],
+          customCss: ['./src/css/custom.css', './src/css/home.css', './src/css/how.css'],
         },
       }),
     ],
@@ -222,7 +222,7 @@ const config = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
-      image: 'img/taco-social-card.png',
+      image: 'img/taco-social-card.jpg',
       // Site-wide fallbacks. They go through the same <Head> as each page's own
       // description, which replaces them, so every page has exactly one of each.
       // (A description in headTags above would be a second, unreplaceable tag.)
@@ -241,37 +241,10 @@ const config = {
           src: 'img/taco-logo-small.png',
         },
         items: [
-          {
-            type: 'docSidebar',
-            sidebarId: 'docsSidebar',
-            position: 'left',
-            label: 'Docs',
-          },
-          {
-            to: '/docs/jobs-across-companies',
-            label: 'Shared jobs',
-            position: 'left',
-          },
-          {
-            to: '/docs/sdk',
-            label: 'SDK',
-            position: 'left',
-          },
-          {
-            to: '/playground',
-            label: 'Playground',
-            position: 'left',
-          },
-          {
-            href: 'https://github.com/pelles-ai/taco/tree/main/spec',
-            label: 'Spec',
-            position: 'left',
-          },
-          {
-            href: 'https://github.com/pelles-ai/taco/discussions',
-            label: 'Community',
-            position: 'left',
-          },
+          {to: '/how-it-works', label: 'How it works', position: 'left'},
+          {type: 'docSidebar', sidebarId: 'docsSidebar', label: 'Docs', position: 'left'},
+          {to: '/playground', label: 'Playground', position: 'left'},
+          {to: '/docs/for-contractors', label: 'For contractors', position: 'left'},
           {
             type: 'html',
             position: 'right',
@@ -292,6 +265,7 @@ const config = {
           {
             title: 'Learn',
             items: [
+              {label: 'How it works', to: '/how-it-works'},
               {label: 'Why TACO?', to: '/docs/why-taco'},
               {label: 'TACO for contractors', to: '/docs/for-contractors'},
               {label: 'Introduction', to: '/docs/intro'},
@@ -326,6 +300,7 @@ const config = {
             title: 'More',
             items: [
               {label: 'GitHub', href: 'https://github.com/pelles-ai/taco'},
+              {label: 'Spec', href: 'https://github.com/pelles-ai/taco/tree/main/spec'},
               {label: 'A2A Protocol', href: 'https://a2a-protocol.org'},
               {label: 'Linux Foundation', href: 'https://www.linuxfoundation.org/'},
               {label: 'Pelles', href: 'https://pelles.ai'},

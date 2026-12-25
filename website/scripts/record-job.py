@@ -1,4 +1,4 @@
-"""Record the change-order job that the homepage and the guide play back.
+"""Record the change-order job that the homepage and /how-it-works show.
 
     pip install "taco-agent[all]"
     python website/scripts/record-job.py
@@ -8,8 +8,10 @@ together with the released SDK. The agents are short scripts with made-up
 prices, and no language model is involved. What is recorded is what went over
 the wire: who asked whom, when, and the exact JSON.
 
-Visitors put their own agent on the job and sign its price, or refuse to. That
-is recorded once for each trade, so the page never has to make anything up.
+One run goes to the end, with all six prices approved. In the other three a
+company goes quiet, the drawing changes again, or the job is canceled. The
+homepage's own figures are in ``src/data/home-story.js``; ``check-job.mjs``
+fails when they no longer match the recording.
 
 Writes ``src/data/job-runs.json`` (the timelines) and one file per run in
 ``static/data/job-wire/`` for the runs that go wrong (the messages, loaded when
@@ -232,7 +234,7 @@ def port() -> int:
         return int(s.getsockname()[1])
 
 
-async def play(story: str, you: str = "") -> dict[str, Any]:
+async def play(story: str) -> dict[str, Any]:
     """One run. ``story`` says what goes wrong, if anything; ``you`` is the
     trade whose person the visitor plays, so its signature comes last."""
     rec = Recorder()
@@ -352,7 +354,7 @@ async def play(story: str, you: str = "") -> dict[str, Any]:
             cost=sum(r.data["totalCostImpact"] for r in result.answers),
             missing=[[r.peer.name, r.state] for r in result.not_usable],
         )
-        if story in ("approve", "reject"):
+        if story == "approved":
             firm = await boss.fan_out(
                 [Ask(a.peer, CHANGE, {**a.data, "firm": True}) for a in seen["asks"]],
                 basis=lambda: dict(drawing),
@@ -369,26 +371,15 @@ async def play(story: str, you: str = "") -> dict[str, Any]:
         return make_artifact(parts=[make_data_part({"done": True})], name="Summary")
 
     async def people() -> None:
-        """Everybody signs after a moment. The person the visitor plays is last."""
-        names = [t for t in TRADES if t != you]
+        """Everybody approves their price, one after the other."""
         while not all(agents[t].pending_approvals() for t in TRADES):
             await asyncio.sleep(0.02)
-        for name in names:
+        for name in TRADES:
             await asyncio.sleep(0.25)
             agents[name].approve(
                 agents[name].pending_approvals()[0].approval_id, person=TRADES[name]
             )
             rec.add("approved", to=name, person=TRADES[name])
-        await asyncio.sleep(0.6)
-        item = agents[you].pending_approvals()[0]
-        rec.add("your-turn", to=you, person=TRADES[you])
-        await asyncio.sleep(0.4)
-        if story == "approve":
-            agents[you].approve(item.approval_id, person=TRADES[you])
-            rec.add("approved", to=you, person=TRADES[you])
-        else:
-            agents[you].reject(item.approval_id, person=TRADES[you], reason="margin too low")
-            rec.add("rejected", to=you, person=TRADES[you])
 
     for name in TRADES:
         buys = [s for s, t in SUPPLIERS.items() if t == name]
@@ -415,7 +406,7 @@ async def play(story: str, you: str = "") -> dict[str, Any]:
     async with TacoClient(agent_url=url["contractor"]) as manager:
         rec.start()
         rec.add("start", drawing="M-201", revision="4")
-        helper = asyncio.create_task(people()) if story in ("approve", "reject") else None
+        helper = asyncio.create_task(people()) if story == "approved" else None
         started = await manager.send_message(CHANGE, {"drawing": "M-201"}, return_immediately=True)
 
         async def until(kind: str, to: str) -> None:
@@ -454,15 +445,9 @@ async def play(story: str, you: str = "") -> dict[str, Any]:
 
 
 async def main() -> None:
-    signed = [(story, you) for you in TRADES for story in ("approve", "reject")]
-    todo = [*signed, ("quiet", ""), ("revised", ""), ("canceled", "")]
-    runs = {}
-    for n in range(0, len(todo), 5):  # a few at a time, so the machine sets no pace
-        batch = todo[n : n + 5]
-        for (story, you), run in zip(
-            batch, await asyncio.gather(*(play(*run) for run in batch)), strict=True
-        ):
-            runs[f"{story}-{you}" if you else story] = run
+    stories = ("approved", "quiet", "revised", "canceled")
+    played = await asyncio.gather(*(play(story) for story in stories))
+    runs = dict(zip(stories, played, strict=True))
     wires = {}
     for name, run in runs.items():
         messages = {}

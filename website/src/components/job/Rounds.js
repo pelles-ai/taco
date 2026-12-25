@@ -1,16 +1,17 @@
 import {useState} from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 
-import {NAMES, RUNS, SDK, TRADES, money, needText, roundsOf} from '@site/src/lib/job';
+import {RUNS, SDK, TRADES, needText, roundsOf} from '@site/src/lib/job';
+import {NAMES, money} from '@site/src/lib/trades';
 
 const total = (run) => money(RUNS[run].find((e) => e.type === 'settled').cost);
 
 /** Four recordings of the same change. */
 const STORIES = [
   {
-    id: 'approve-mechanical',
+    id: 'approved',
     title: 'everyone answers',
-    end: `Six people approve their price, and ${total('approve-mechanical')} is firm.`,
+    end: `Six people approve their price, and ${total('approved')} is firm.`,
   },
   {
     id: 'quiet',
@@ -43,7 +44,7 @@ function Cell({trade, cell, old, open, onOpen}) {
   );
   const props = {
     className: `cell cell--${cell.state} ${old ? 'cell--old' : ''}`,
-    style: {'--column': TRADES.indexOf(trade) + 2, '--trade': `var(--${trade})`},
+    style: {'--column': TRADES.indexOf(trade) + 2},
   };
   return onOpen ? (
     <button type="button" {...props} aria-expanded={open} onClick={onOpen}>
@@ -128,9 +129,7 @@ export default function Rounds() {
       </div>
       <div className="rounds__heads" aria-hidden="true">
         {TRADES.map((id) => (
-          <span key={id} style={{'--trade': `var(--${id})`}}>
-            {NAMES[id]}
-          </span>
+          <span key={id}>{NAMES[id]}</span>
         ))}
         <span>Total</span>
       </div>
