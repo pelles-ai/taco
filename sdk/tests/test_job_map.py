@@ -18,7 +18,7 @@ from taco import Ask, ConstructionAgentCard, TacoAgent
 from taco import swarm as swarm_module
 from taco.cli import main
 from taco.monitor._event_bus import EventBus
-from taco.monitor._job_map import UNKNOWN_CALLER, JobMap
+from taco.monitor._job_map import UNKNOWN_CALLER, JobMap, checked
 from taco.monitor._map_server import Watched, build_map_app, read_agent
 
 from ._network import Network, answer, fine, slow, until
@@ -364,6 +364,35 @@ class TestReadingAgents:
         assert (watched.problem, watched.seen) == (None, 7)
         (job,) = jobs.snapshot(time.time())
         assert job["rows"][0]["bars"][0]["deadline"] is None
+
+    @pytest.mark.parametrize("now", [1e300, -1e300, math.nan])
+    async def test_a_clock_that_is_no_clock_adds_nothing(self, now):
+        event = {"n": 1, "at": 1000.0, "kind": "received", "task": "t", "task_type": "p"}
+        body = {"instance": "i", "agent": "x", "now": now, "events": [event]}
+        jobs = JobMap()
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, content=json.dumps(body)))
+        async with httpx.AsyncClient(transport=transport) as http:
+            await read_agent(Watched.parse("http://x"), jobs, http)
+        assert jobs.snapshot(time.time()) == []
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            {"job_ref": 7},
+            {"task_type": ["t"]},
+            {"run": {}},
+            {"peer": 1},
+            {"round": []},
+            {"state": 3},
+            {"at": "x"},
+        ],
+    )
+    def test_an_event_of_the_wrong_kind_is_left_out(self, bad):
+        good = {"n": 1, "at": 1000.0, "kind": "asked", "run": "r", "basis": 5, "missing": "x"}
+        assert checked({**good, **bad}) is None
+        assert checked(good)["basis"] == {} and checked(good)["missing"] == []
+        assert len(checked({**good, "reason": "a://" * 9999})["reason"]) == 300
+        assert checked("text") is None
 
     async def test_the_page_answers_only_to_this_machine_and_hides_tokens(self, net):
         add(net, "boss", monitor_auth_token="t0ken")

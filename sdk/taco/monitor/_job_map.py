@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+from ._event_bus import _short
+
 _Task = tuple[str, str]
 """An agent's address and one of its task ids."""
 
@@ -218,6 +220,41 @@ class JobMap:
             for key, (top_runs, received) in tops.items()
         ]
         return sorted(jobs, key=lambda job: job[0]["start"], reverse=True)
+
+
+_TEXTS = (
+    *("kind", "ask", "run", "task", "job_ref", "hop", "peer", "peer_url", "trade", "task_type"),
+    *("peer_task", "state", "reason", "outcome", "detail", "how"),
+)
+
+
+def checked(event: Any, behind: float = 0.0) -> dict[str, Any] | None:
+    """An event that is safe to work with, or None. It comes from somebody's agent.
+
+    *behind* is how far the agent's clock is behind ours.
+    """
+    if not isinstance(event, dict) or not _is_time(event.get("at"), behind):
+        return None
+    if any(not isinstance(event.get(name), str | None) for name in _TEXTS):
+        return None
+    if not isinstance(event.get("round"), int | None):
+        return None
+    good = {k: _short(v) for k, v in event.items()}
+    good["at"] += behind
+    if "deadline" in good:
+        limit = good["deadline"]
+        good["deadline"] = limit + behind if _is_time(limit, behind) else None
+    if "basis" in good and not isinstance(good["basis"], dict):
+        good["basis"] = {}
+    if "missing" in good:
+        missing = good["missing"]
+        good["missing"] = [str(m) for m in missing] if isinstance(missing, list) else []
+    return good
+
+
+def _is_time(value: Any, behind: float) -> bool:
+    """A number of seconds that is also a date. JSON from Python can have NaN in it."""
+    return isinstance(value, int | float) and 0 < value < 1e11 and 0 < value + behind < 1e11
 
 
 def _address(url: str) -> str:

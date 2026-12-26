@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ._job_map import Event, JobMap, _address
+from ._job_map import Event, JobMap, _address, checked
 from ._map_ui import HTML_MAP
 
 logger = logging.getLogger("taco.monitor")
@@ -170,7 +170,7 @@ def _tidy(events: Iterable[Event]) -> list[Event]:
 
 def _without_secrets(value: Any) -> Any:
     """Addresses may have a login or a token in them, also inside an error message."""
-    if isinstance(value, str):
+    if isinstance(value, str):  # short: checked() cuts long ones
         return _QUERY.sub(r"\1", _LOGIN.sub(r"\1", value))
     if isinstance(value, list):
         return [_without_secrets(v) for v in value]
@@ -214,12 +214,10 @@ def read_page(path: Path) -> list[SavedJob]:
 
 
 def _event(url: str, agent: str, e: dict[str, Any]) -> Event:
-    limit = e.get("deadline")
-    return (
-        _address(url),
-        str(agent),
-        {**e, "at": float(e["at"]), "deadline": None if limit is None else float(limit)},
-    )
+    good = checked(e)
+    if good is None:
+        raise TypeError("not an event")
+    return _address(url), str(agent), good
 
 
 def read_pages(paths: Iterable[Path]) -> list[SavedJob]:

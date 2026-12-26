@@ -18,7 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from ._job_map import JobMap
+from ._job_map import JobMap, checked
 from ._map_ui import HTML_MAP
 from ._saved_job import JobFolder, file_name, jobs_of, saved_page
 
@@ -55,11 +55,6 @@ class Watched:
         return cls(f"{parts.scheme}://{parts.netloc}{path}", own or token)
 
 
-def _is_time(value: Any) -> bool:
-    """A number of seconds that is also a date. JSON from Python can have NaN in it."""
-    return isinstance(value, (int, float)) and 0 < value < 1e11
-
-
 async def read_agent(agent: Watched, jobs: JobMap, http: httpx.AsyncClient) -> None:
     """Take over what happened at one agent since the last time."""
     headers = {"Authorization": f"Bearer {agent.token}"} if agent.token else {}
@@ -82,12 +77,8 @@ async def read_agent(agent: Watched, jobs: JobMap, http: httpx.AsyncClient) -> N
         behind = time.time() - float(body["now"])  # its clock may be off
         for event in body["events"]:
             agent.seen = event["n"]
-            if not _is_time(event.get("at")):
-                continue
-            event["at"] += behind
-            limit = event.get("deadline")
-            event["deadline"] = limit + behind if _is_time(limit) else None
-            jobs.add(agent.url, agent.name, event)
+            if good := checked(event, behind):
+                jobs.add(agent.url, agent.name, good)
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         agent.problem = f"not reachable ({type(exc).__name__})"
 
