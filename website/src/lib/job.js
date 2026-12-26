@@ -40,6 +40,7 @@ export const duration = (run) => run[run.length - 1].t;
  */
 export function roundsOf(run) {
   const revised = eventTime(run, 'revision');
+  const newest = run.findLast((e) => e.type === 'revision')?.revision;
   const rounds = [];
   const cells = {};
   for (const e of run) {
@@ -55,7 +56,11 @@ export function roundsOf(run) {
     }
     const cell = cells[e.id];
     if (!cell) continue;
-    if (e.type === 'answer') Object.assign(cell, {state: 'answered', cost: e.cost, work: e.work});
+    if (e.type === 'answer') {
+      Object.assign(cell, {state: 'answered', cost: e.cost, work: e.work});
+      // An answer that names its drawing decides for itself, however late it was asked.
+      if (e.revision && e.t > revised && revised !== null && e.revision !== newest) cell.old = true;
+    }
     if (e.type === 'stopped') cell.state = 'stopped';
   }
   const settled = run.find((e) => e.type === 'settled');
@@ -64,6 +69,7 @@ export function roundsOf(run) {
     if (last) last.cells[id].state = state;
   }
   rounds.forEach((round, i) => {
+    round.old ||= Object.values(round.cells).some((c) => c.old);
     round.cost = stateAt(run, i + 1 < rounds.length ? rounds[i + 1].t - 0.001 : (settled?.t ?? duration(run))).cost;
   });
   return rounds;
@@ -111,13 +117,16 @@ export function stateAt(run, t) {
         break;
       case 'answer': {
         delete s.asks[e.id];
-        const old = revisedAt !== null && askedAt[e.id] < revisedAt;
+        const old = revisedAt !== null && (e.revision ? e.revision !== s.revision : askedAt[e.id] < revisedAt);
         if (!(a.state === 'approved')) a.state = old ? 'old' : 'answered';
         Object.assign(a, {since: e.t, cost: e.cost, work: e.work});
-        for (const [id] of e.work) s.parts[id] ??= e.t;
+        for (const [id] of e.work ?? []) s.parts[id] ??= e.t;
         s.log.push({...e, old, firm: firm[e.id]});
         break;
       }
+      case 'quiet':
+        Object.assign(a, {state: 'quiet', since: e.t});
+        break;
       case 'waiting':
         Object.assign(a, {state: 'waiting', since: e.t, person: e.person});
         break;

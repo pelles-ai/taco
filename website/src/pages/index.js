@@ -68,7 +68,7 @@ function Point() {
       <p className="told__note">
         This is a recording of nine agents working together: a general contractor, six trades and two suppliers. They are
         simple scripts with made-up prices, so it shows how the asking works, not how well an AI prices a change.{' '}
-        <Link to="/how-it-works">See every price and message</Link>
+        <Link to="/how-it-works">See every price and message</Link>, or <Link to="/break-the-job">try to break the job yourself</Link>
       </p>
     </section>
   );

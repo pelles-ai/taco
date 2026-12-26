@@ -28,7 +28,7 @@ function RoundSheet() {
       <p className="part__lede">
         Mechanical answers {money(STEPS[0].total)} and names three trades its unit affects. The general contractor’s agent asks
         them, their answers name more, and it keeps going until no answer changes anything. A new price replaces the one
-        before it.
+        before it. <Link to="/break-the-job">Run the job yourself and try to break it</Link>
       </p>
       <Rounds />
     </section>

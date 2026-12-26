@@ -236,6 +236,7 @@ export function createScene(canvas) {
 
   let goal = 0;
   let approved = false;
+  let live = null;
   let time = 0;
   const pointer = {x: 0, y: 0};
   // What is on screen, always on its way to what it should be.
@@ -259,19 +260,20 @@ export function createScene(canvas) {
 
   function advance(dt) {
     const stop = Math.max(0, Math.min(DECIDE, Math.round(goal)));
-    const lit = stop === DECIDE && approved ? LIT_APPROVED : LIT[stop];
+    const lit = live ? live.lit : stop === DECIDE && approved ? LIT_APPROVED : LIT[stop];
     const ease = 1 - Math.exp(-dt * 3.2);
     const toward = (key, value, by = ease) => {
       now[key] += (value - now[key]) * by;
     };
     toward('stop', goal);
-    toward('work', stop === DECIDE && approved ? 1 : WORK[stop]);
-    toward('unit', stop ? 1 : 0);
+    toward('work', live ? live.work : stop === DECIDE && approved ? 1 : WORK[stop]);
+    const landed = (live ? live.started : stop) ? 1 : 0;
+    toward('unit', landed);
     toward('x', pointer.x);
     toward('y', pointer.y);
     for (const id of TRADES) toward(id, lit.includes(id) ? 1 : 0);
     const before = now.drop;
-    toward('drop', stop ? 1 : 0, 1 - Math.exp(-dt * 1.6));
+    toward('drop', landed, 1 - Math.exp(-dt * 1.6));
     if (Math.abs(now.drop - before) > 1e-5) renderer.shadowMap.needsUpdate = true;
   }
 
@@ -324,6 +326,10 @@ export function createScene(canvas) {
     resize,
     goTo(stop) {
       goal = stop;
+    },
+    /** Lights the building from a job that is running, instead of from the story. */
+    show(job) {
+      live = job;
     },
     approve(yes) {
       approved = yes;

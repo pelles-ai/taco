@@ -26,7 +26,7 @@ export default function PlaygroundPage() {
               Pyodide
             </a>
             , Python compiled to WebAssembly, so your code never leaves this page. Edit anything and
-            run it again.
+            run it again. To see nine agents at work together, <Link to="/break-the-job">break the job</Link>.
           </p>
         </div>
       </header>
