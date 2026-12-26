@@ -16,6 +16,7 @@ No API keys or configuration needed — run these right away:
 |---|---|---|
 | [`quick_start.py`](https://github.com/pelles-ai/taco/blob/main/examples/quick_start.py) | Minimal single-file agent with monitor UI | [Quick Start](/docs/getting-started/quick-start) |
 | [`peer_communication.py`](https://github.com/pelles-ai/taco/blob/main/examples/peer_communication.py) | Two agents talking via `TacoAgent` with peer discovery | [Agent-to-Agent Communication](/docs/getting-started/multi-agent) |
+| [`practice_agent/`](https://github.com/pelles-ai/taco/tree/main/examples/practice_agent) | A supplier that is difficult in seven ways, to try your own agent against | [Practice with a Difficult Supplier](/docs/getting-started/practice-agent) |
 
 ```bash
 # Minimal agent — runs on http://localhost:8080

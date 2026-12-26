@@ -17,6 +17,7 @@
 - [TACO for Contractors](https://taco-protocol.com/docs/for-contractors): The plain-language version for people who do not write code: what it does, what it does not do, what to ask software vendors, and who to talk to.
 - [Quick Start](https://taco-protocol.com/docs/getting-started/quick-start): Run a TACO agent in two minutes with `pip install "taco-agent[all]"`.
 - [Build Your First Agent](https://taco-protocol.com/docs/getting-started/build-agent): Step-by-step guide to building a TACO-compatible construction agent.
+- [Practice with a Difficult Supplier](https://taco-protocol.com/docs/getting-started/practice-agent): Run a practice supplier on your machine, no key. Send a `bom-v1`, get a made-up `quote-v1`. Add `"practice"` (`slow`, `question`, `approval`, `rejected`, `fails`, `incomplete`, `invalid`) to see how your agent copes.
 - [Agent-to-Agent Communication](https://taco-protocol.com/docs/getting-started/multi-agent): Connect agents with `TacoAgent` peer discovery.
 - [Jobs Across Companies](https://taco-protocol.com/docs/jobs-across-companies): Several agents on one job (experimental): `fan_out` asks many at once, `coordinate` asks in rounds until answers fit, canceling reaches every level, limits only get tighter on the way down, and `request_approval` holds a firm offer until a person approves it.
 - [Integrate an Existing Platform](https://taco-protocol.com/docs/getting-started/integrate-platform): How to add TACO support to an existing construction platform via an agent sidecar.

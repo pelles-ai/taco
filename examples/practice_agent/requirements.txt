@@ -1,0 +1,4 @@
+# For the container: the published package, as anybody would install it.
+taco-agent[server]==0.13.0
+# guard.py knows how this version ends a call.
+a2a-sdk[http-server]==1.4.1
