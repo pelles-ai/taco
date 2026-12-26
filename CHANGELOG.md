@@ -11,6 +11,11 @@ been dated yet) as that version's GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+- **An empty task store of your own is no longer replaced.** `A2AServer(task_store=...)` and `TacoAgent(task_store=...)` ignored a store that defines `__len__` and had no tasks yet, and kept tasks in memory instead, without a word. Whatever that store did, such as saving tasks or limiting who can list them, did not happen.
+
+## [0.13.0] — 2026-12-26
+
 ### Added
 - **Play a shared job again.** `taco map --save jobs/ …` saves every job as a web page, and *Save this job* on the map saves one. The page needs no server and no TACO: open it, press *Play* or step through what happened, and send it to whoever asks why a job came out incomplete. Like the map, it holds who and when, and the reasons agents gave, but no requests or answers. [Example](https://taco-protocol.com/saved-job.html), [guide](https://taco-protocol.com/docs/jobs-across-companies#play-a-job-again).
 - **Compare two jobs.** `taco replay jobs/` puts saved jobs on one page, where you can set one next to another: what each agent did, on which revision of the drawings, and how long it took.

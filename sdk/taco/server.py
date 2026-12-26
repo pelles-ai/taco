@@ -1087,7 +1087,8 @@ class A2AServer:
         # push_notifications, plug in an InMemoryPushNotificationConfigStore
         # by default so callers can register webhooks out of the box.
         self._a2a_card_pb = self._to_protobuf_card(agent_card)
-        self._task_store = task_store or InMemoryTaskStore()
+        # Not ``or``: an empty store that defines ``__len__`` is falsy.
+        self._task_store = task_store if task_store is not None else InMemoryTaskStore()
         if push_config_store is None and (
             agent_card.capabilities is not None and agent_card.capabilities.push_notifications
         ):
