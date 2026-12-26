@@ -13,6 +13,7 @@ It sees who and when, never what was said: job events carry no payloads.
 from __future__ import annotations
 
 import contextlib
+import math
 from collections import deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -228,6 +229,12 @@ _TEXTS = (
 )
 
 
+_NEEDED = {
+    "asked": ("run", "ask", "peer", "peer_url", "task_type"),
+    "received": ("task", "task_type", "job_ref"),
+}
+
+
 def checked(event: Any, behind: float = 0.0) -> dict[str, Any] | None:
     """An event that is safe to work with, or None. It comes from somebody's agent.
 
@@ -239,7 +246,9 @@ def checked(event: Any, behind: float = 0.0) -> dict[str, Any] | None:
         return None
     if not isinstance(event.get("round"), int | None):
         return None
-    good = {k: _short(v) for k, v in event.items()}
+    if any(not event.get(name) for name in _NEEDED.get(event.get("kind") or "", ())):
+        return None
+    good = {k: _finite(_short(v)) for k, v in event.items()}
     good["at"] += behind
     if "deadline" in good:
         limit = good["deadline"]
@@ -250,6 +259,17 @@ def checked(event: Any, behind: float = 0.0) -> dict[str, Any] | None:
         missing = good["missing"]
         good["missing"] = [str(m) for m in missing] if isinstance(missing, list) else []
     return good
+
+
+def _finite(value: Any) -> Any:
+    """Without NaN and infinity, which a browser cannot read."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_finite(v) for v in value]
+    return value
 
 
 def _is_time(value: Any, behind: float) -> bool:

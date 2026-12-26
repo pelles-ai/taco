@@ -388,11 +388,41 @@ class TestReadingAgents:
         ],
     )
     def test_an_event_of_the_wrong_kind_is_left_out(self, bad):
-        good = {"n": 1, "at": 1000.0, "kind": "asked", "run": "r", "basis": 5, "missing": "x"}
+        good = {"n": 1, "at": 1000.0, "kind": "ended", "run": "r", "basis": 5, "missing": "x"}
         assert checked({**good, **bad}) is None
         assert checked(good)["basis"] == {} and checked(good)["missing"] == []
         assert len(checked({**good, "reason": "a://" * 9999})["reason"]) == 300
         assert checked("text") is None
+
+    async def test_one_bad_agent_does_not_hide_the_jobs_of_the_others(self):
+        """Whatever it sends, the page still gets its data as JSON a browser can read."""
+        odd = [None, 7, "", "x", [], {}, math.nan, [math.inf], {"a": math.nan}, True]
+        fields = ("run", "ask", "task", "job_ref", "peer", "peer_url", "task_type", "round")
+        fields += ("basis", "missing", "deadline", "reason", "complete", "outcome", "how", "state")
+        whole = {"run": "r", "ask": "a", "task": "t", "job_ref": "j", "peer": "p", "round": 1}
+        whole |= {"peer_url": "http://p", "task_type": "t", "deadline": 1030.0}
+        kinds = ("asked", "received", "sent", "replied", "stopped", "task", "ended", "new")
+        events = [
+            {**whole, "kind": kind, "at": 1000.0, name: value}
+            for name in fields
+            for value in odd
+            for kind in kinds
+        ]
+        good = {**whole, "kind": "asked", "at": 1000.0, "run": "good", "ask": "good", "task": None}
+
+        def reply(request):
+            mine = [good] if request.url.host == "good" else events
+            numbered = [{**event, "n": n} for n, event in enumerate(mine, 1)]
+            body = {"instance": "i", "agent": request.url.host, "now": 1000.0, "events": numbered}
+            return httpx.Response(200, content=json.dumps(body))
+
+        jobs = JobMap()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as http:
+            for name in ("bad", "good"):
+                await read_agent(watched := Watched.parse(f"http://{name}"), jobs, http)
+                assert watched.problem is None
+        shown = json.loads(json.dumps(jobs.snapshot(time.time()), allow_nan=False))
+        assert "good" in [job["by"] for job in shown]
 
     async def test_the_page_answers_only_to_this_machine_and_hides_tokens(self, net):
         add(net, "boss", monitor_auth_token="t0ken")
