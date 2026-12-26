@@ -7,14 +7,21 @@ Usage::
     taco inspect <url>
     taco send [--protocol 0.3|1.0|auto] <url> <task_type> [json_file]
     taco health <url>
+    taco map <url> [<url> ...]
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import secrets
+import socket
 import sys
+import tempfile
 import uuid
+import webbrowser
+from pathlib import Path
 
 from . import __version__
 from .client import (
@@ -268,6 +275,41 @@ def _cmd_list_tasks(args: argparse.Namespace) -> None:
         print(f"Next page cursor: {next_token}")
 
 
+def _cmd_map(args: argparse.Namespace) -> None:
+    """Serve a page on this machine that shows the agents' shared jobs live."""
+    try:
+        import uvicorn
+
+        from .monitor._map_server import Watched, build_map_app
+    except ImportError:
+        print("taco map needs: pip install 'taco-agent[all]'", file=sys.stderr)
+        sys.exit(1)
+    try:
+        agents = [Watched.parse(url, args.token) for url in args.urls]
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+    # Taken now, so that the browser finds something and a used port is an error.
+    try:
+        listening = socket.create_server(("127.0.0.1", args.port))
+    except OSError as exc:
+        print(f"Error: cannot use port {args.port}: {exc.strerror}", file=sys.stderr)
+        sys.exit(1)
+    secret = secrets.token_urlsafe(16)
+    address = f"http://127.0.0.1:{listening.getsockname()[1]}/#{secret}"
+    print(f"Job map: {address}  (Ctrl-C stops it)", flush=True)
+    server = uvicorn.Server(uvicorn.Config(build_map_app(agents, secret), log_level="warning"))
+    with tempfile.TemporaryDirectory(prefix="taco-map-") as private:
+        if not args.no_browser:
+            # Everyone on this machine can read a command line, so the browser gets
+            # a file that only this user can read, and the file has the address.
+            page = Path(private, "open.html")
+            page.write_text(f'<meta http-equiv="refresh" content="0;url={address}">')
+            webbrowser.open(page.as_uri())
+        with contextlib.suppress(KeyboardInterrupt):
+            server.run(sockets=[listening])
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="taco",
@@ -280,7 +322,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--token",
         default=None,
-        help="Bearer token for agents that require auth (sent by send and list-tasks)",
+        help="Bearer token for agents that require auth (sent by send and list-tasks; "
+        "for map, the agents' monitor token)",
     )
 
     sub = parser.add_subparsers(dest="command")
@@ -318,6 +361,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", action="store_true", help="Print the raw JSON-RPC result instead of a table"
     )
 
+    p_map = sub.add_parser(
+        "map",
+        help="Show your own agents' shared jobs live in the browser",
+        description="Reads the monitors of agents started with enable_monitor=True and shows "
+        "who was asked in which round, who is late and what was canceled.",
+    )
+    p_map.add_argument(
+        "urls",
+        nargs="+",
+        metavar="url",
+        help="Agent base URL. Add #token=... if only this agent's monitor needs a token",
+    )
+    p_map.add_argument("--port", type=int, default=8900, help="Port of the page (default: 8900)")
+    p_map.add_argument("--no-browser", action="store_true", help="Do not open the browser")
+
     return parser
 
 
@@ -335,6 +393,7 @@ def main(argv: list[str] | None = None) -> None:
         "send": _cmd_send,
         "health": _cmd_health,
         "list-tasks": _cmd_list_tasks,
+        "map": _cmd_map,
     }
     try:
         commands[args.command](args)

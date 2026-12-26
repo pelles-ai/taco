@@ -12,6 +12,13 @@ been dated yet) as that version's GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- **Watch a shared job live.** `taco map http://localhost:8001 http://localhost:8002` opens a page on your machine that shows your agents' shared jobs while they run: who was asked in which round, who asked whom below them, who is late, what waits for a person and what a cancel stopped. It reads the monitors of agents started with `enable_monitor=True`. [Guide](https://taco-protocol.com/docs/jobs-across-companies#watch-a-job).
+- The monitor records what happens to shared jobs and serves it at `/monitor/api/jobs`, behind the same `monitor_auth_token`. It holds who and when, and the reasons agents gave, but no requests or answers.
+- `examples/shared_job.py --map` runs the example slowly enough to watch it.
+
+## [0.11.0] — 2026-12-25
+
+### Added
 - **A handler can ask the caller a question.** Raise `InputRequired("Is the new unit 208 V or 480 V?")` and the task waits in A2A's `input-required` state. The caller answers with `TacoClient.send_message(..., task_id=task.id)`, and the handler runs again. `all_input(task)` has everything the caller sent so far. Whoever follows the task keeps seeing what happens to it. `fan_out()` still counts such a reply as failed, and now gives the question as the reason. [Guide](https://taco-protocol.com/docs/sdk#ask-the-caller-a-question).
 - [A2A's official test kit](https://github.com/a2aproject/a2a-tck) runs on every change, against a TACO agent over JSON-RPC. One check fails by design: it asks for an answer without a task, and a TACO agent always answers with a task.
 - `ConstructionAgentCard(default_input_modes=[...])` lists the file types your agent reads.

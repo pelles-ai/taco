@@ -1,12 +1,12 @@
 ---
 sidebar_position: 7
 title: CLI Reference
-description: The `taco` command — discover agents, inspect capabilities, send tasks, list tasks, and check health straight from the terminal.
+description: The `taco` command — discover agents, inspect capabilities, send tasks, list tasks, check health and watch shared jobs straight from the terminal.
 ---
 
 # CLI Reference
 
-The `taco` command-line tool lets you interact with TACO agents from the terminal — discover capabilities, send tasks, list tasks, and check health.
+The `taco` command-line tool lets you interact with TACO agents from the terminal — discover capabilities, send tasks, list tasks, check health and watch shared jobs.
 
 ## Installation
 
@@ -151,6 +151,22 @@ Handlers: echo, estimate
 
 Use this to verify an agent is running and see which handlers are registered.
 
+### `taco map`
+
+Show your agents' [shared jobs](./jobs-across-companies#watch-a-job) live in the browser. The agents need `enable_monitor=True`.
+
+```bash
+taco map http://localhost:8001 http://localhost:8002
+
+# The monitor of one agent needs a token
+taco map http://localhost:8001 "http://localhost:8002/#token=$MONITOR_TOKEN"
+
+# Another port, and do not open the browser
+taco map http://localhost:8001 --port 9000 --no-browser
+```
+
+The page runs on your machine only. Its address ends in a secret, so open the full address that the command prints. This command also needs the server part of the SDK: `pip install "taco-agent[all]"`.
+
 ## Global options
 
 Global options go before the command name.
@@ -158,7 +174,7 @@ Global options go before the command name.
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--timeout` | `30` | HTTP timeout in seconds |
-| `--token` | — | Bearer token sent as `Authorization: Bearer <token>` by `send` and `list-tasks`, for agents that require auth |
+| `--token` | — | Bearer token sent as `Authorization: Bearer <token>` by `send` and `list-tasks`, for agents that require auth. For `map`, the token of the agents' monitors |
 | `--version` | — | Print the taco-agent version and exit |
 
 ```bash

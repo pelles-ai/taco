@@ -263,8 +263,9 @@ class _OutcomeQueue:
     than raising, so the monitor reads the outcome off the queue.
     """
 
-    def __init__(self, inner: Any) -> None:
+    def __init__(self, inner: Any, on_state: Any = None) -> None:
         self._inner = inner
+        self._on_state = on_state
         self.state: int | None = None
         self.message: str | None = None
 
@@ -275,6 +276,8 @@ class _OutcomeQueue:
             self.state = event.status.state
             texts = [p.text for p in event.status.message.parts if p.text]
             self.message = " ".join(texts) or None
+            if self._on_state is not None:
+                self._on_state(event.status.state)
         await self._inner.enqueue_event(event)
 
     def __getattr__(self, name: str) -> Any:
@@ -307,7 +310,8 @@ def _wrap_executor(server: A2AServer, bus: EventBus) -> None:
         )
 
         start = time.monotonic()
-        outcome: Any = _OutcomeQueue(event_queue)  # duck-types EventQueue
+        on_state = _note_received(bus, metadata, task_id, task_type)
+        outcome: Any = _OutcomeQueue(event_queue, on_state)  # duck-types EventQueue
         try:
             await original_execute(context, outcome)
             duration_ms = (time.monotonic() - start) * 1000
@@ -356,7 +360,45 @@ def _wrap_executor(server: A2AServer, bus: EventBus) -> None:
             )
             raise
 
+    original_cancel = executor.cancel
+
+    async def monitored_cancel(context: Any, event_queue: Any) -> None:
+        await original_cancel(context, event_queue)
+        bus.note_job("task", task=context.task_id, state="canceled")
+
     executor.execute = monitored_execute  # type: ignore[assignment]
+    executor.cancel = monitored_cancel  # type: ignore[assignment]
+
+
+def _note_received(bus: EventBus, metadata: Any, task_id: str, task_type: Any) -> Any:
+    """Record a request that belongs to a shared job. Returns a way to note its states."""
+    from a2a.types.a2a_pb2 import TaskState
+
+    from ..errors import TacoTaskError
+    from ..swarm import read_job_link
+
+    try:
+        link = read_job_link(metadata)
+    except TacoTaskError:  # the server refuses it
+        link = None
+    if link is None:
+        return None
+    bus.note_job(
+        "received",
+        task=task_id,
+        task_type=str(task_type),
+        job_ref=link.job_ref,
+        hop=link.hop,
+        depth=link.depth,
+        deadline=link.deadline.timestamp() if link.deadline else None,
+        basis=link.basis,
+    )
+
+    def on_state(state: int) -> None:
+        name = TaskState.Name(state).removeprefix("TASK_STATE_")
+        bus.note_job("task", task=task_id, state=name.lower().replace("_", "-"))
+
+    return on_state
 
 
 # ---------------------------------------------------------------------------

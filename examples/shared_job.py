@@ -10,6 +10,7 @@ Run:
     pip install "taco-agent[all]"     # or, from this repo: pip install -e "../sdk[all]"
     python shared_job.py              # asks you to approve
     python shared_job.py --yes        # approves for you
+    python shared_job.py --map        # slower, so you can watch it with `taco map`
 
 The agents are plain functions with made-up prices: no AI model and no key.
 Shared jobs are experimental and may change in a minor version.
@@ -37,6 +38,8 @@ logging.getLogger("a2a").setLevel(logging.ERROR)
 
 CHANGE = "change-order-analysis"
 PORTS = {"mechanical": 9101, "electrical": 9102}
+CONTRACTOR = 9100  # only served to show its side of the job, with --map
+WATCH = "--map" in sys.argv
 
 
 def change_order(trade, work, needs, firm):
@@ -82,9 +85,11 @@ def trade_agent(trade):
         csi_divisions=["23"] if trade == "mechanical" else ["26"],
         skills=[ConstructionSkill(id=CHANGE, task_type=CHANGE, output_schema="change-order-v1")],
     )
-    agent = TacoAgent(card)
+    agent = TacoAgent(card, enable_monitor=WATCH)
 
     async def analyze(task, data):
+        if WATCH:
+            await asyncio.sleep(3)  # as if it had something to think about
         work, needs = price(trade, [need["kind"] for need in data["needs"]])
         firm = data.get("firm", False)
         artifact = make_artifact(
@@ -113,12 +118,16 @@ async def approve_prices(agents, yes):
         await asyncio.sleep(0.05)
 
 
-async def contractor():
-    """Ask in rounds until nothing changes, then ask everyone for a firm price."""
+def contractor_agent():
     card = ConstructionAgentCard(
         name="General Contractor", trade="general", csi_divisions=["01"], skills=[]
     )
-    agent = TacoAgent(card, peers=[f"http://127.0.0.1:{port}" for port in PORTS.values()])
+    peers = [f"http://127.0.0.1:{port}" for port in PORTS.values()]
+    return TacoAgent(card, peers=peers, enable_monitor=WATCH)
+
+
+async def contractor(agent):
+    """Ask in rounds until nothing changes, then ask everyone for a firm price."""
     try:
         # A served agent finds its peers by itself. A script has to look.
         missing = await agent.discover_peers()
@@ -171,16 +180,26 @@ def show(result, title):
 
 async def main():
     agents = [trade_agent(trade) for trade in PORTS]
+    boss = contractor_agent()
+    served = dict(zip(PORTS.values(), agents, strict=True))
+    if WATCH:
+        served[CONTRACTOR] = boss
     servers = [
         uvicorn.Server(uvicorn.Config(a.app, host="127.0.0.1", port=port, log_level="warning"))
-        for a, port in zip(agents, PORTS.values(), strict=True)
+        for port, a in served.items()
     ]
     running = [asyncio.create_task(server.serve()) for server in servers]
     while not all(server.started for server in servers):
         await asyncio.sleep(0.05)
     approving = asyncio.create_task(approve_prices(agents, "--yes" in sys.argv))
     try:
-        await contractor()
+        if WATCH:
+            addresses = " ".join(f"http://127.0.0.1:{port}" for port in sorted(served))
+            print(f"In another terminal:\n    taco map {addresses}")
+            await asyncio.to_thread(input, "Press Enter here to start the job. ")
+        await contractor(boss)
+        if WATCH:
+            await asyncio.to_thread(input, "\nPress Enter to stop the agents. ")
     finally:
         approving.cancel()
         for server in servers:

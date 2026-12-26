@@ -127,6 +127,25 @@ Use a total only when `result.complete` is true: it settled, somebody was asked 
 
 An agent that fails or is late is not asked again while its question and the drawing revisions stay the same.
 
+## Watch a job
+
+Start your agents with `enable_monitor=True`, then name them:
+
+```bash
+taco map http://localhost:8001 http://localhost:8002 http://localhost:8003
+```
+
+![The job map of a job with a late company. Each agent has a row, and time runs from left to right. The plumbing agent's bar is red, and its details say that no answer came before the deadline and that it stopped.](/img/job-map.jpg)
+
+A page opens on your machine and follows every shared job of these agents. Each agent has a row below whoever asked it, and each question is a bar. Click a bar to see its deadline, its reason and what a cancel did. An outlined bar was asked again in a later round.
+
+- It shows who and when, not the requests or the answers. It does show the reasons agents gave, for example for a failure, and those are their own words.
+- It sees only agents you name. If you watch the contractor alone, a trade shows up, but the suppliers it asked do not. Other companies' monitors are not yours to read.
+- An agent whose monitor has a token needs it here too: add `#token=...` to its address, or `taco --token ... map` if all of them share one.
+- The agent that asks has to be a running agent. A [script](#in-a-script) has no monitor, so its questions show only at the agents that received them.
+
+To try it, run [`shared_job.py --map`](https://github.com/pelles-ai/taco/blob/main/examples/shared_job.py).
+
 ## Delegated or subcontracted
 
 Choose per request. The difference is what the other agent learns.

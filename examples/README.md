@@ -26,6 +26,8 @@ python peer_communication.py orchestrator  # Terminal 2
 
 # A job shared by three companies, in one terminal
 python shared_job.py
+# Slower, to watch it live with `taco map`
+python shared_job.py --map
 ```
 
 The docstrings of the first two have a `curl` command that sends them a task.

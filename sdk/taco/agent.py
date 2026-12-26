@@ -691,6 +691,12 @@ class TacoAgent:
             if isinstance(result, Exception):
                 logger.warning("Peer still not reachable: %s", result)
 
+    def _note_job(self, kind: str, **fields: Any) -> None:
+        """Record what happened to a shared job, if this agent has a monitor."""
+        bus = self._server.monitor_event_bus
+        if bus is not None:
+            bus.note_job(kind, **fields)
+
     async def close(self, timeout: float = 5.0) -> None:
         """Finish canceling late agents, then close the connections to peers.
 

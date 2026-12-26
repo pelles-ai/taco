@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import logging
+import time
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -90,6 +91,20 @@ class MonitorServer:
                     "agentName": agent_name,
                     "eventCount": bus.event_count,
                     "maxEvents": bus.max_events,
+                }
+            )
+
+        @app.get("/api/jobs")
+        async def get_jobs(request: Request, after: int = 0) -> JSONResponse:
+            """What happened to shared jobs, for ``taco map``. No payloads."""
+            if not self._authorized(request):
+                return unauthorized()
+            return JSONResponse(
+                {
+                    "agent": agent_name,
+                    "instance": bus.instance,
+                    "now": time.time(),
+                    "events": bus.jobs_after(after),
                 }
             )
 
