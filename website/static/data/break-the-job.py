@@ -367,6 +367,7 @@ class Job:
 
     async def run(self) -> None:
         self.working: Counter[str] = Counter()
+        others = asyncio.all_tasks()
         client = httpx.AsyncClient
 
         class InMemory(client):  # type: ignore[misc, valid-type]
@@ -392,6 +393,15 @@ class Job:
             self.task_id = started.id
             await self.over.wait()
         finally:
+            # Whoever still waits stops here, or it would report into the next job.
+            self.emit = lambda *args, **fields: None
+            left = asyncio.all_tasks() - others - {asyncio.current_task()}
+            if left:
+                _, left = await asyncio.wait(left, timeout=0.4)  # most are about to end
+            for work in left:
+                work.cancel()
+            if left:
+                await asyncio.wait(left, timeout=2)
             if self.manager:
                 await self.manager.close()
             for agent in self.agents.values():

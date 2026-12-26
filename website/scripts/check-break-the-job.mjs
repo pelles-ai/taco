@@ -82,6 +82,9 @@ async function play({acts = [], shared = true, deadline = true, wait = 10}) {
   if (!over) await run(halt);
   await job;
   await Promise.all(timers);
+  // A job that waited forever must not go on unseen and report into the next one.
+  const left = await py.runPythonAsync('import asyncio\nlen(asyncio.all_tasks()) - 1');
+  assert.equal(left, 0, `${left} tasks of this job are still running`);
   return events;
 }
 
