@@ -838,7 +838,7 @@ The monitor UI is mounted at `/monitor` on the agent's existing port — no extr
 - **Live dashboard** at `/monitor/` with real-time event timeline
 - **WebSocket** at `/monitor/ws` for live event streaming
 - **REST API** at `/monitor/api/events`, `/monitor/api/info`, `/monitor/api/clear`
-- **Shared jobs** at `/monitor/api/jobs`: who was asked and what became of it, without requests or answers. [`taco map`](/docs/jobs-across-companies#watch-a-job) draws them for several agents at once
+- **Shared jobs** at `/monitor/api/jobs`: who was asked and what became of it, without requests or answers. [`taco map`](/docs/jobs-across-companies#watch-a-job) draws them for several agents at once and [saves them](/docs/jobs-across-companies#play-a-job-again)
 
 Events are tagged with labels like `RECEIVED`, `REPLIED`, `CALLING`, `GOT REPLY`, `PROCESSING`, `COMPLETED`, `FAILED`, and `DISCOVERY` for clear traceability.
 

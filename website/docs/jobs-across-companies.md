@@ -146,6 +146,30 @@ A page opens on your machine and follows every shared job of these agents. Each 
 
 To try it, run [`shared_job.py --map`](https://github.com/pelles-ai/taco/blob/main/examples/shared_job.py).
 
+## Play a job again
+
+The map forgets a job when you stop it. To keep every job, name a folder:
+
+```bash
+taco map http://localhost:8001 http://localhost:8002 http://localhost:8003 --save jobs/
+```
+
+Each job becomes one web page. A job that is still running when you stop the map is saved as far as it got. To keep a single job, press **Save this job** on the map.
+
+[Open a saved job](pathname:///saved-job.html). Press **Play**, or step through what happened. Our example has two runs of one job, by agents without an AI model. In the first run, plumbing never answers.
+
+To compare your own runs, put them on one page:
+
+```bash
+taco replay jobs/
+```
+
+Then pick a second job under **Compare with**. You see what each agent did in both, how long it took and which revision of the drawings it was asked about.
+
+- A saved page needs no server and no TACO, and it loads nothing from the internet. You can send it to somebody.
+- Look through it before you do. It has no requests and no answers, so no prices. But it has the names and addresses of the agents, including the suppliers a trade asked if you watched them too, and the reasons agents gave in their own words.
+- It cannot say why a price is what it is. It says who was asked, in which order, and who was missing.
+
 ## Delegated or subcontracted
 
 Choose per request. The difference is what the other agent learns.

@@ -13,13 +13,23 @@ It sees who and when, never what was said: job events carry no payloads.
 from __future__ import annotations
 
 import contextlib
+import logging
+import math
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+from ._event_bus import _short
+
+logger = logging.getLogger("taco.monitor")
+
 _Task = tuple[str, str]
 """An agent's address and one of its task ids."""
+
+Event = tuple[str, str, dict[str, Any]]
+"""An agent's address, its name and what its monitor recorded."""
 
 _KEEP_EVENTS = 20_000
 _KEEP_JOBS = 50
@@ -55,6 +65,7 @@ class _Bar:
     peer_url: str = ""
     peer_task: _Task | None = None
     asked_again: bool = False
+    id: str = ""
 
 
 @dataclass
@@ -69,17 +80,25 @@ class _Run:
     how: str | None = None
     complete: bool = False
     missing: list[str] = field(default_factory=list)
+    id: _Task = ("", "")
 
 
 class JobMap:
     """Collects job events and says what every job looks like now."""
 
-    def __init__(self) -> None:
-        self._events: deque[tuple[str, str, dict[str, Any]]] = deque(maxlen=_KEEP_EVENTS)
+    def __init__(self, events: Iterable[Event] = (), keep: int | None = _KEEP_EVENTS) -> None:
+        self._events: deque[Event] = deque(events, maxlen=keep)
+        self.added = 0
+        """How many events came in, so that a reader can tell whether anything changed."""
 
     def add(self, url: str, agent: str, event: dict[str, Any]) -> None:
         """Take in one event from the monitor of *agent*, which is served at *url*."""
         self._events.append((_address(url), agent, event))
+        self.added += 1
+
+    def copy(self) -> JobMap:
+        """The same events, for work outside the event loop."""
+        return JobMap(self._events, self._events.maxlen)
 
     # -- From events to runs ----------------------------------------------
 
@@ -89,11 +108,11 @@ class JobMap:
         tasks: dict[_Task, _Bar] = {}  # what the receivers say
         for url, agent, e in self._events:
             # An agent of a later version may write something else.
-            with contextlib.suppress(KeyError, TypeError, ValueError):
+            with contextlib.suppress(AttributeError, KeyError, TypeError, ValueError):
                 kind, at = e.get("kind"), float(e.get("at", 0))
                 if kind == "asked":
                     own = (url, e["task"]) if e.get("task") else None
-                    run = runs.setdefault((url, e["run"]), _Run(agent, own, at))
+                    run = runs.setdefault((url, e["run"]), _Run(agent, own, at, id=(url, e["run"])))
                     bar = _Bar(
                         key=(e["peer_url"], e["task_type"]),
                         agent=e["peer"],
@@ -101,6 +120,7 @@ class JobMap:
                         trade=e.get("trade"),
                         start=at,
                         info=_info(e),
+                        id=f"{url} {e['ask']}",
                     )
                     for older in run.bars:
                         if older.key == bar.key:
@@ -116,7 +136,11 @@ class JobMap:
                     known = tasks.get((url, e["task"]))
                     if known is None:  # else it goes on after a question
                         tasks[url, e["task"]] = _Bar(
-                            key=(agent, e["task_type"]), agent=agent, start=at, info=_info(e)
+                            key=(agent, e["task_type"]),
+                            agent=agent,
+                            start=at,
+                            info=_info(e),
+                            id=f"{url} {e['task']}",
                         )
                 elif kind == "task":
                     if task := tasks.get((url, str(e.get("task")))):
@@ -135,7 +159,32 @@ class JobMap:
     # -- From runs to jobs ------------------------------------------------
 
     def snapshot(self, now: float) -> list[dict[str, Any]]:
-        """Every job, newest first, ready to draw."""
+        """The newest jobs, newest first, ready to draw."""
+        return [job for job, _ in self._jobs(now)[:_KEEP_JOBS]]
+
+    def split(self, now: float) -> list[tuple[dict[str, Any], list[Event]]]:
+        """Every job with the events it is made of, newest first."""
+        jobs = self._jobs(now)
+        owner = {part: n for n, (_, parts) in enumerate(jobs) for part in parts}
+        own: list[list[Event]] = [[] for _ in jobs]
+        run_of: dict[_Task, _Task] = {}
+        for event in self._events:
+            url, _, e = event
+            kind = e.get("kind")
+            part: tuple[str, _Task]
+            if kind in ("received", "task"):
+                part = ("task", (url, str(e.get("task"))))
+            elif kind in ("asked", "ended"):
+                part = ("run", (url, str(e.get("run"))))
+                if kind == "asked":
+                    run_of[url, str(e.get("ask"))] = part[1]
+            else:
+                part = ("run", run_of.get((url, str(e.get("ask"))), ("", "")))
+            if part in owner:
+                own[owner[part]].append(event)
+        return [(job, events) for (job, _), events in zip(jobs, own, strict=True)]
+
+    def _jobs(self, now: float) -> list[tuple[dict[str, Any], set[tuple[str, _Task]]]]:
         runs, bars, tasks = self._fold()
         asked_by: dict[_Task, _Task] = {}
         for run_id, bar in bars:
@@ -170,19 +219,95 @@ class JobMap:
                 key = ("ref", bar.info["jobRef"])
                 tops.setdefault(key, ([], []))[1].append((task_id, bar))
 
-        jobs = [
-            _job("-".join(key), top_runs, received, by_task, tasks, now)
-            for key, (top_runs, received) in tops.items()
-        ]
-        return sorted(jobs, key=lambda job: job["start"], reverse=True)[:_KEEP_JOBS]
+        jobs = []
+        for key, (top_runs, received) in tops.items():
+            try:
+                jobs.append(_job("-".join(key), top_runs, received, by_task, tasks, now))
+            except Exception:  # the other jobs still count
+                logger.debug("Left out a job that cannot be drawn", exc_info=True)
+        return sorted(jobs, key=lambda job: job[0]["start"], reverse=True)
+
+
+_TEXTS = (
+    *("kind", "ask", "run", "task", "job_ref", "hop", "peer", "peer_url", "trade", "task_type"),
+    *("peer_task", "state", "reason", "outcome", "detail", "how"),
+)
+
+
+_NEEDED = {
+    "asked": ("run", "ask", "peer", "peer_url", "task_type"),
+    "received": ("task", "task_type", "job_ref"),
+}
+
+
+def checked(event: Any, behind: float = 0.0) -> dict[str, Any] | None:
+    """An event that is safe to work with, or None. It comes from somebody's agent.
+
+    *behind* is how far the agent's clock is behind ours.
+    """
+    if not isinstance(event, dict) or not _is_time(event.get("at"), behind):
+        return None
+    if any(not isinstance(event.get(name), str | None) for name in _TEXTS):
+        return None
+    if not isinstance(event.get("round"), int | None):
+        return None
+    if any(not event.get(name) for name in _NEEDED.get(event.get("kind") or "", ())):
+        return None
+    good: dict[str, Any] = clean(event)
+    if "peer_url" in good:
+        try:
+            _address(good["peer_url"])
+        except (AttributeError, TypeError, ValueError):
+            return None
+    good["at"] += behind
+    if "deadline" in good:
+        limit = good["deadline"]
+        good["deadline"] = limit + behind if _is_time(limit, behind) else None
+    if "basis" in good and not isinstance(good["basis"], dict):
+        good["basis"] = {}
+    if "missing" in good:
+        missing = good["missing"]
+        good["missing"] = [str(m) for m in missing] if isinstance(missing, list) else []
+    return good
+
+
+def clean(value: Any) -> Any:
+    """Short, and nothing in it that JSON or UTF-8 cannot carry: NaN, or half a character."""
+
+    def each(value: Any) -> Any:
+        if isinstance(value, str):
+            return value.encode("utf-8", "replace").decode("utf-8")
+        if isinstance(value, float) and not math.isfinite(value):
+            return None
+        if isinstance(value, dict):
+            return {each(k): each(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [each(v) for v in value]
+        return value
+
+    return each(_short(value))
+
+
+def _is_time(value: Any, behind: float) -> bool:
+    """A number of seconds that is also a date. JSON from Python can have NaN in it."""
+    return isinstance(value, int | float) and 0 < value < 1e11 and 0 < value + behind < 1e11
 
 
 def _address(url: str) -> str:
-    """One spelling for the names of this machine, and no slash at the end."""
+    """One spelling for the names of this machine, and no slash at the end.
+
+    The address of an address is the same address. ValueError if it has no host.
+    """
     parts = urlsplit(url)
-    host = "127.0.0.1" if parts.hostname in ("localhost", "::1", "0.0.0.0") else parts.hostname
+    host = parts.hostname
+    if not host:
+        raise ValueError(f"not an address: {url}")
+    if host in ("localhost", "::1", "0.0.0.0"):
+        host = "127.0.0.1"
+    elif ":" in host:
+        host = f"[{host}]"
     port = parts.port or {"http": 80, "https": 443}.get(parts.scheme)
-    return f"{parts.scheme}://{host}:{port}{parts.path.rstrip('/')}"
+    return f"{parts.scheme}://{host}{f':{port}' if port else ''}{parts.path.rstrip('/')}"
 
 
 def _info(e: dict[str, Any]) -> dict[str, Any]:
@@ -232,11 +357,14 @@ class _Rows:
         self._rows: dict[tuple[Any, ...], dict[str, Any]] = {}
         self._drawn: set[int] = set()
         self.bars: list[_Bar] = []
+        self.parts: set[tuple[str, _Task]] = set()
+        """The runs and tasks that are in the picture."""
 
     def add_run(self, run: _Run, path: tuple[Any, ...], depth: int) -> None:
         if id(run) in self._drawn:  # a loop of task ids
             return
         self._drawn.add(id(run))
+        self.parts.add(("run", run.id))
         for bar in run.bars:
             self.add_bar(bar, path, depth, bar.peer_task)
 
@@ -256,6 +384,8 @@ class _Rows:
         row["watched"] = row["watched"] or (task is not None and task in self._tasks)
         row["bars"].append(_drawn(bar))
         self.bars.append(bar)
+        if task:
+            self.parts.add(("task", task))
         for run in self._by_task.get(task, []) if task else []:
             self.add_run(run, path, depth + 1)
 
@@ -270,6 +400,7 @@ class _Rows:
 def _drawn(bar: _Bar) -> dict[str, Any]:
     return {
         **bar.info,
+        "id": bar.id,
         "start": bar.start,
         "end": bar.end,
         "state": bar.state,
@@ -286,7 +417,7 @@ def _job(
     by_task: dict[_Task, list[_Run]],
     tasks: dict[_Task, _Bar],
     now: float,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], set[tuple[str, _Task]]]:
     rows = _Rows(by_task, tasks)
     for run in runs:
         rows.add_run(run, (), 0)
@@ -305,7 +436,7 @@ def _job(
     rounds: dict[int, float] = {}
     for bar in last.bars if last else []:
         rounds.setdefault(bar.info["round"], bar.start)
-    return {
+    job = {
         "id": key,
         "by": last.agent if last else UNKNOWN_CALLER,
         "start": start,
@@ -318,6 +449,7 @@ def _job(
         "missing": last.missing if last else [],
         "rows": rows.in_order(),
     }
+    return job, rows.parts
 
 
 def _headline(run: _Run | None, bars: list[_Bar], open_now: bool, now: float) -> str:
@@ -331,6 +463,9 @@ def _headline(run: _Run | None, bars: list[_Bar], open_now: bool, now: float) ->
             without = [bar.agent for bar in newest if bar.state not in ("answered", "withdrawn")]
             who = f"No usable answer from {_names(without)}." if without else ""
             parts = ["Finished, but not complete.", who]
+        elif run.how == "out-of-time":
+            late = [bar.agent for bar in newest if bar.state == "late"]
+            parts.append(f"{_names(late)} did not answer." if late else "")
         elif run.how == "canceled":
             stopped = [bar.agent for bar in newest if bar.state == "canceled"]
             parts.append(f"{_names(stopped)} stopped." if stopped else "")

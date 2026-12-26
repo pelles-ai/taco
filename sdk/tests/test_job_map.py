@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -12,13 +13,15 @@ from urllib.request import url2pathname
 
 import httpx
 import pytest
+from starlette.responses import JSONResponse
 
 from taco import Ask, ConstructionAgentCard, TacoAgent
 from taco import swarm as swarm_module
 from taco.cli import main
 from taco.monitor._event_bus import EventBus
-from taco.monitor._job_map import UNKNOWN_CALLER, JobMap
+from taco.monitor._job_map import UNKNOWN_CALLER, JobMap, _address, checked
 from taco.monitor._map_server import Watched, build_map_app, read_agent
+from taco.monitor._saved_job import JobFolder, read_pages
 
 from ._network import Network, answer, fine, slow, until
 
@@ -343,6 +346,109 @@ class TestReadingAgents:
             odd = Watched.parse("http://odd")
             await read_agent(odd, jobs, http)
             assert "not reachable" in odd.problem
+
+    async def test_a_time_that_is_no_date_is_left_out(self):
+        """Python reads NaN and 1e999 in JSON. The events after it still count."""
+        asked = {"kind": "asked", "peer": "p", "peer_url": "http://p", "task_type": "t"}
+        times = [math.nan, math.inf, -5, "soon", None, 1e17, 1000.0]
+        events = [
+            {**asked, "n": n, "at": at, "run": f"r{n}", "ask": f"a{n}", "deadline": math.inf}
+            for n, at in enumerate(times, 1)
+        ]
+        body = {"instance": "i", "agent": "x", "now": time.time(), "events": events}
+
+        def reply(request):
+            return httpx.Response(200, content=json.dumps(body))
+
+        jobs, watched = JobMap(), Watched.parse("http://x")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as http:
+            await read_agent(watched, jobs, http)
+        assert (watched.problem, watched.seen) == (None, 7)
+        (job,) = jobs.snapshot(time.time())
+        assert job["rows"][0]["bars"][0]["deadline"] is None
+
+    @pytest.mark.parametrize("now", [1e300, -1e300, math.nan])
+    async def test_a_clock_that_is_no_clock_adds_nothing(self, now):
+        event = {"n": 1, "at": 1000.0, "kind": "received", "task": "t", "task_type": "p"}
+        body = {"instance": "i", "agent": "x", "now": now, "events": [event]}
+        jobs = JobMap()
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, content=json.dumps(body)))
+        async with httpx.AsyncClient(transport=transport) as http:
+            await read_agent(Watched.parse("http://x"), jobs, http)
+        assert jobs.snapshot(time.time()) == []
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            {"job_ref": 7},
+            {"task_type": ["t"]},
+            {"run": {}},
+            {"peer": 1},
+            {"round": []},
+            {"state": 3},
+            {"at": "x"},
+        ],
+    )
+    def test_an_event_of_the_wrong_kind_is_left_out(self, bad):
+        good = {"n": 1, "at": 1000.0, "kind": "ended", "run": "r", "basis": 5, "missing": "x"}
+        assert checked({**good, **bad}) is None
+        assert checked(good)["basis"] == {} and checked(good)["missing"] == []
+        assert len(checked({**good, "reason": "a://" * 9999})["reason"]) == 300
+        assert checked("text") is None
+
+    @pytest.mark.parametrize(
+        ("url", "address"),
+        [
+            ("http://localhost:8001/", "http://127.0.0.1:8001"),
+            ("https://me:pa55@A.example/x/?q=1#f", "https://a.example:443/x"),
+            ("http://[::1]:8001", "http://127.0.0.1:8001"),
+            ("http://[fe80::1]/a", "http://[fe80::1]:80/a"),
+            ("grpc://a.example", "grpc://a.example"),
+        ],
+    )
+    def test_an_address_has_one_spelling(self, url, address):
+        assert _address(url) == address == _address(address)
+
+    async def test_one_bad_agent_does_not_hide_the_jobs_of_the_others(self, tmp_path):
+        """Whatever it sends, the page still gets its data as JSON a browser can read."""
+        odd = [None, 7, "", "x", [], {}, math.nan, [math.inf], {"a": math.nan}, True]
+        odd += ["half \ud83d", {"\ud83d": ["\ud83d"]}, "http://x:99999", "http://[", -1, 10**400]
+        fields = ("run", "ask", "task", "job_ref", "peer", "peer_url", "task_type", "round")
+        fields += ("basis", "missing", "deadline", "reason", "complete", "outcome", "how", "state")
+        whole = {"run": "r", "ask": "a", "task": "t", "job_ref": "j", "peer": "p", "round": 1}
+        whole |= {"peer_url": "http://p", "task_type": "t", "deadline": 1030.0}
+        kinds = ("asked", "received", "sent", "replied", "stopped", "task", "ended", "new")
+        events = [
+            {**whole, "kind": kind, "at": 1000.0, name: value}
+            for name in fields
+            for value in odd
+            for kind in kinds
+        ]
+        good = {**whole, "kind": "asked", "at": 1000.0, "run": "good", "ask": "good", "task": None}
+
+        def reply(request):
+            mine = [good] if request.url.host == "good" else events
+            numbered = [{**event, "n": n} for n, event in enumerate(mine, 1)]
+            body = {
+                "instance": "i",
+                "agent": f"{request.url.host}\ud83d",
+                "now": 1000.0,
+                "events": numbered,
+            }
+            return httpx.Response(200, content=json.dumps(body))
+
+        jobs = JobMap()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as http:
+            for name in ("bad", "good"):
+                await read_agent(watched := Watched.parse(f"http://{name}"), jobs, http)
+                assert watched.problem is None
+        # The way the page gets it: no NaN, and as UTF-8.
+        shown = JSONResponse(jobs.snapshot(time.time())).body
+        assert "good?" in [job["by"] for job in json.loads(shown)]
+        later = time.time() + 10
+        written = JobFolder(tmp_path).save(jobs, later)
+        assert len(written) == len(jobs.split(later))
+        assert "good?" in [job.events[0][1] for job in read_pages([tmp_path])]
 
     async def test_the_page_answers_only_to_this_machine_and_hides_tokens(self, net):
         add(net, "boss", monitor_auth_token="t0ken")
