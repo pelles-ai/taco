@@ -250,6 +250,12 @@ class TestReplayCommand:
         # Reading the combined page next to the single ones shows each job once.
         assert len(read_pages([tmp_path, out])) == 2
 
+    def test_one_damaged_page_does_not_spoil_the_folder(self, tmp_path, caplog):
+        JobFolder(tmp_path).save(JobMap(made_up()), 1020.0)
+        (tmp_path / "other.html").write_text("<p>notes</p>")
+        assert len(read_pages([tmp_path])) == 1
+        assert "other.html is not a saved job" in caplog.text
+
     def test_a_running_job_ends_when_it_was_saved_not_when_the_other_one_was(self, tmp_path):
         JobFolder(tmp_path).save(JobMap(made_up("one")[:1]), 1005.0)
         JobFolder(tmp_path).save(JobMap(made_up("two", start=9000.0)), 9500.0)

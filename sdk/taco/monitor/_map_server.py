@@ -18,7 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from ._job_map import JobMap, checked
+from ._job_map import JobMap, checked, clean
 from ._map_ui import HTML_MAP
 from ._saved_job import JobFolder, file_name, jobs_of, saved_page
 
@@ -48,7 +48,7 @@ class Watched:
         if "://" not in address:
             address = f"http://{address}"
         parts = urlsplit(address)
-        if parts.scheme not in ("http", "https") or not parts.netloc:
+        if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError(f"not an agent's address: {address}")
         own = parse_qs(parts.fragment).get("token", [None])[0]
         path = parts.path.rstrip("/").removesuffix("/monitor")
@@ -73,7 +73,11 @@ async def read_agent(agent: Watched, jobs: JobMap, http: httpx.AsyncClient) -> N
         if agent.instance not in (None, body["instance"]):  # it was restarted
             agent.instance, agent.seen = body["instance"], 0
             return  # the next read starts from its beginning
-        agent.instance, agent.name, agent.problem = body["instance"], str(body["agent"]), None
+        agent.instance, agent.name, agent.problem = (
+            body["instance"],
+            clean(str(body["agent"])),
+            None,
+        )
         behind = time.time() - float(body["now"])  # its clock may be off
         for event in body["events"]:
             agent.seen = event["n"]

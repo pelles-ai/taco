@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ._job_map import Event, JobMap, _address, checked
+from ._job_map import Event, JobMap, _address, checked, clean
 from ._map_ui import HTML_MAP
 
 logger = logging.getLogger("taco.monitor")
@@ -147,7 +147,8 @@ def saved_page(jobs: Sequence[SavedJob]) -> str:
 
 def jobs_of(jobs: JobMap, now: float) -> list[tuple[dict[str, Any], SavedJob]]:
     """Every job of a map, ready to save."""
-    return [(job, SavedJob(_tidy(events), now)) for job, events in jobs.split(now) if events]
+    tidy = [(job, _tidy(events)) for job, events in jobs.split(now)]
+    return [(job, SavedJob(events, now)) for job, events in tidy if events]
 
 
 def _tidy(events: Iterable[Event]) -> list[Event]:
@@ -163,7 +164,7 @@ def _tidy(events: Iterable[Event]) -> list[Event]:
             try:
                 e["peer_url"] = _address(e["peer_url"])
             except (AttributeError, TypeError, ValueError):
-                e["peer_url"] = ""
+                continue
         tidy.append((url, agent, {**e, "at": at}))
     return sorted(tidy, key=lambda event: event[2]["at"])
 
@@ -206,26 +207,32 @@ def read_page(path: Path) -> list[SavedJob]:
         if content["tacoJobs"] != _FORMAT:
             raise ValueError(f"{path} was saved by a later version: {content['savedBy']}")
         return [
-            SavedJob([_event(*event) for event in job["events"]], float(job["savedAt"]))
+            SavedJob(
+                [
+                    (_address(url), clean(str(agent)), good)
+                    for url, agent, e in job["events"]
+                    if (good := checked(e))
+                ],
+                float(job["savedAt"]),
+            )
             for job in content["jobs"]
         ]
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f"{path} is damaged") from exc
 
 
-def _event(url: str, agent: str, e: dict[str, Any]) -> Event:
-    good = checked(e)
-    if good is None:
-        raise TypeError("not an event")
-    return _address(url), str(agent), good
-
-
 def read_pages(paths: Iterable[Path]) -> list[SavedJob]:
     """The jobs in these pages and folders, newest first, each one once."""
-    files: list[Path] = []
+    found: list[SavedJob] = []
     for path in paths:
-        files += sorted(path.glob("*.html")) if path.is_dir() else [path]
-    found = [job for file in files for job in read_page(file)]
+        if not path.is_dir():
+            found += read_page(path)
+            continue
+        for file in sorted(path.glob("*.html")):
+            try:
+                found += read_page(file)
+            except (OSError, ValueError) as exc:
+                logger.warning("Left out: %s", exc)
     if not any(job.events for job in found):
         raise ValueError("no saved job there")
     saved_at: dict[str, float] = {}
@@ -234,7 +241,7 @@ def read_pages(paths: Iterable[Path]) -> list[SavedJob]:
             saved_at[_key(event)] = max(job.at, saved_at.get(_key(event), 0.0))
     everything = _together(found)
     return [
-        SavedJob(job.events, max(saved_at[_key(event)] for event in job.events))
+        SavedJob(job.events, max(saved_at.get(_key(event), 0.0) for event in job.events))
         for _, job in jobs_of(JobMap(everything.events, keep=None), everything.at)
     ]
 

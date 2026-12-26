@@ -13,6 +13,7 @@ It sees who and when, never what was said: job events carry no payloads.
 from __future__ import annotations
 
 import contextlib
+import logging
 import math
 from collections import deque
 from collections.abc import Iterable
@@ -21,6 +22,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ._event_bus import _short
+
+logger = logging.getLogger("taco.monitor")
 
 _Task = tuple[str, str]
 """An agent's address and one of its task ids."""
@@ -216,10 +219,12 @@ class JobMap:
                 key = ("ref", bar.info["jobRef"])
                 tops.setdefault(key, ([], []))[1].append((task_id, bar))
 
-        jobs = [
-            _job("-".join(key), top_runs, received, by_task, tasks, now)
-            for key, (top_runs, received) in tops.items()
-        ]
+        jobs = []
+        for key, (top_runs, received) in tops.items():
+            try:
+                jobs.append(_job("-".join(key), top_runs, received, by_task, tasks, now))
+            except Exception:  # the other jobs still count
+                logger.debug("Left out a job that cannot be drawn", exc_info=True)
         return sorted(jobs, key=lambda job: job[0]["start"], reverse=True)
 
 
@@ -248,7 +253,12 @@ def checked(event: Any, behind: float = 0.0) -> dict[str, Any] | None:
         return None
     if any(not event.get(name) for name in _NEEDED.get(event.get("kind") or "", ())):
         return None
-    good = {k: _finite(_short(v)) for k, v in event.items()}
+    good: dict[str, Any] = clean(event)
+    if "peer_url" in good:
+        try:
+            _address(good["peer_url"])
+        except (AttributeError, TypeError, ValueError):
+            return None
     good["at"] += behind
     if "deadline" in good:
         limit = good["deadline"]
@@ -261,15 +271,21 @@ def checked(event: Any, behind: float = 0.0) -> dict[str, Any] | None:
     return good
 
 
-def _finite(value: Any) -> Any:
-    """Without NaN and infinity, which a browser cannot read."""
-    if isinstance(value, float) and not math.isfinite(value):
-        return None
-    if isinstance(value, dict):
-        return {k: _finite(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_finite(v) for v in value]
-    return value
+def clean(value: Any) -> Any:
+    """Short, and nothing in it that JSON or UTF-8 cannot carry: NaN, or half a character."""
+
+    def each(value: Any) -> Any:
+        if isinstance(value, str):
+            return value.encode("utf-8", "replace").decode("utf-8")
+        if isinstance(value, float) and not math.isfinite(value):
+            return None
+        if isinstance(value, dict):
+            return {each(k): each(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [each(v) for v in value]
+        return value
+
+    return each(_short(value))
 
 
 def _is_time(value: Any, behind: float) -> bool:
@@ -278,11 +294,20 @@ def _is_time(value: Any, behind: float) -> bool:
 
 
 def _address(url: str) -> str:
-    """One spelling for the names of this machine, and no slash at the end."""
+    """One spelling for the names of this machine, and no slash at the end.
+
+    The address of an address is the same address. ValueError if it has no host.
+    """
     parts = urlsplit(url)
-    host = "127.0.0.1" if parts.hostname in ("localhost", "::1", "0.0.0.0") else parts.hostname
+    host = parts.hostname
+    if not host:
+        raise ValueError(f"not an address: {url}")
+    if host in ("localhost", "::1", "0.0.0.0"):
+        host = "127.0.0.1"
+    elif ":" in host:
+        host = f"[{host}]"
     port = parts.port or {"http": 80, "https": 443}.get(parts.scheme)
-    return f"{parts.scheme}://{host}:{port}{parts.path.rstrip('/')}"
+    return f"{parts.scheme}://{host}{f':{port}' if port else ''}{parts.path.rstrip('/')}"
 
 
 def _info(e: dict[str, Any]) -> dict[str, Any]:

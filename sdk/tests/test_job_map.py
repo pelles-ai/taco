@@ -13,13 +13,15 @@ from urllib.request import url2pathname
 
 import httpx
 import pytest
+from starlette.responses import JSONResponse
 
 from taco import Ask, ConstructionAgentCard, TacoAgent
 from taco import swarm as swarm_module
 from taco.cli import main
 from taco.monitor._event_bus import EventBus
-from taco.monitor._job_map import UNKNOWN_CALLER, JobMap, checked
+from taco.monitor._job_map import UNKNOWN_CALLER, JobMap, _address, checked
 from taco.monitor._map_server import Watched, build_map_app, read_agent
+from taco.monitor._saved_job import JobFolder, read_pages
 
 from ._network import Network, answer, fine, slow, until
 
@@ -394,9 +396,23 @@ class TestReadingAgents:
         assert len(checked({**good, "reason": "a://" * 9999})["reason"]) == 300
         assert checked("text") is None
 
-    async def test_one_bad_agent_does_not_hide_the_jobs_of_the_others(self):
+    @pytest.mark.parametrize(
+        ("url", "address"),
+        [
+            ("http://localhost:8001/", "http://127.0.0.1:8001"),
+            ("https://me:pa55@A.example/x/?q=1#f", "https://a.example:443/x"),
+            ("http://[::1]:8001", "http://127.0.0.1:8001"),
+            ("http://[fe80::1]/a", "http://[fe80::1]:80/a"),
+            ("grpc://a.example", "grpc://a.example"),
+        ],
+    )
+    def test_an_address_has_one_spelling(self, url, address):
+        assert _address(url) == address == _address(address)
+
+    async def test_one_bad_agent_does_not_hide_the_jobs_of_the_others(self, tmp_path):
         """Whatever it sends, the page still gets its data as JSON a browser can read."""
         odd = [None, 7, "", "x", [], {}, math.nan, [math.inf], {"a": math.nan}, True]
+        odd += ["half \ud83d", {"\ud83d": ["\ud83d"]}, "http://x:99999", "http://[", -1, 10**400]
         fields = ("run", "ask", "task", "job_ref", "peer", "peer_url", "task_type", "round")
         fields += ("basis", "missing", "deadline", "reason", "complete", "outcome", "how", "state")
         whole = {"run": "r", "ask": "a", "task": "t", "job_ref": "j", "peer": "p", "round": 1}
@@ -413,7 +429,12 @@ class TestReadingAgents:
         def reply(request):
             mine = [good] if request.url.host == "good" else events
             numbered = [{**event, "n": n} for n, event in enumerate(mine, 1)]
-            body = {"instance": "i", "agent": request.url.host, "now": 1000.0, "events": numbered}
+            body = {
+                "instance": "i",
+                "agent": f"{request.url.host}\ud83d",
+                "now": 1000.0,
+                "events": numbered,
+            }
             return httpx.Response(200, content=json.dumps(body))
 
         jobs = JobMap()
@@ -421,8 +442,13 @@ class TestReadingAgents:
             for name in ("bad", "good"):
                 await read_agent(watched := Watched.parse(f"http://{name}"), jobs, http)
                 assert watched.problem is None
-        shown = json.loads(json.dumps(jobs.snapshot(time.time()), allow_nan=False))
-        assert "good" in [job["by"] for job in shown]
+        # The way the page gets it: no NaN, and as UTF-8.
+        shown = JSONResponse(jobs.snapshot(time.time())).body
+        assert "good?" in [job["by"] for job in json.loads(shown)]
+        later = time.time() + 10
+        written = JobFolder(tmp_path).save(jobs, later)
+        assert len(written) == len(jobs.split(later))
+        assert "good?" in [job.events[0][1] for job in read_pages([tmp_path])]
 
     async def test_the_page_answers_only_to_this_machine_and_hides_tokens(self, net):
         add(net, "boss", monitor_auth_token="t0ken")
