@@ -184,7 +184,7 @@ const config = {
           onInlineAuthors: 'ignore',
         },
         theme: {
-          customCss: ['./src/css/custom.css', './src/css/home.css', './src/css/how.css'],
+          customCss: ['./src/css/custom.css', './src/css/home.css', './src/css/how.css', './src/css/break.css'],
         },
       }),
     ],
@@ -266,6 +266,7 @@ const config = {
             title: 'Learn',
             items: [
               {label: 'How it works', to: '/how-it-works'},
+              {label: 'Break the job', to: '/break-the-job'},
               {label: 'Why TACO?', to: '/docs/why-taco'},
               {label: 'TACO for contractors', to: '/docs/for-contractors'},
               {label: 'Introduction', to: '/docs/intro'},

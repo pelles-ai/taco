@@ -580,8 +580,9 @@ button.cell[aria-expanded='true'] .cell__cost {
     padding: 0.6rem 0.75rem 0;
   }
 
+  /* An inline block, so the line through an old total leaves its label alone. */
   .round__label {
-    display: inline;
+    display: inline-block;
     font-weight: 400;
   }
 

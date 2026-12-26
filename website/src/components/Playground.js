@@ -1,130 +1,9 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
-import {PRESETS, PYODIDE_VERSION, playgroundRequirements} from '@site/src/data/playground-presets';
+import {PRESETS, PYODIDE_VERSION} from '@site/src/data/playground-presets';
+import {STAGE_TEXT, currentRuntime, startRuntime, stopRuntime} from '@site/src/lib/python';
 
-/**
- * Runs the real taco-agent package in the browser. Python (Pyodide) lives in
- * a Web Worker so the page stays responsive and Stop can end a run that never
- * returns. The worker is kept for the whole visit, so a second run, or a run
- * after navigating away and back, starts immediately.
- */
-
-const CDN_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
-
-// A module worker built from a string, so it needs no bundler support.
-// Pyodide 314 and later only run in module workers.
-const WORKER_SOURCE = `
-let py = null;
-
-function trimTraceback(message) {
-  const lines = String(message).split('\\n');
-  const start = lines.findIndex((l) => l.includes('File "<exec>"'));
-  if (start < 0) return String(message).trim();
-  return ['Traceback (most recent call last):', ...lines.slice(start)].join('\\n').trim();
-}
-
-async function install(requirements) {
-  await py.runPythonAsync('import micropip\\nawait micropip.install(' + JSON.stringify(requirements) + ')');
-}
-
-// The line of a Python error that names the exception, without the traceback.
-function errorSummary(err) {
-  const lines = String((err && err.message) || err).split('\\n').map((l) => l.trim()).filter(Boolean);
-  const named = lines.filter((l) => /^[A-Za-z_][\\w.]*(Error|Exception)\\b/.test(l));
-  const line = named.length ? named[named.length - 1] : lines[lines.length - 1] || 'unknown error';
-  return line.length > 300 ? line.slice(0, 300) + '…' : line;
-}
-
-async function boot({indexURL, requirements, fallback}) {
-  postMessage({type: 'status', stage: 'download'});
-  const {loadPyodide} = await import(indexURL + 'pyodide.mjs');
-  py = await loadPyodide({indexURL});
-  py.setStdout({batched: (text) => postMessage({type: 'out', stream: 'out', text})});
-  py.setStderr({batched: (text) => postMessage({type: 'out', stream: 'err', text})});
-  postMessage({type: 'status', stage: 'install'});
-  await py.loadPackage('micropip', {messageCallback() {}});
-  let pinError = null;
-  try {
-    await install(requirements);
-  } catch (err) {
-    // Usually the release this site was built from is not on PyPI yet, but
-    // say what actually failed, then try the latest release.
-    pinError = errorSummary(err);
-    postMessage({
-      type: 'out',
-      stream: 'err',
-      text: 'Could not install ' + requirements[requirements.length - 1] + ': ' + pinError + '\\nTrying the latest release instead.',
-    });
-    try {
-      await install(fallback);
-    } catch (err2) {
-      throw new Error('Installing taco-agent failed: ' + errorSummary(err2));
-    }
-  }
-  const version = py.runPython("from importlib.metadata import version\\nversion('taco-agent')");
-  const python = py.runPython("import sys\\n'.'.join(map(str, sys.version_info[:3]))");
-  postMessage({type: 'ready', version, python, pinned: pinError === null, pinError});
-}
-
-async function run({code}) {
-  const ns = py.runPython("dict(__name__='__main__')");
-  try {
-    await py.runPythonAsync(code, {globals: ns});
-    postMessage({type: 'done', ok: true});
-  } catch (err) {
-    const exit = err.type === 'SystemExit';
-    const text = exit
-      ? String(err.message).trim().split('\\n').pop().replace(/^SystemExit:\\s*/, '')
-      : trimTraceback(err.message || err);
-    postMessage({type: 'done', ok: false, text});
-  } finally {
-    ns.destroy();
-  }
-}
-
-onmessage = (event) => {
-  const msg = event.data;
-  const job = msg.type === 'boot' ? boot(msg) : run(msg);
-  job.catch((err) => postMessage({type: 'fatal', text: String((err && err.message) || err)}));
-};
-`;
-
-let runtime = null;
-
-function startRuntime(sdkVersion, indexURL) {
-  const blobUrl = URL.createObjectURL(new Blob([WORKER_SOURCE], {type: 'text/javascript'}));
-  const worker = new Worker(blobUrl, {type: 'module'});
-  const rt = {worker, info: null, handler: null};
-  rt.ready = new Promise((resolve, reject) => {
-    worker.onmessage = (event) => {
-      const msg = event.data;
-      if (msg.type === 'ready') {
-        rt.info = msg;
-        URL.revokeObjectURL(blobUrl);
-        resolve(rt);
-      } else if (msg.type === 'fatal' && !rt.info) {
-        reject(new Error(msg.text));
-      }
-      if (rt.handler) rt.handler(msg);
-    };
-    worker.onerror = (event) => {
-      event.preventDefault();
-      reject(new Error(event.message || 'The Python worker could not start.'));
-    };
-  });
-  worker.postMessage({
-    type: 'boot',
-    indexURL,
-    requirements: playgroundRequirements(sdkVersion),
-    fallback: playgroundRequirements(null),
-  });
-  return rt;
-}
-
-function stopRuntime() {
-  if (runtime) runtime.worker.terminate();
-  runtime = null;
-}
+/** Runs the real taco-agent package in the browser: see src/lib/python.js. */
 
 // Output kept on screen. A print loop can produce output faster than anyone
 // can read it, and an unbounded list slows the page to a halt.
@@ -151,22 +30,17 @@ function capOutput(lines) {
   return [TRIM_NOTE, ...kept];
 }
 
-const STAGE_TEXT = {
-  download: `Downloading Python (Pyodide ${PYODIDE_VERSION})`,
-  install: 'Installing taco-agent and its dependencies from PyPI',
-};
-
 export default function Playground() {
   const {siteConfig} = useDocusaurusContext();
   const {sdkVersion} = siteConfig.customFields;
-  const indexURL = siteConfig.customFields.pyodideIndexUrl || CDN_INDEX_URL;
+  const indexURL = siteConfig.customFields.pyodideIndexUrl;
 
   const [presetId, setPresetId] = useState(PRESETS[0].id);
   const [codes, setCodes] = useState(() => Object.fromEntries(PRESETS.map((p) => [p.id, p.code])));
   const [output, setOutput] = useState([]);
   const [phase, setPhase] = useState('idle'); // idle | booting | running
   const [stage, setStage] = useState(null);
-  const [info, setInfo] = useState(() => (runtime && runtime.info) || null);
+  const [info, setInfo] = useState(() => currentRuntime()?.info ?? null);
   const [lastRun, setLastRun] = useState(null);
   const [bootFailed, setBootFailed] = useState(false);
   const startedAt = useRef(0);
@@ -190,7 +64,7 @@ export default function Playground() {
         if (!msg.ok) append('err', msg.text);
         setLastRun({ok: msg.ok, ms: Math.round(performance.now() - startedAt.current)});
         setPhase('idle');
-      } else if (msg.type === 'fatal' && runtime && runtime.info) {
+      } else if (msg.type === 'fatal' && currentRuntime()?.info) {
         append('err', msg.text);
         setPhase('idle');
       }
@@ -199,9 +73,9 @@ export default function Playground() {
   );
 
   useEffect(() => {
-    if (runtime) runtime.handler = handle;
+    if (currentRuntime()) currentRuntime().handler = handle;
     return () => {
-      if (runtime && runtime.handler === handle) runtime.handler = null;
+      if (currentRuntime()?.handler === handle) currentRuntime().handler = null;
     };
   }, [handle]);
 
@@ -214,7 +88,7 @@ export default function Playground() {
     setOutput([]);
     setLastRun(null);
     setBootFailed(false);
-    if (!runtime) runtime = startRuntime(sdkVersion, indexURL);
+    const runtime = startRuntime(sdkVersion, indexURL);
     runtime.handler = handle;
     if (!runtime.info) {
       setPhase('booting');

@@ -84,12 +84,13 @@ Run the real package in the browser (option 4).
 
 ### Reversibility
 
-High. The playground is one page and one component. Nothing else on the site depends on it. The page could switch to a server-side runner, or be removed, without touching anything else.
+High. The playground is one page and one component. [Break the job](/break-the-job), added later, runs nine agents in the same Python; nothing else depends on it. The page could switch to a server-side runner, or be removed, without touching anything else.
 
 ## References
 
 - [Playground](/playground)
-- [`website/src/components/Playground.js`](https://github.com/pelles-ai/taco/blob/main/website/src/components/Playground.js): the page component and the Web Worker
+- [`website/src/components/Playground.js`](https://github.com/pelles-ai/taco/blob/main/website/src/components/Playground.js): the page component
+- [`website/src/lib/python.js`](https://github.com/pelles-ai/taco/blob/main/website/src/lib/python.js): the Web Worker, shared with [Break the job](/break-the-job)
 - [`website/src/data/playground-presets.js`](https://github.com/pelles-ai/taco/blob/main/website/src/data/playground-presets.js): the examples, the Pyodide version and the pins
 - [`website/scripts/check-playground.mjs`](https://github.com/pelles-ai/taco/blob/main/website/scripts/check-playground.mjs): the CI check
 - [Pyodide](https://pyodide.org)

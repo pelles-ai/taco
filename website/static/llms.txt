@@ -8,6 +8,7 @@
 - [Put an agent on the job](https://taco-protocol.com/SKILL.md): Instructions for coding agents. Builds a TACO agent on top of the person's own code, checks it, and says what to ask the person.
 - [Check an agent card](https://taco-protocol.com/conformance): Conformance check that runs in the browser.
 - [Playground](https://taco-protocol.com/playground): Try TACO in the browser without installing anything.
+- [Break the job](https://taco-protocol.com/break-the-job): Nine scripted agents work one change together in the browser. Silence one, change the drawing or cancel the job, with and without a shared job. The Python: https://taco-protocol.com/data/break-the-job.py
 
 ## Docs
 

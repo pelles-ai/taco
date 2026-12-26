@@ -32,7 +32,7 @@ const TWICE = WIRES.filter((w) => w.times > 1).map((w) => w.to);
 const HANG = [[-150, 128], [6, 178], [160, 128]];
 
 /** A wire from one point to another, hanging up or down by ``bend`` of its length. */
-function curve([x1, y1], [x2, y2], bend) {
+export function curve([x1, y1], [x2, y2], bend) {
   const lift = Math.hypot(x2 - x1, y2 - y1) * bend;
   return `M${x1.toFixed(1)} ${y1.toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${(Math.min(y1, y2) - lift).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 }
@@ -59,7 +59,7 @@ function readStop(sections) {
 }
 
 /** Adds up to the new total instead of jumping to it. */
-function Total({value}) {
+export function Total({value}) {
   const el = useRef(null);
   const shown = useRef(0);
   useEffect(() => {
@@ -79,7 +79,7 @@ function Total({value}) {
 }
 
 /** The building at dusk, drawn ahead of time: seen first, and all there is without WebGL. */
-function Still() {
+export function Still() {
   return (
     <picture>
       <source media={`(max-width: ${PHONE}px)`} srcSet={useBaseUrl('/img/dusk-phone.webp')} />

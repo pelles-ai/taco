@@ -30,7 +30,13 @@ const STORIES = [
   },
 ];
 
-const EMPTY = {late: 'No answer', stopped: 'Stopped', asked: 'Working', failed: 'No usable answer'};
+const EMPTY = {
+  late: 'No answer',
+  stopped: 'Stopped',
+  asked: 'Working',
+  failed: 'No usable answer',
+  'out-of-date': 'Out of date',
+};
 const upper = (s) => s.replace(/^a /, 'A ');
 
 function Cell({trade, cell, old, open, onOpen}) {
@@ -85,6 +91,42 @@ function Message({trade, messages, failed, onClose}) {
   );
 }
 
+/** Trades across, rounds down. */
+export function Sheet({rounds, picked, onOpen, message}) {
+  return (
+    <>
+      <div className="rounds__heads" aria-hidden="true">
+        {TRADES.map((id) => (
+          <span key={id}>{NAMES[id]}</span>
+        ))}
+        <span>Total</span>
+      </div>
+      <ol className="rounds__list">
+        {rounds.map((round, i) => (
+          <li key={round.t} className={`round ${round.old ? 'round--old' : ''}`}>
+            <h3 className="round__name">Round {i + 1}</h3>
+            {TRADES.filter((id) => round.cells[id]).map((id) => (
+              <Cell
+                key={id}
+                trade={id}
+                cell={round.cells[id]}
+                old={round.old}
+                open={picked === round.cells[id].id}
+                onOpen={onOpen ? () => onOpen(round.cells[id], id) : undefined}
+              />
+            ))}
+            <p className="round__total">
+              <span className="round__label">{round.old ? 'Old drawing' : 'Total'}</span>
+              {money(round.cost)}
+            </p>
+            {Object.values(round.cells).some((c) => c.id === picked) ? message : null}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
 export default function Rounds() {
   const [story, setStory] = useState(STORIES[0].id);
   const [picked, setPicked] = useState(null);
@@ -127,42 +169,22 @@ export default function Rounds() {
           </button>
         ))}
       </div>
-      <div className="rounds__heads" aria-hidden="true">
-        {TRADES.map((id) => (
-          <span key={id}>{NAMES[id]}</span>
-        ))}
-        <span>Total</span>
-      </div>
-      <ol className="rounds__list">
-        {rounds.map((round, i) => (
-          <li key={`${story}-${round.t}`} className={`round ${round.old ? 'round--old' : ''}`}>
-            <h3 className="round__name">Round {i + 1}</h3>
-            {TRADES.filter((id) => round.cells[id]).map((id) => (
-              <Cell
-                key={id}
-                trade={id}
-                cell={round.cells[id]}
-                old={round.old}
-                open={picked?.id === round.cells[id].id}
-                onOpen={readable ? () => open(round.cells[id], id) : undefined}
-              />
-            ))}
-            <p className="round__total">
-              <span className="round__label">{round.old ? 'Old drawing' : 'Total'}</span>
-              {money(round.cost)}
-            </p>
-            {picked && Object.values(round.cells).some((c) => c.id === picked.id) ? (
-              <Message
-                key={picked.id}
-                trade={picked.trade}
-                messages={wire?.messages?.[picked.id]}
-                failed={wire?.failed}
-                onClose={() => setPicked(null)}
-              />
-            ) : null}
-          </li>
-        ))}
-      </ol>
+      <Sheet
+        rounds={rounds}
+        picked={picked?.id}
+        onOpen={readable ? open : undefined}
+        message={
+          picked ? (
+            <Message
+              key={picked.id}
+              trade={picked.trade}
+              messages={wire?.messages?.[picked.id]}
+              failed={wire?.failed}
+              onClose={() => setPicked(null)}
+            />
+          ) : null
+        }
+      />
       <p className="rounds__end" aria-live="polite">
         {info.end}
       </p>

@@ -238,3 +238,13 @@ jobs:
           version=$(sed -n "s/^export const PYODIDE_VERSION = '\(.*\)';$/\1/p" src/data/playground-presets.js)
           npm install --no-save "pyodide@${version}"
           node scripts/check-playground.mjs ../dist/taco_agent-*.whl
+
+      - name: Break the job in every way the page offers
+        working-directory: website
+        run: |
+          pids=()
+          for i in 0 1 2 3; do
+            SHARD=$i/4 node scripts/check-break-the-job.mjs ../dist/taco_agent-*.whl &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
