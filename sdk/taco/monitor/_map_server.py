@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import hmac
 import logging
+import math
 import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ._job_map import JobMap
 from ._map_ui import HTML_MAP
+from ._saved_job import JobFolder, file_name, jobs_of, saved_page
 
 logger = logging.getLogger("taco.monitor")
 
@@ -89,12 +91,15 @@ def build_map_app(
     *,
     http: httpx.AsyncClient | None = None,
     every: float = _EVERY,
+    folder: JobFolder | None = None,
 ) -> FastAPI:
     """The page and its data.
 
     It only answers to this machine's own names, and the data only to whoever
     has *secret*: other users of the machine can reach the port too, and some
     of what is shown may come from a monitor that needs a token.
+
+    With a *folder*, every job is also saved there as a page.
     """
     jobs = JobMap()
 
@@ -103,16 +108,30 @@ def build_map_app(
             await read_agent(agent, jobs, client)
             await asyncio.sleep(every if agent.problem is None else max(every, 1.0))
 
+    async def keep(folder: JobFolder) -> None:
+        added, since = 0, 0.0
+        while True:
+            await asyncio.sleep(1)
+            if jobs.added != added:
+                added, since = jobs.added, time.monotonic()
+            elif time.monotonic() - since > 5:  # long enough to have saved it
+                continue
+            await asyncio.to_thread(folder.save, jobs.copy(), time.time())
+
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         client = http or httpx.AsyncClient(timeout=5)
         reading = [asyncio.create_task(follow(agent, client)) for agent in agents]
+        if folder:
+            reading.append(asyncio.create_task(keep(folder)))
         try:
             yield
         finally:
             for job in reading:
                 job.cancel()
             await asyncio.gather(*reading, return_exceptions=True)
+            if folder:  # what is still running, as far as it got
+                folder.save(jobs, time.time(), quiet=-math.inf)
             if http is None:
                 await client.aclose()
 
@@ -124,11 +143,27 @@ def build_map_app(
     async def page() -> HTMLResponse:
         return HTMLResponse(HTML_MAP, headers={"Content-Security-Policy": _POLICY})
 
+    def refused(request: Request) -> JSONResponse | None:
+        sent = request.headers.get("authorization", "")
+        if hmac.compare_digest(sent.encode(), f"Bearer {secret}".encode()):
+            return None
+        return JSONResponse({"error": "Unauthorized"}, status_code=401)
+
+    @app.get("/api/saved")
+    async def saved(request: Request, job: str) -> JSONResponse:
+        """One job as a page to keep."""
+        if no := refused(request):
+            return no
+        for found, events in jobs_of(jobs, time.time()):
+            if found["id"] == job:
+                page = await asyncio.to_thread(saved_page, [events])
+                return JSONResponse({"name": file_name(found), "page": page})
+        return JSONResponse({"error": "No such job"}, status_code=404)
+
     @app.get("/api/map")
     async def data(request: Request) -> JSONResponse:
-        sent = request.headers.get("authorization", "")
-        if not hmac.compare_digest(sent.encode(), f"Bearer {secret}".encode()):
-            return JSONResponse({"error": "Unauthorized"}, status_code=401)
+        if no := refused(request):
+            return no
         now = time.time()
         watched: list[dict[str, Any]] = [
             {"url": a.url, "name": a.name, "problem": a.problem} for a in agents

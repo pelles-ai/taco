@@ -7,7 +7,8 @@ Usage::
     taco inspect <url>
     taco send [--protocol 0.3|1.0|auto] <url> <task_type> [json_file]
     taco health <url>
-    taco map <url> [<url> ...]
+    taco map [--save <folder>] <url> [<url> ...]
+    taco replay <page or folder> [...]
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ from .client import (
     _to_v1_message,
 )
 from .types import with_v03_card_fields
+
+_MOST_REPLAYS = 50  # on one page
 
 _PROTOCOL_HEADERS = {"A2A-Version": A2A_PROTOCOL_VERSION}
 
@@ -281,6 +284,7 @@ def _cmd_map(args: argparse.Namespace) -> None:
         import uvicorn
 
         from .monitor._map_server import Watched, build_map_app
+        from .monitor._saved_job import JobFolder
     except ImportError:
         print("taco map needs: pip install 'taco-agent[all]'", file=sys.stderr)
         sys.exit(1)
@@ -289,6 +293,13 @@ def _cmd_map(args: argparse.Namespace) -> None:
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
+    folder = None
+    if args.save:
+        try:
+            folder = JobFolder(Path(args.save))
+        except OSError as exc:
+            print(f"Error: cannot save to {args.save}: {exc.strerror}", file=sys.stderr)
+            sys.exit(1)
     # Taken now, so that the browser finds something and a used port is an error.
     try:
         listening = socket.create_server(("127.0.0.1", args.port))
@@ -298,7 +309,10 @@ def _cmd_map(args: argparse.Namespace) -> None:
     secret = secrets.token_urlsafe(16)
     address = f"http://127.0.0.1:{listening.getsockname()[1]}/#{secret}"
     print(f"Job map: {address}  (Ctrl-C stops it)", flush=True)
-    server = uvicorn.Server(uvicorn.Config(build_map_app(agents, secret), log_level="warning"))
+    if folder:
+        print(f"Saving every job to {folder.folder.resolve()}", flush=True)
+    app = build_map_app(agents, secret, folder=folder)
+    server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
     with tempfile.TemporaryDirectory(prefix="taco-map-") as private:
         if not args.no_browser:
             # Everyone on this machine can read a command line, so the browser gets
@@ -308,6 +322,31 @@ def _cmd_map(args: argparse.Namespace) -> None:
             webbrowser.open(page.as_uri())
         with contextlib.suppress(KeyboardInterrupt):
             server.run(sockets=[listening])
+
+
+def _cmd_replay(args: argparse.Namespace) -> None:
+    """Put saved jobs on one page and open it."""
+    try:
+        from .monitor._saved_job import read_pages, saved_page
+    except ImportError:
+        print("taco replay needs: pip install 'taco-agent[all]'", file=sys.stderr)
+        sys.exit(1)
+    try:
+        jobs = read_pages(Path(path) for path in args.paths)
+        page = saved_page(jobs[:_MOST_REPLAYS])
+        if args.output:
+            path = Path(args.output)
+        else:  # stays there, because the browser may read it later
+            path = Path(tempfile.mkdtemp(prefix="taco-replay-"), "replay.html")
+        path.write_text(page, encoding="utf-8")
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+    if len(jobs) > _MOST_REPLAYS:
+        print(f"Showing the newest {_MOST_REPLAYS} of {len(jobs)} jobs.")
+    print(f"Replay: {path.resolve()}")
+    if not args.no_browser:
+        webbrowser.open(path.resolve().as_uri())
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -375,6 +414,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_map.add_argument("--port", type=int, default=8900, help="Port of the page (default: 8900)")
     p_map.add_argument("--no-browser", action="store_true", help="Do not open the browser")
+    p_map.add_argument(
+        "--save", metavar="folder", help="Also save every job there, as a page that replays it"
+    )
+
+    p_replay = sub.add_parser(
+        "replay",
+        help="Play saved jobs again and compare them",
+        description="Puts jobs that taco map saved on one page, where you can play them again "
+        "and compare two of them. A single saved job needs no command: open its page.",
+    )
+    p_replay.add_argument(
+        "paths", nargs="+", metavar="page", help="Saved page, or a folder of them"
+    )
+    p_replay.add_argument("-o", "--output", metavar="file", help="Write the page here")
+    p_replay.add_argument("--no-browser", action="store_true", help="Do not open the browser")
 
     return parser
 
@@ -394,6 +448,7 @@ def main(argv: list[str] | None = None) -> None:
         "health": _cmd_health,
         "list-tasks": _cmd_list_tasks,
         "map": _cmd_map,
+        "replay": _cmd_replay,
     }
     try:
         commands[args.command](args)

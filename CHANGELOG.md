@@ -12,6 +12,18 @@ been dated yet) as that version's GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- **Play a shared job again.** `taco map --save jobs/ …` saves every job as a web page, and *Save this job* on the map saves one. The page needs no server and no TACO: open it, press *Play* or step through what happened, and send it to whoever asks why a job came out incomplete. Like the map, it holds who and when, and the reasons agents gave, but no requests or answers. [Example](https://taco-protocol.com/saved-job.html), [guide](https://taco-protocol.com/docs/jobs-across-companies#play-a-job-again).
+- **Compare two jobs.** `taco replay jobs/` puts saved jobs on one page, where you can set one next to another: what each agent did, on which revision of the drawings, and how long it took.
+
+### Changed
+- The map names who did not answer when a job ran out of time.
+
+### Fixed
+- An agent that reports an address that is not text no longer stops the map.
+
+## [0.12.0] — 2026-12-26
+
+### Added
 - **Watch a shared job live.** `taco map http://localhost:8001 http://localhost:8002` opens a page on your machine that shows your agents' shared jobs while they run: who was asked in which round, who asked whom below them, who is late, what waits for a person and what a cancel stopped. It reads the monitors of agents started with `enable_monitor=True`. [Guide](https://taco-protocol.com/docs/jobs-across-companies#watch-a-job).
 - The monitor records what happens to shared jobs and serves it at `/monitor/api/jobs`, behind the same `monitor_auth_token`. It holds who and when, and the reasons agents gave, but no requests or answers.
 - `examples/shared_job.py --map` runs the example slowly enough to watch it.

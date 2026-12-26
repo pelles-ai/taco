@@ -167,6 +167,26 @@ taco map http://localhost:8001 --port 9000 --no-browser
 
 The page runs on your machine only. Its address ends in a secret, so open the full address that the command prints. This command also needs the server part of the SDK: `pip install "taco-agent[all]"`.
 
+`--save` also keeps every job in a folder, as a page that [plays it again](./jobs-across-companies#play-a-job-again):
+
+```bash
+taco map http://localhost:8001 http://localhost:8002 --save jobs/
+```
+
+### `taco replay`
+
+Put saved jobs on one page, to play them again and compare two of them. For a single job you need no command: open its page.
+
+```bash
+# Everything in a folder
+taco replay jobs/
+
+# These two, in a page of your choice
+taco replay jobs/monday.html jobs/tuesday.html -o compare.html
+```
+
+The page shows at most the 50 newest jobs. `--no-browser` writes it without opening it. Like `taco map`, the command needs `taco-agent[all]`.
+
 ## Global options
 
 Global options go before the command name.
