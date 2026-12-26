@@ -12,31 +12,31 @@ export const STEPS = [
   },
   {
     title: 'It needs more than a new unit.',
-    text: 'It draws more power, weighs more, and sits above six sprinkler heads. Three more agents are asked.',
+    text: 'The mechanical answer says so: more power, more weight, and a wider duct with six sprinkler heads in its way. So three more companies are asked.',
     total: 182700,
     who: '4 companies',
   },
   {
     title: 'Those answers change things too.',
-    text: 'The new feeder heats the electrical room, so mechanical raises its price. And the ceiling has to open.',
+    text: 'The new transformer heats the electrical room, so mechanical adds cooling and raises its price. And to strengthen the roof steel for the extra weight, the ceiling has to open.',
     total: 206800,
     who: '5 companies',
   },
   {
-    title: 'And so do these.',
-    text: 'More cooling means a new drain. Four more sprinkler heads have to move.',
+    title: 'And it isn’t over yet.',
+    text: 'The added cooling needs a drain. The open ceiling means four more sprinkler heads have to move.',
     total: 217500,
     who: '6 companies',
   },
   {
     title: 'The last piece.',
-    text: 'The drain needs three holes in the slab. After that, nobody is left to ask.',
+    text: 'The drain needs holes through three floors, so the structural price goes up too. After that, no answer changes anything.',
     total: 222900,
     who: '6 companies',
   },
   {
     title: 'Then six people say yes.',
-    text: 'Each company’s price waits for one of its own people. Only now is the total firm.',
+    text: 'So far these were only estimates. Now someone at each company approves their own price, and the general contractor has six firm prices for the change order.',
     total: 222900,
     who: 'Approved',
   },
@@ -56,7 +56,7 @@ export const PRICES = {
 export const SAID = [
   {who: 'General contractor’s agent', text: 'Can you price a bigger unit?'},
   {who: 'Mechanical contractor’s agent', text: 'Yes. $118,900.'},
-  {who: 'Electrician’s agent', text: 'It needs a new feeder. $41,000.'},
+  {who: 'Electrician’s agent', text: 'It needs a transformer. $41,000.'},
 ];
 
 /** On a narrow or tall window the words stand under the scene, not beside it. home.css says the same. */

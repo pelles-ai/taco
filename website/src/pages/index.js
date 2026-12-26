@@ -30,7 +30,7 @@ function Hero() {
         </a>
       </div>
       <p className="opening__new">
-        New to A2A, MCP or swarms? <a href="#learn">Start here</a>
+        New to this? <a href="#learn">Learn what agents, MCP, A2A and swarms are</a>
       </p>
     </header>
   );
@@ -62,12 +62,12 @@ function Point() {
         It was {money(STEPS.at(-1).total)}.
       </Heading>
       <p>
-        One change reaches companies nobody thought to call. When the agents can ask each other, the whole price can
-        turn up before you agree to it.
+        Usually the first price gets agreed, and the rest turns up later, one phone call at a time. When every answer says
+        what else it touches, and the agents keep asking, the whole price can turn up before anyone agrees to it.
       </p>
       <p className="told__note">
-        A recorded run of nine scripted agents: a general contractor, six trades and two suppliers. The prices are made up
-        and no AI model is involved.{' '}
+        This is a recording of nine agents working together: a general contractor, six trades and two suppliers. They are
+        simple scripts with made-up prices, so it shows how the asking works, not how well an AI prices a change.{' '}
         <Link to="/how-it-works">See every price and message</Link>
       </p>
     </section>
@@ -90,14 +90,14 @@ function Control({answer, onAnswer}) {
 
   return (
     <section className="told" id="control" data-stop>
-      <Heading as="h2">Your agent does the asking. You still decide.</Heading>
+      <Heading as="h2">Your agent does the work. You still decide.</Heading>
       <p>
-        No price is firm until one of your people approves it. The other companies see your answer, not your suppliers or
-        your budget.
+        Say you are the electrician. The general contractor has your agent’s estimate and now asks for a firm price. Your agent
+        gets the offer ready and stops there. The contractor sees your answer, not your suppliers or your budget.
       </p>
       <div className="offer">
         <p className="offer__from">Your agent’s offer</p>
-        <h3>New feeder for the larger unit</h3>
+        <h3>Transformer and feeder for the larger unit</h3>
         <p className="offer__price">{FEEDER}</p>
         <p className="offer__say" aria-live="polite">
           {SAY[answer]}
@@ -120,8 +120,8 @@ function Control({answer, onAnswer}) {
         </div>
       </div>
       <p className="told__note">
-        While you decide, the task waits in a state A2A calls <code>auth-required</code>. The TACO SDK lets no message from
-        another agent release it.
+        While you decide, the task waits. In A2A that state is called <code>auth-required</code>. If your agent is built with
+        the TACO SDK, no message from another agent can release it.
       </p>
     </section>
   );
@@ -134,7 +134,8 @@ function Start() {
       <div className="begin__ways">
         <div>
           <h3>I build software</h3>
-          <p>Give this to your coding agent. It puts a TACO agent in front of the code you already have.</p>
+          <p>Give this to your coding agent. It puts a TACO agent in front of the code you already have, so other companies’
+            agents can ask it for work.</p>
           <AgentPrompt />
           <p>
             Or <Link to="/playground">run an agent in your browser</Link>, with nothing to install, or{' '}
@@ -143,7 +144,8 @@ function Start() {
         </div>
         <div>
           <h3>I work at a contractor</h3>
-          <p>See what it does for your trade, what to ask your software vendors, and who to talk to.</p>
+          <p>You don’t need an agent yet. The guide says what TACO changes on a job, what you need to take part, and what to ask
+            the companies that make your software.</p>
           <Link className="btn btn--soft" to="/docs/for-contractors">
             Read the contractor’s guide
           </Link>

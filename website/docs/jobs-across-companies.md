@@ -6,7 +6,7 @@ sidebar_position: 7
 
 # Jobs across companies
 
-A drawing changes. The general contractor's agent asks six trades, and two of them ask their suppliers. This page shows how to run such a job so that it can be stopped, stays inside its limits and never commits a company by accident.
+A drawing changes. The general contractor's agent asks six trades, and two of them ask their suppliers. We call that a **shared job**. This page shows how to run one so that it can be stopped, stays inside its limits and never commits a company by accident.
 
 :::note Experimental
 This is an optional A2A extension, [`x-swarm`](./decisions/swarm-layer). The Python methods may still change in a minor version. Agents that do not know the extension keep working.
@@ -59,7 +59,7 @@ Drawings can change while agents work. Pass a function, `basis=lambda: register.
 
 ## Ask in rounds
 
-Often one answer changes the next question. Mechanical needs more power, so electrical has to be asked, and the new feeder's room needs a drain. `coordinate` asks again until nothing changes. You write one function: given the answers so far, what should everyone be asked?
+Often one answer changes the next question. Mechanical needs more power, so electrical has to be asked, and the new transformer heats a room, so mechanical has to be asked again. `coordinate` asks again until nothing changes. You write one function: given the answers so far, what should everyone be asked?
 
 ```python
 from pydantic import BaseModel

@@ -8,55 +8,52 @@
 [![PyPI](https://img.shields.io/pypi/v/taco-agent)](https://pypi.org/project/taco-agent/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-**An open standard for AI agent communication in the built environment.**
+**The open standard that lets AI agents from different construction companies work on the same job.**
 
-TACO is a construction-specific ontology layer built on top of the [A2A protocol](https://a2a-protocol.org) (Linux Foundation). It defines a shared vocabulary of task types, typed data schemas, and agent discovery extensions so that AI agents across the construction industry can interoperate — regardless of who built them.
+A drawing changes and a rooftop unit gets bigger. The mechanical contractor's price is $118,900. But the unit also needs more power, stronger roof steel and a wider duct, and each of those changes something for another company. When everybody has been asked, the change costs $222,900.
 
-Every TACO agent is a standard A2A agent. Zero lock-in.
+With TACO, the companies' agents ask each other until no answer changes another one, and each company's own people approve their price before it is firm. [Watch that job on the homepage](https://taco-protocol.com) or [read every message in it](https://taco-protocol.com/how-it-works). It is a recording of scripted agents with made-up prices.
 
----
-
-## What TACO Adds
-
-| Layer | What it defines | Example |
-|-------|----------------|---------|
-| **Task Types** | A typed vocabulary of construction workflows | `takeoff`, `estimate`, `rfi-generation`, `submittal-review`, `schedule-coordination` |
-| **Data Schemas** | Typed JSON schemas for construction artifacts | `bom-v1`, `rfi-v1`, `estimate-v1`, `schedule-v1`, `quote-v1` |
-| **Agent Discovery** | Construction extensions to A2A Agent Cards | Filter by trade, CSI division, project type, file format, platform integration |
-| **Security** | Scope taxonomy, trust tiers, token delegation | `taco:trade:mechanical`, `taco:task:estimate`, `taco:project:PRJ-0042:write` |
-| **Shared jobs** (experimental) | Rounds, limits, cancel and human approval when agents from several companies work one job | `fan_out`, `coordinate`, `request_approval` |
-
-## How It Works
+## How it works
 
 ```
-┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐
-│  Takeoff     │───▶│  Estimating  │───▶│  Supplier    │───▶│  Bid Package │
-│  Agent       │    │  Agent       │    │  Agent       │    │  (complete)  │
-└──────┬───────┘    └──────┬───────┘    └──────┬───────┘    └──────────────┘
-       │ bom-v1            │ estimate-v1       │ quote-v1
-       ▼                   ▼                   ▼
-╔══════════════════════════════════════════════════════════════════════════╗
-║  TACO — shared task types, data schemas, agent discovery               ║
-╚══════════════════════════════════════════════════════════════════════════╝
-       ▲                   ▲                   ▲
-       │ schedule-v1       │ rfi-v1            │
-┌──────┴───────┐    ┌──────┴───────┐    ┌──────────────┐
-│  Schedule    │    │  RFI Agent   │    │  Architect   │
-│  Agent       │    │              │    │  Agent       │
-└──────────────┘    └──────────────┘    └──────────────┘
+ General contractor's agent
+   │  "The rooftop unit gets bigger. What does it cost you?"
+   ├─▶ Mechanical    $118,900   needs more power, stronger steel, sprinkler heads moved
+   ├─▶ Electrical     $41,000   the new transformer heats the electrical room
+   ├─▶ Mechanical    $133,200   replaces $118,900: now it also cools that room
+   ├─▶ ...           until no answer changes another one
+   ▼
+ $222,900, and a person at each company approves their own price
 ```
 
-Different companies. Different AI models. One shared language.
+- **[A2A](https://a2a-protocol.org)** (Linux Foundation) carries the messages between agents, in any industry.
+- **TACO** adds what construction needs on top: the names of the work, the form of the answers, and rules for a job that several companies share.
+- **MCP** is separate. It connects one agent to its own tools, and TACO works with it or without it.
 
-### One job, several companies
+Every TACO agent is a standard A2A agent. An agent doesn't need an AI model: a spreadsheet with a small program in front of it can answer too.
 
-A drawing changes. The contractor's agent asks mechanical; mechanical's answer means electrical and structural have to be asked; theirs reach plumbing. TACO 0.9 runs such a job in rounds until nothing changes, names whoever did not answer, passes a cancel on to every company, and holds firm prices until a person approves them.
+## What TACO adds to A2A
 
-```python
-result = await agent.coordinate(questions, deadline=600, hop="subcontracted")
+| | What it defines | Example |
+|---|---|---|
+| **Kinds of work** | 18 named task types | `change-order-analysis`, `takeoff`, `estimate`, `rfi-generation` |
+| **Answers** | JSON schemas for six of them so far | `change-order-v1`, `bom-v1`, `estimate-v1`, `quote-v1` |
+| **Finding agents** | Construction fields on the A2A Agent Card | Trade, CSI division, project type, file format |
+| **Access** | Names for what a token allows | `taco:trade:mechanical`, `taco:project:PRJ-0042:write` |
+| **Shared jobs** (experimental) | Asking in rounds, limits, cancel and approval by a person | `coordinate`, `fan_out`, `request_approval` |
+
+To run a shared job yourself, start [`examples/shared_job.py`](examples/shared_job.py): three agents on your machine, and you approve the prices. The [guide](https://taco-protocol.com/docs/jobs-across-companies) explains each step.
+
+## Put your agent on a job
+
+Give this to your coding agent:
+
+```
+Read https://taco-protocol.com/SKILL.md and put my agent on the job with TACO.
 ```
 
-[Watch it run and break it](https://taco-protocol.com/how-it-works#rounds), read [the guide](https://taco-protocol.com/docs/jobs-across-companies), or run [`examples/shared_job.py`](examples/shared_job.py): three agents on your machine, and you approve the prices. This part is experimental and may change in a minor version.
+Or start by hand with the examples below. If you work at a contractor and don't write code, read [TACO for contractors](https://taco-protocol.com/docs/for-contractors).
 
 ## Examples
 
@@ -193,25 +190,25 @@ urls = [url for url, card in registry.entries() if card in agents]
 
 ## Documentation
 
-Full documentation is hosted at [pelles-ai.github.io/taco](https://pelles-ai.github.io/taco/):
+Full documentation is at [taco-protocol.com](https://taco-protocol.com/docs/why-taco):
 
-- [Introduction](https://pelles-ai.github.io/taco/docs/intro)
-- [Task Types](https://pelles-ai.github.io/taco/docs/task-types)
-- [Agent Card Extensions](https://pelles-ai.github.io/taco/docs/agent-card-extensions)
-- [Data Schemas](https://pelles-ai.github.io/taco/docs/schemas/)
-- [SDK Reference](https://pelles-ai.github.io/taco/docs/sdk)
-- [Security](https://pelles-ai.github.io/taco/docs/security)
+- [Introduction](https://taco-protocol.com/docs/intro)
+- [Task Types](https://taco-protocol.com/docs/task-types)
+- [Agent Card Extensions](https://taco-protocol.com/docs/agent-card-extensions)
+- [Data Schemas](https://taco-protocol.com/docs/schemas/)
+- [SDK Reference](https://taco-protocol.com/docs/sdk)
+- [Security](https://taco-protocol.com/docs/security)
 
 ## Principles
 
-1. **Ontology, not protocol.** TACO builds on A2A using its native extension points. Every TACO agent is a standard A2A agent.
-2. **Agents are opaque.** Agents collaborate without exposing internals — proprietary logic, pricing models, and trade secrets stay private.
-3. **Open and composable.** Apache 2.0 licensed. The spec, schemas, and SDK are open source. The registry is a shared resource.
-4. **Construction-native.** Task types, schemas, and discovery are designed for how construction actually works — by trade, CSI division, project phase, and platform.
+1. **On top of A2A, not instead of it.** TACO uses A2A's own extension points. Every TACO agent is a standard A2A agent.
+2. **Agents stay private.** Others see the answer an agent sends, not how it got there.
+3. **Open.** The spec, the schemas and the SDK are Apache 2.0.
+4. **Made for construction.** Work is named and agents are found the way the industry does it: by trade, CSI division and project type.
 
 ## Status
 
-🚧 **Early stage** — We're defining the core schemas and building the reference SDK. Looking for construction technology companies, trade contractors, GCs, and platform vendors to help shape the standard.
+TACO is before version 1.0. The Python SDK is released and tested, and shared jobs are experimental and may change in a minor version. No outside company is listed as using it yet. If you build construction software, or run jobs, [tell us what you would need](https://github.com/pelles-ai/taco/discussions).
 
 ## Get Involved
 

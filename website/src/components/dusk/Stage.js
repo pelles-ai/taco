@@ -37,11 +37,11 @@ function curve([x1, y1], [x2, y2], bend) {
   return `M${x1.toFixed(1)} ${y1.toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${(Math.min(y1, y2) - lift).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 }
 
-/** The price of a trade once step ``step`` has happened, and whether it is new in that step. */
+/** The price of a trade once step ``step`` has happened, the one it replaces, and whether it is new in that step. */
 function priceAt(id, step) {
   let found = null;
   for (const [given, cost] of Object.entries(PRICES[id])) {
-    if (Number(given) <= step) found = {cost, fresh: Number(given) === step};
+    if (Number(given) <= step) found = {cost, was: found?.cost, fresh: Number(given) === step};
   }
   return found;
 }
@@ -330,6 +330,7 @@ export default function Stage({approved}) {
                 className={`mark ${shown ? 'mark--on' : ''} ${price?.fresh ? 'mark--fresh' : ''}`}>
                 <p>
                   {NAMES[id]}
+                  {price?.fresh && price.was ? <s>{money(price.was)}</s> : null}
                   <b>{price ? money(price.cost) : ''}</b>
                 </p>
               </div>
@@ -359,7 +360,7 @@ export function StepPrices({step}) {
   const fresh = TRADES.map((id) => [id, priceAt(id, step)]).filter(([, price]) => price?.fresh);
   return (
     <p className="sr-only">
-      {fresh.map(([id, {cost}]) => `${NAMES[id]}: ${money(cost)}. `)}
+      {fresh.map(([id, {cost, was}]) => `${NAMES[id]}: ${money(cost)}${was ? `, up from ${money(was)}` : ''}. `)}
       Total so far: {money(STEPS[step - 1].total)}.
     </p>
   );

@@ -63,7 +63,9 @@ def change_order(trade, work, needs, firm):
 def price(trade, asked_for):
     """What the change costs one trade, and what it needs from another."""
     if trade == "electrical":
-        return {"Run a new feeder to the roof": 41_000}, [{"trade": "mechanical", "kind": "heat"}]
+        return {"Set a transformer and run a feeder": 41_000}, [
+            {"trade": "mechanical", "kind": "heat"}
+        ]
     work = {"Set the larger rooftop unit": 118_900}
     if "heat" in asked_for:
         work["Cool the electrical room"] = 14_300

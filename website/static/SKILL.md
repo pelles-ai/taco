@@ -22,7 +22,7 @@ Look at the project before you write anything. If it already has code that produ
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install "taco-agent[all]>=0.10,<0.11"
+pip install "taco-agent[all]>=0.11,<0.12"
 ```
 
 Use the project's own environment and package manager if it has one. Keep the upper limit: jobs across companies are experimental and may change in the next minor version.
