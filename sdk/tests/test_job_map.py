@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 import httpx
 import pytest
@@ -365,6 +369,24 @@ class TestCommand:
         with pytest.raises(SystemExit):
             main(["map", "ftp://x", "--no-browser"])
         assert "not an agent's address" in capsys.readouterr().err
+
+    def test_the_browser_gets_the_secret_in_a_private_file(self, capsys, monkeypatch):
+        """A command line can be read by every user of the machine."""
+        opened = []
+
+        def look(url):
+            page = Path(url2pathname(urlsplit(url).path))
+            opened.append((url, page, page.read_text(), page.parent.stat().st_mode & 0o777))
+
+        monkeypatch.setattr("webbrowser.open", look)
+        monkeypatch.setattr("uvicorn.Server.run", lambda self, sockets: sockets[0].close())
+        main(["map", "localhost:1", "--port", "0"])
+        address = capsys.readouterr().out.split()[2]
+        secret = address.split("#")[1]
+        ((url, page, text, mode),) = opened
+        assert secret not in url and address in text
+        assert mode == 0o700 or sys.platform == "win32"
+        assert not page.exists()  # gone once the map stops
 
     def test_a_port_in_use_is_an_error(self, capsys):
         import socket

@@ -18,8 +18,10 @@ import json
 import secrets
 import socket
 import sys
+import tempfile
 import uuid
 import webbrowser
+from pathlib import Path
 
 from . import __version__
 from .client import (
@@ -296,11 +298,16 @@ def _cmd_map(args: argparse.Namespace) -> None:
     secret = secrets.token_urlsafe(16)
     address = f"http://127.0.0.1:{listening.getsockname()[1]}/#{secret}"
     print(f"Job map: {address}  (Ctrl-C stops it)", flush=True)
-    if not args.no_browser:
-        webbrowser.open(address)
     server = uvicorn.Server(uvicorn.Config(build_map_app(agents, secret), log_level="warning"))
-    with contextlib.suppress(KeyboardInterrupt):
-        server.run(sockets=[listening])
+    with tempfile.TemporaryDirectory(prefix="taco-map-") as private:
+        if not args.no_browser:
+            # Everyone on this machine can read a command line, so the browser gets
+            # a file that only this user can read, and the file has the address.
+            page = Path(private, "open.html")
+            page.write_text(f'<meta http-equiv="refresh" content="0;url={address}">')
+            webbrowser.open(page.as_uri())
+        with contextlib.suppress(KeyboardInterrupt):
+            server.run(sockets=[listening])
 
 
 def build_parser() -> argparse.ArgumentParser:
