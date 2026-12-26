@@ -19,7 +19,7 @@ been dated yet) as that version's GitHub release notes.
 - The map names who did not answer when a job ran out of time.
 
 ### Fixed
-- An agent that reports an address that is not text no longer stops the map.
+- Malformed data from one agent, such as an address that is not text, no longer stops the map.
 
 ## [0.12.0] — 2026-12-26
 
