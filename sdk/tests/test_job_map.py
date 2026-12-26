@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -343,6 +344,26 @@ class TestReadingAgents:
             odd = Watched.parse("http://odd")
             await read_agent(odd, jobs, http)
             assert "not reachable" in odd.problem
+
+    async def test_a_time_that_is_no_date_is_left_out(self):
+        """Python reads NaN and 1e999 in JSON. The events after it still count."""
+        asked = {"kind": "asked", "peer": "p", "peer_url": "http://p", "task_type": "t"}
+        times = [math.nan, math.inf, -5, "soon", None, 1e17, 1000.0]
+        events = [
+            {**asked, "n": n, "at": at, "run": f"r{n}", "ask": f"a{n}", "deadline": math.inf}
+            for n, at in enumerate(times, 1)
+        ]
+        body = {"instance": "i", "agent": "x", "now": time.time(), "events": events}
+
+        def reply(request):
+            return httpx.Response(200, content=json.dumps(body))
+
+        jobs, watched = JobMap(), Watched.parse("http://x")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as http:
+            await read_agent(watched, jobs, http)
+        assert (watched.problem, watched.seen) == (None, 7)
+        (job,) = jobs.snapshot(time.time())
+        assert job["rows"][0]["bars"][0]["deadline"] is None
 
     async def test_the_page_answers_only_to_this_machine_and_hides_tokens(self, net):
         add(net, "boss", monitor_auth_token="t0ken")

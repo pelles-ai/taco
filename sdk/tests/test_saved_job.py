@@ -143,6 +143,16 @@ class TestPage:
         page = saved_page([saved])
         assert "http://trade:80/x" in page and "pa55" not in page and "k3y" not in page
 
+    def test_a_login_or_token_in_a_reason_is_not_saved(self):
+        reason = "HTTPStatusError: 401 for url 'https://me:pa55@trade.example/a?key=k3y' (see docs)"
+        events = made_up(reason=reason, state="failed")
+        events[2][2].update(missing=["http://me:pa55@late.example/#token=k3y"], new_field="k3y")
+        ((_, saved),) = jobs_of(JobMap(events), 1010.0)
+        page = saved_page([saved])
+        assert "pa55" not in page and "k3y" not in page
+        assert "401 for url 'https://trade.example/a (see docs)" in page
+        assert "http://late.example/" in page
+
     def test_file_names_are_only_names(self):
         job = {"by": "../../Étage & Co. <x>", "start": 0.0}
         assert file_name(job, "ab").endswith("-tage-co-x-ab.html")
@@ -188,6 +198,11 @@ class TestFolder:
         written = JobFolder(tmp_path).save(jobs, 3000.0)
         assert any(len(read_page(path)[0].events) == 3 for path in written)
 
+    def test_a_time_that_is_no_date_does_not_stop_the_others(self, tmp_path, caplog):
+        jobs = JobMap([*made_up("bad", start=1e17), *made_up("good", start=2000.0)])
+        assert len(JobFolder(tmp_path).save(jobs, 3000.0, quiet=-math.inf)) == 1
+        assert "Could not save the job of boss" in caplog.text
+
     async def test_the_map_saves_by_itself_and_at_the_end(self, net, tmp_path):  # noqa: F811
         add(net, "silent", slow)
         boss = add(net, "boss", peers=["silent"])
@@ -229,6 +244,7 @@ class TestReplayCommand:
         out.parent.mkdir()
         main(["replay", str(tmp_path), "-o", str(out)])
         assert opened == [out.as_uri()] and str(out) in capsys.readouterr().out
+        assert out.stat().st_mode & 0o777 == 0o600 or sys.platform == "win32"
         two, one = content(out.read_text())["jobs"]
         assert (two["job"]["start"], one["job"]["start"]) == (2000.0, 1000.0)
         # Reading the combined page next to the single ones shows each job once.

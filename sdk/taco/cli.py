@@ -327,7 +327,7 @@ def _cmd_map(args: argparse.Namespace) -> None:
 def _cmd_replay(args: argparse.Namespace) -> None:
     """Put saved jobs on one page and open it."""
     try:
-        from .monitor._saved_job import read_pages, saved_page
+        from .monitor._saved_job import read_pages, saved_page, write_page
     except ImportError:
         print("taco replay needs: pip install 'taco-agent[all]'", file=sys.stderr)
         sys.exit(1)
@@ -338,7 +338,7 @@ def _cmd_replay(args: argparse.Namespace) -> None:
             path = Path(args.output)
         else:  # stays there, because the browser may read it later
             path = Path(tempfile.mkdtemp(prefix="taco-replay-"), "replay.html")
-        path.write_text(page, encoding="utf-8")
+        write_page(path, page)
     except (OSError, ValueError, TypeError, KeyError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)

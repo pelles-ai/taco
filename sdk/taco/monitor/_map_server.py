@@ -55,6 +55,11 @@ class Watched:
         return cls(f"{parts.scheme}://{parts.netloc}{path}", own or token)
 
 
+def _is_time(value: Any) -> bool:
+    """A number of seconds that is also a date. JSON from Python can have NaN in it."""
+    return isinstance(value, (int, float)) and 0 < value < 1e11
+
+
 async def read_agent(agent: Watched, jobs: JobMap, http: httpx.AsyncClient) -> None:
     """Take over what happened at one agent since the last time."""
     headers = {"Authorization": f"Bearer {agent.token}"} if agent.token else {}
@@ -76,11 +81,13 @@ async def read_agent(agent: Watched, jobs: JobMap, http: httpx.AsyncClient) -> N
         agent.instance, agent.name, agent.problem = body["instance"], str(body["agent"]), None
         behind = time.time() - float(body["now"])  # its clock may be off
         for event in body["events"]:
-            event["at"] = event["at"] + behind
-            if event.get("deadline"):
-                event["deadline"] += behind
-            jobs.add(agent.url, agent.name, event)
             agent.seen = event["n"]
+            if not _is_time(event.get("at")):
+                continue
+            event["at"] += behind
+            limit = event.get("deadline")
+            event["deadline"] = limit + behind if _is_time(limit) else None
+            jobs.add(agent.url, agent.name, event)
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         agent.problem = f"not reachable ({type(exc).__name__})"
 
@@ -116,7 +123,10 @@ def build_map_app(
                 added, since = jobs.added, time.monotonic()
             elif time.monotonic() - since > 5:  # long enough to have saved it
                 continue
-            await asyncio.to_thread(folder.save, jobs.copy(), time.time())
+            try:
+                await asyncio.to_thread(folder.save, jobs.copy(), time.time())
+            except Exception:
+                logger.exception("Could not save the jobs")
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -131,7 +141,10 @@ def build_map_app(
                 job.cancel()
             await asyncio.gather(*reading, return_exceptions=True)
             if folder:  # what is still running, as far as it got
-                folder.save(jobs, time.time(), quiet=-math.inf)
+                try:
+                    folder.save(jobs, time.time(), quiet=-math.inf)
+                except Exception:
+                    logger.exception("Could not save the jobs")
             if http is None:
                 await client.aclose()
 

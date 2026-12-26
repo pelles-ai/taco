@@ -34,6 +34,39 @@ _MOST_STEPS = 400
 _TICKS = 60  # so that "35 s left" counts down in between
 _QUIET = 2.0
 _OPEN, _CLOSE = '<script type="application/json" id="saved">', "</script>"
+_KEPT = frozenset(
+    [
+        "n",
+        "at",
+        "kind",
+        "ask",
+        "run",
+        "round",
+        "task",
+        "job_ref",
+        "hop",
+        "depth",
+        "deadline",
+        "peer",
+        "peer_url",
+        "trade",
+        "task_type",
+        "basis",
+        "peer_task",
+        "for_approval",
+        "state",
+        "reason",
+        "outcome",
+        "detail",
+        "all_stopped",
+        "how",
+        "complete",
+        "missing",
+    ]
+)
+"""What is saved of an event. Anything else a later version records stays out."""
+_LOGIN = re.compile(r"(\w+://)[^\s/?#]*@")
+_QUERY = re.compile(r"(\w+://[^\s?#]*)[?#]\S*")
 _PAGE = re.compile(re.escape(_OPEN) + "(.*?)" + re.escape(_CLOSE), re.DOTALL)
 _POLICY = (
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
@@ -125,14 +158,25 @@ def _tidy(events: Iterable[Event]) -> list[Event]:
         # Each read corrects an agent's clock a little differently, which must
         # not change the order of what this agent did.
         at = newest[url] = max(float(e["at"]), newest.get(url, 0.0))
-        e = {**e, "at": at}
-        if "peer_url" in e:  # may have a password in it
+        e = {k: _without_secrets(v) for k, v in e.items() if k in _KEPT}
+        if "peer_url" in e:
             try:
                 e["peer_url"] = _address(e["peer_url"])
             except (AttributeError, TypeError, ValueError):
                 e["peer_url"] = ""
-        tidy.append((url, agent, e))
+        tidy.append((url, agent, {**e, "at": at}))
     return sorted(tidy, key=lambda event: event[2]["at"])
+
+
+def _without_secrets(value: Any) -> Any:
+    """Addresses may have a login or a token in them, also inside an error message."""
+    if isinstance(value, str):
+        return _QUERY.sub(r"\1", _LOGIN.sub(r"\1", value))
+    if isinstance(value, list):
+        return [_without_secrets(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _without_secrets(v) for k, v in value.items()}
+    return value
 
 
 def _key(event: Event) -> str:
@@ -215,12 +259,13 @@ class JobFolder:
             if self._written.get(name) == size or saved.events[-1][2]["at"] > now - quiet:
                 continue
             self._written[name] = size  # also if it fails: once is enough to say so
-            path = self._paths.setdefault(name, self._path(job, saved))
             try:
+                path = self._paths.get(name) or self._path(job, saved)
+                self._paths[name] = path
                 with contextlib.suppress(FileNotFoundError):
                     saved = _together([*read_page(path), saved])  # it may know more than we do
-                _write(path, saved_page([saved]))
-            except (OSError, ValueError, TypeError, KeyError) as exc:
+                write_page(path, saved_page([saved]))
+            except Exception as exc:  # an agent may send anything, and the others go on
                 logger.warning("Could not save the job of %s: %s", job["by"], exc)
             else:
                 written.append(path)
@@ -239,7 +284,7 @@ def file_name(job: dict[str, Any], ending: str = "") -> str:
     return "-".join(part for part in (when, who, ending) if part) + ".html"
 
 
-def _write(path: Path, page: str) -> None:
+def write_page(path: Path, page: str) -> None:
     """All of it or nothing, and only for this user to read."""
     handle, draft = tempfile.mkstemp(dir=path.parent, prefix=".saving-", suffix=".tmp")
     try:
