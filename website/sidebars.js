@@ -134,6 +134,7 @@ const sidebars = {
             'decisions/negotiate-v1-wire-format',
             'decisions/swarm-layer',
             'decisions/coordinate-in-code',
+            'decisions/needs',
           ],
         },
       ],
