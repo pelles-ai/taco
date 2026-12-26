@@ -23,6 +23,7 @@ The guide "Jobs across companies" has a full example.
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
 import time
@@ -40,6 +41,7 @@ from .swarm import (
     Hop,
     JobLimitError,
     Reply,
+    _ask_id,
     _hash,
     _seconds_left,
     current_job,
@@ -110,6 +112,7 @@ class _Asked:
     question: str
     last: Reply
     usable: Reply | None
+    ask_id: str
 
 
 def _by_key(asks: Sequence[Ask]) -> dict[_Key, Ask]:
@@ -148,6 +151,46 @@ async def coordinate(
     max_depth: int = DEFAULT_MAX_DEPTH,
 ) -> Coordination:
     """See :meth:`taco.TacoAgent.coordinate`."""
+    # One reference for all rounds, so an agent can see that they belong together.
+    job_ref = uuid.uuid4().hex[:16]
+    how, complete, missing = "failed", False, agent.missing_peers
+    try:
+        result = await _rounds(
+            agent,
+            questions,
+            job_ref,
+            missing,
+            check=check,
+            deadline=deadline,
+            round_deadline=round_deadline,
+            max_rounds=max_rounds,
+            basis=basis,
+            hop=hop,
+            max_depth=max_depth,
+        )
+        how, complete = result.stopped, result.complete
+        return result
+    except asyncio.CancelledError:
+        how = "canceled"
+        raise
+    finally:
+        agent._note_job("ended", run=job_ref, how=how, complete=complete, missing=missing)
+
+
+async def _rounds(
+    agent: TacoAgent,
+    questions: Questions,
+    job_ref: str,
+    missing: list[str],
+    *,
+    check: Check | None,
+    deadline: float | None,
+    round_deadline: float | None,
+    max_rounds: int,
+    basis: Basis | None,
+    hop: Hop,
+    max_depth: int,
+) -> Coordination:
     if max_rounds < 1:
         raise ValueError("max_rounds must be at least 1")
     if any(limit is not None and limit <= 0 for limit in (deadline, round_deadline)):
@@ -155,15 +198,12 @@ async def coordinate(
     read_basis = basis if callable(basis) else lambda: basis or {}
     end = None if deadline is None else time.monotonic() + deadline
     job = current_job()
-    missing = agent.missing_peers
 
     def seconds_left() -> float | None:
         limits = [_seconds_left(job.deadline) if job else None]
         limits.append(None if end is None else end - time.monotonic())
         return min((s for s in limits if s is not None), default=None)
 
-    # One reference for all rounds, so an agent can see that they belong together.
-    job_ref = uuid.uuid4().hex[:16]
     asked: dict[_Key, _Asked] = {}
     seen: set[frozenset[tuple[_Key, str]]] = set()
     revisions: dict[str, str] | None = None
@@ -182,6 +222,8 @@ async def coordinate(
         # ends: every time, fewer answers are left.
         withdrawn = asked.keys() - asks.keys()
         if withdrawn:
+            for key in withdrawn:
+                agent._note_job("withdrawn", ask=asked[key].ask_id)
             asked = {key: a for key, a in asked.items() if key not in withdrawn}
             continue
         todo = [key for key in asks if key not in asked or asked[key].question != wanted[key]]
@@ -212,6 +254,7 @@ async def coordinate(
                 hop=hop,
                 max_depth=max_depth,
                 job_ref=job_ref,
+                round_number=rounds + 1,
             )
         except JobLimitError as exc:
             if rounds == 0:  # nothing to lose: the caller made a mistake
@@ -222,11 +265,14 @@ async def coordinate(
         seen.add(state)
         rounds += 1
         requests += len(todo)
-        for key, raw in zip(todo, got.replies, strict=True):
+        for n, (key, raw) in enumerate(zip(todo, got.replies, strict=True)):
             reply = _checked(raw, check)
+            ask_id = _ask_id(job_ref, rounds, n)
+            if reply.state != raw.state:
+                agent._note_job("replied", ask=ask_id, state=reply.state, reason=reply.reason)
             before = asked.get(key)
             usable = reply if reply.state == "answered" else before.usable if before else None
-            asked[key] = _Asked(wanted[key], reply, usable)
+            asked[key] = _Asked(wanted[key], reply, usable, ask_id)
         # questions() sees the answers in the order it asked, in every round.
         asked = {key: asked[key] for key in asks}
         logger.debug("Round %d: asked %d, %d usable", rounds, len(todo), len(got.answers))
@@ -241,6 +287,7 @@ async def coordinate(
         elif key in todo and known.last.state == "answered":
             reason = f"its question or a revision changed later, then: {stopped}{detail}"
             replies.append(replace(known.last, state="out-of-date", reason=reason))
+            agent._note_job("replied", ask=known.ask_id, state="out-of-date", reason=reason)
         else:
             replies.append(known.last)
     if not replies:

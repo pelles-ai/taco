@@ -24,7 +24,7 @@
 - [Data Schemas](https://taco-protocol.com/docs/schemas/): Typed JSON schemas for construction artifacts — BOM, RFI, Estimate, Schedule, Quote, Change Order.
 - [SDK Guide](https://taco-protocol.com/docs/sdk): Python SDK reference for building TACO agents with `taco-agent`.
 - [SDK Reference](https://taco-protocol.com/docs/sdk-reference/): Every public class and function in `taco-agent`, generated from the source.
-- [CLI Reference](https://taco-protocol.com/docs/cli): The `taco` command: discover, inspect, send, list-tasks, health.
+- [CLI Reference](https://taco-protocol.com/docs/cli): The `taco` command: discover, inspect, send, list-tasks, health, and map to watch shared jobs live.
 - [Security](https://taco-protocol.com/docs/security): Scope taxonomy, trust tiers, token delegation, Agent Card security extensions, and bearer-token auth with the Python SDK.
 - [Common Pitfalls](https://taco-protocol.com/docs/pitfalls): Symptoms, causes and fixes for the problems a first TACO agent usually hits.
 - [Examples](https://taco-protocol.com/docs/examples): Example agents — estimating, RFI generation, supplier quote — with Docker Compose setup.

@@ -47,6 +47,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
+from functools import partial
 from typing import TYPE_CHECKING, Any, Literal
 
 from a2a.compat.v0_3.types import FileWithBytes
@@ -79,6 +80,14 @@ SWARM_EXTENSION_URI = "https://taco.construction/extensions/x-swarm/v1"
 DEFAULT_MAX_DEPTH = 5
 HIGHEST_MAX_DEPTH = 32
 Hop = Literal["delegated", "subcontracted"]
+
+Note = Callable[..., None]
+"""Tells the monitor what happened: a kind, then fields. Never content."""
+
+
+def _no_note(kind: str, **fields: Any) -> None:
+    """Nobody is watching."""
+
 
 _TERMINAL = {TaskState.completed, TaskState.canceled, TaskState.failed, TaskState.rejected}
 _POLL_FIRST, _POLL_MAX = 0.05, 2.0
@@ -440,6 +449,7 @@ class _Child:
     headers: dict[str, str] | None
     finished: bool = False
     abandoned: bool = False
+    note: Note = _no_note
 
 
 @dataclass(eq=False)
@@ -450,6 +460,7 @@ class _Outgoing:
     client: TacoClient
     abandoned: bool = False
     """Nobody waits any more: cancel the task as soon as its id is known."""
+    note: Note = _no_note
 
 
 _deciding = threading.Lock()
@@ -522,6 +533,8 @@ class TaskScope:
         for outgoing in self.sending.values():
             outgoing.abandoned = True
             lost.append((outgoing, "it had not confirmed the request yet"))
+        for outgoing, detail in lost:
+            outgoing.note("stopped", outcome="could-not-stop", detail=detail)
         reports = await asyncio.gather(*(self.cancel_child(c, end) for c in self.children))
         return [
             *reports,
@@ -560,9 +573,20 @@ class TaskScope:
 
     async def cancel_child(self, child: _Child, end: float) -> BranchReport:
         """Cancel one branch, by ``end`` on the monotonic clock."""
-        name = child.peer.name
         if child.finished:
+            name = child.peer.name
             return BranchReport(agent=name, outcome="already-finished", all_stopped=True)
+        report = await self._stop_child(child, end)
+        child.note(
+            "stopped",
+            outcome=report.outcome,
+            detail=report.detail,
+            all_stopped=report.all_stopped,
+        )
+        return report
+
+    async def _stop_child(self, child: _Child, end: float) -> BranchReport:
+        name = child.peer.name
         from .client import RpcError
 
         async def stop() -> Task:
@@ -838,10 +862,13 @@ async def fan_out(
     hop: Hop = "delegated",
     max_depth: int = DEFAULT_MAX_DEPTH,
     job_ref: str | None = None,
+    round_number: int | None = None,
 ) -> FanOutResult:
     """See :meth:`taco.TacoAgent.fan_out`.
 
-    ``job_ref`` keeps one reference over several rounds of the same job.
+    ``job_ref`` keeps one reference over several rounds of the same job, and
+    ``round_number`` says which one this is. Whoever runs the rounds tells the
+    monitor how they ended.
     """
     if need is not None and not 1 <= need <= len(asks):
         raise ValueError(f"need must be between 1 and {len(asks)}, not {need}")
@@ -854,10 +881,33 @@ async def fan_out(
     scope = _scope.get() or TaskScope(agent=agent.agent_card.name)
     read_basis = basis if callable(basis) else lambda: basis or {}
     links = _links(scope, asks, deadline, dict(read_basis()), hop, max_depth, job_ref)
+    run = job_ref or uuid.uuid4().hex[:16]
+    notes = [
+        _asked(agent, scope, run, round_number or 1, n, ask, link)
+        for n, (ask, link) in enumerate(zip(asks, links, strict=True))
+    ]
+
+    told: dict[int, ReplyState] = {}
+
+    def tell(n: int, reply: Reply) -> None:
+        if told.get(n) != reply.state:
+            told[n] = reply.state
+            notes[n]("replied", state=reply.state, reason=reply.reason)
+
+    def ended(result: FanOutResult) -> FanOutResult:
+        for n, reply in enumerate(result.replies):
+            tell(n, reply)
+        if round_number is None:
+            how = "settled" if result.complete else "not-complete"
+            agent._note_job(
+                "ended", run=run, how=how, complete=result.complete, missing=result.missing_peers
+            )
+        return result
+
     wait = _seconds_left(links[0].deadline) if links else None
     if wait == 0:  # do not start work nobody can use
         late = [Reply(ask, "late", reason="the deadline had already passed") for ask in asks]
-        return FanOutResult(late, needed, missing)
+        return ended(FanOutResult(late, needed, missing))
     started: list[_Child | _Outgoing] = []
     waiting: set[int] = set()
 
@@ -892,11 +942,11 @@ async def fan_out(
         return reply
 
     jobs: dict[asyncio.Task[Reply], tuple[Ask, JobLink]] = {
-        asyncio.ensure_future(_ask_one(agent, scope, ask, link, started, waiting)): (
+        asyncio.ensure_future(_ask_one(agent, scope, ask, link, started, waiting, note)): (
             ask,
             link,
         )
-        for ask, link in zip(asks, links, strict=True)
+        for ask, link, note in zip(asks, links, notes, strict=True)
     }
     order = list(jobs)
     replies: dict[asyncio.Task[Reply], Reply] = {}
@@ -911,7 +961,8 @@ async def fan_out(
             if not done:
                 break  # the deadline
             for job in done:
-                replies[job] = judge(job.result(), jobs[job][1])
+                reply = replies[job] = judge(job.result(), jobs[job][1])
+                tell(order.index(job), reply)
             if need is not None and _answered(replies) >= needed:
                 break
         enough = need is not None and _answered(replies) >= needed
@@ -934,13 +985,43 @@ async def fan_out(
         for job in order:
             job.cancel()
         await asyncio.gather(*order, return_exceptions=True)
+        if round_number is None:
+            agent._note_job("ended", run=run, how="canceled", complete=False)
         if not scope.canceling:  # a canceled task's server does this itself
             scope.give_up(started)
         raise
     # A revision may have changed while the last answers came in.
     for job, reply in replies.items():
         judge(reply, jobs[job][1])
-    return FanOutResult([replies[job] for job in order], needed, missing)
+    return ended(FanOutResult([replies[job] for job in order], needed, missing))
+
+
+def _asked(
+    agent: TacoAgent, scope: TaskScope, run: str, round_number: int, n: int, ask: Ask, link: JobLink
+) -> Note:
+    """Tell the monitor about a question. Returns the way to say what became of it."""
+    ask_id = _ask_id(run, round_number, n)
+    agent._note_job(
+        "asked",
+        ask=ask_id,
+        run=run,
+        round=round_number,
+        task=scope.task_id,
+        job_ref=link.job_ref,
+        hop=link.hop,
+        depth=link.depth,
+        deadline=link.deadline.timestamp() if link.deadline else None,
+        basis=link.basis,
+        peer=ask.peer.name,
+        peer_url=ask.peer.url,
+        trade=ask.peer.trade,
+        task_type=ask.task_type,
+    )
+    return partial(agent._note_job, ask=ask_id)
+
+
+def _ask_id(run: str, round_number: int, n: int) -> str:
+    return f"{run}.{round_number}.{n}"
 
 
 def _answered(replies: Mapping[Any, Reply]) -> int:
@@ -1038,12 +1119,13 @@ async def _ask_one(
     link: JobLink,
     started: list[_Child | _Outgoing],
     waiting: set[int],
+    note: Note,
 ) -> Reply:
     """Send one request and wait for its task to end."""
     from .client import EXTENSION_HEADERS
 
     client = agent._get_or_create_client(ask.peer.url)
-    outgoing = _Outgoing(ask.peer, client)
+    outgoing = _Outgoing(ask.peer, client, note=note)
     started.append(outgoing)
     announced = {**(ask.headers or {}), EXTENSION_HEADERS[0]: SWARM_EXTENSION_URI}
 
@@ -1060,7 +1142,8 @@ async def _ask_one(
             if _may_have_arrived(exc):
                 scope.unconfirmed.append(outgoing)
             raise
-        child = _Child(ask.peer, client, task.id, ask.headers)
+        note("sent", peer_task=task.id)
+        child = _Child(ask.peer, client, task.id, ask.headers, note=note)
         child.finished = task.status.state in _TERMINAL
         scope.children.append(child)
         started.append(child)
@@ -1086,10 +1169,10 @@ async def _ask_one(
             question = _status_words(task)
             reason = f"asked: {question}" if question else "asked for more input"
             return Reply(ask, "failed", reason=reason, task=task)
-        if task.status.state == TaskState.auth_required:
-            waiting.add(id(ask))
-        else:
-            waiting.discard(id(ask))
+        needs_person = task.status.state == TaskState.auth_required
+        if needs_person != (id(ask) in waiting):
+            (waiting.add if needs_person else waiting.discard)(id(ask))
+            note("waiting", for_approval=needs_person)
         await asyncio.sleep(pause)
         pause = min(pause * 1.5, _POLL_MAX)
         try:

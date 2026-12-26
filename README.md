@@ -43,7 +43,7 @@ Every TACO agent is a standard A2A agent. An agent doesn't need an AI model: a s
 | **Access** | Names for what a token allows | `taco:trade:mechanical`, `taco:project:PRJ-0042:write` |
 | **Shared jobs** (experimental) | Asking in rounds, limits, cancel and approval by a person | `coordinate`, `fan_out`, `request_approval` |
 
-To run a shared job yourself, start [`examples/shared_job.py`](examples/shared_job.py): three agents on your machine, and you approve the prices. The [guide](https://taco-protocol.com/docs/jobs-across-companies) explains each step.
+To run a shared job yourself, start [`examples/shared_job.py`](examples/shared_job.py): three agents on your machine, and you approve the prices. The [guide](https://taco-protocol.com/docs/jobs-across-companies) explains each step, and `taco map` shows [your own agents' jobs live](https://taco-protocol.com/docs/jobs-across-companies#watch-a-job).
 
 ## Put your agent on a job
 
