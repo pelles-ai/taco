@@ -57,6 +57,35 @@ It does not cover an agent that was never reached. Such an agent is not in `find
 
 Drawings can change while agents work. Pass a function, `basis=lambda: register.current()`, and each answer is checked against the revisions that are current when it arrives.
 
+## Give more time
+
+Mechanical is still waiting for its supplier, and your deadline is close. Make the deadline a `Deadline`, and you can move it later while everyone keeps working:
+
+```python
+import asyncio
+from taco import Deadline
+
+limit = Deadline(60)          # seconds, counted from now
+job = asyncio.create_task(agent.fan_out(asks, deadline=limit))
+
+# Meanwhile, somewhere else in your program:
+for told in await limit.extend(120):      # two minutes later than it was
+    if not told.accepted:
+        print(told.peer.name, "does not know:", told.detail)
+
+result = await job
+```
+
+Nothing starts again. Each agent hears the new deadline and passes it on to the agents it asked, so mechanical's supplier keeps working too. It works the same with `coordinate`.
+
+- Do it while there is time left. Agents work to the old deadline until they hear of the new one, and once it has passed, `extend` raises `RuntimeError`.
+- `extend` lists everyone who is still working. You wait longer for all of them. An agent that is not `accepted`, for example because its software is older than TACO 0.14, may still stop waiting for its own suppliers at the old deadline.
+- `accepted` is about the agent you asked. It does not say whether that agent could reach its own suppliers.
+- You cannot give more time than you have. If your own caller's deadline is earlier, that one counts.
+- With `coordinate`, this moves the deadline for all rounds together. A `round_deadline` stays as it is.
+
+Inside a handler, `current_job().deadline` moves when your caller gives more time, so look at it again instead of keeping a copy.
+
 ## Ask in rounds
 
 Often one answer changes the next question. Mechanical needs more power, so electrical has to be asked, and the new transformer heats a room, so mechanical has to be asked again. `coordinate` asks again until nothing changes. You write one function: given the answers so far, what should everyone be asked?
@@ -281,6 +310,8 @@ For agents that do not use the Python SDK. Everything is optional and lives in `
 | Where | Field | Content |
 |---|---|---|
 | Request | `job` | `hop`, `jobRef`, `depth`, `maxDepth`, `deadline` (with time zone), `basis`, and for delegated work `rootTaskId`, `parentTaskId`, `budget` |
+| Message to a running task | `moreTime` | `deadline`: the new one, with time zone. See [below](#more-time-for-a-running-task) |
+| Task, in reply to that | `moreTime` | `deadline`: the one that counts now |
 | Artifact | `commitment` | `information`, `proposal`, `firm-offer` or `accepted` |
 | Artifact | `approval` | `person`, `contentHash`, `approvedAt` |
 | Artifact | `source` | `agent`, `basis`, `inputHash` |
@@ -307,6 +338,14 @@ For agents that do not use the Python SDK. Everything is optional and lives in `
 
 Read an `outcome` you do not know as `could-not-stop`: a later version may add some.
 
+### More time for a running task
+
+An agent that can move a deadline says so on its card: `"params": {"moreTime": true}` on the extension. Do not send `moreTime` to any other agent. It could take the message for a new request and start the work again.
+
+The caller sends `message/send` with the `taskId` of the task and `moreTime` in the metadata. The agent does not read the parts of that message. It must not start any work for it, whatever state the task is in. It answers with the task, and `moreTime.deadline` in the task's metadata says which deadline counts now. A deadline only ever moves later, so an earlier one changes nothing, and it is safe to send the same message twice.
+
+It answers with an error when nobody is working on the task (`-32004`), or when the task has no deadline or the new one cannot be read (`-32602`). Only the caller of a task may give it more time.
+
 ### The content hash
 
 `contentHash` is `sha256:` and the SHA-256, in lowercase hex, of a JSON array with one object per part, in order:
@@ -327,7 +366,7 @@ To check your code, this array:
 
 has the hash `sha256:4dafd0064fbcdd0d435ba3d5cbf1b1c608026e4b570f353962ec09354b7437b5`.
 
-An agent must refuse a job whose `depth` is above its `maxDepth` or whose `maxDepth` is above 32, and must not pass on a higher `maxDepth`, a later `deadline` or a larger `budget` than it was given.
+An agent must refuse a job whose `depth` is above its `maxDepth` or whose `maxDepth` is above 32, and must not pass on a higher `maxDepth`, a later `deadline` or a larger `budget` than it was given. After `moreTime`, the new deadline is the one it was given.
 
 ## Does it work?
 

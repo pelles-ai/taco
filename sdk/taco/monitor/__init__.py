@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from ._event_bus import EventBus, make_event
@@ -366,6 +367,14 @@ def _wrap_executor(server: A2AServer, bus: EventBus) -> None:
         await original_cancel(context, event_queue)
         bus.note_job("task", task=context.task_id, state="canceled")
 
+    original_more_time = executor.give_more_time
+
+    def monitored_more_time(task_id: str, deadline: datetime) -> datetime:
+        in_force = original_more_time(task_id, deadline)
+        bus.note_job("more-time", task=task_id, deadline=in_force.timestamp())
+        return in_force
+
+    executor.give_more_time = monitored_more_time  # type: ignore[method-assign]
     executor.execute = monitored_execute  # type: ignore[assignment]
     executor.cancel = monitored_cancel  # type: ignore[assignment]
 

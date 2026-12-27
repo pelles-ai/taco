@@ -54,11 +54,13 @@ from a2a.utils.errors import (
     InvalidParamsError,
     InvalidRequestError,
     TaskNotCancelableError,
+    TaskNotFoundError,
     UnsupportedOperationError,
 )
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from google.protobuf.json_format import MessageToDict
 
 from ._compat import (
     extract_structured_data,
@@ -84,6 +86,7 @@ from .swarm import (
     Approval,
     ApprovalRejected,
     JobLimitError,
+    NewDeadline,
     PendingApproval,
     TaskScope,
     _dump,
@@ -92,6 +95,7 @@ from .swarm import (
     declare_swarm_extension,
     enter_scope,
     read_job_link,
+    read_more_time,
 )
 from .types import (
     SERVED_PROTOCOL_VERSIONS,
@@ -331,6 +335,16 @@ def _refuse_unsupported_input(message: Any, card: Any) -> None:
             )
 
 
+def _more_time(params: Any) -> datetime | None:
+    """The new deadline a message gives to a running task, if that is what it is for."""
+    try:
+        return read_more_time(MessageToDict(params.metadata))
+    except ValueError:
+        raise InvalidParamsError(
+            "moreTime needs a deadline: a date and time with a time zone"
+        ) from None
+
+
 class _JustStopped(Exception):
     """The handler returned while its task was about to be canceled."""
 
@@ -453,6 +467,15 @@ class _RequestHandler(LegacyRequestHandler):
         stated = dict(params.metadata).get("taskType")
         if stated and stated != task_type:
             raise InvalidParamsError(f"This task is of type {task_type}, not {stated}")
+        self._check_scopes(task, task_type, context)
+        params.metadata["taskType"] = task_type
+        if SWARM_EXTENSION_URI in task.metadata and SWARM_EXTENSION_URI not in params.metadata:
+            params.metadata.fields[SWARM_EXTENSION_URI].CopyFrom(
+                task.metadata.fields[SWARM_EXTENSION_URI]
+            )
+
+    def _check_scopes(self, task: Any, task_type: str, context: Any) -> None:
+        """Whether the caller's token covers a task that exists."""
         auth = auth_from_call_context(context)
         if auth is not None:
             needed = [task_scope(task_type)] if self.require_task_scope else []
@@ -461,13 +484,25 @@ class _RequestHandler(LegacyRequestHandler):
             for scope in needed:
                 if not auth.allows(scope):
                     raise InvalidRequestError(f"Forbidden: token lacks scope {scope}")
-        params.metadata["taskType"] = task_type
-        if SWARM_EXTENSION_URI in task.metadata and SWARM_EXTENSION_URI not in params.metadata:
-            params.metadata.fields[SWARM_EXTENSION_URI].CopyFrom(
-                task.metadata.fields[SWARM_EXTENSION_URI]
-            )
+
+    async def _give_more_time(self, params: Any, deadline: datetime, context: Any) -> Any:
+        """Move the deadline of a task that is being worked on. Starts nothing."""
+        task_id = params.message.task_id
+        task = await self.task_store.get(task_id, context) if task_id else None
+        if task is None:
+            raise TaskNotFoundError
+        self._check_scopes(task, str(dict(task.metadata).get("taskType")), context)
+        in_force = self._executor.give_more_time(task_id, deadline)
+        confirmed = pb.Task()
+        confirmed.CopyFrom(task)
+        more = _dump(NewDeadline(deadline=in_force))
+        confirmed.metadata.update(_write(MessageToDict(task.metadata), moreTime=more))
+        return confirmed
 
     async def on_message_send(self, params: Any, context: Any) -> Any:
+        deadline = _more_time(params)
+        if deadline is not None:
+            return await self._give_more_time(params, deadline, context)
         await self._accept(params, context)
         try:
             return await super().on_message_send(params, context)
@@ -475,6 +510,8 @@ class _RequestHandler(LegacyRequestHandler):
             self._end_call(params, context)
 
     async def on_message_send_stream(self, params: Any, context: Any) -> Any:
+        if _more_time(params) is not None:
+            raise UnsupportedOperationError("Give more time with message/send, not as a stream")
         await self._accept(params, context)
         try:
             async with contextlib.aclosing(
@@ -723,6 +760,16 @@ class _TacoAgentExecutor(AgentExecutor):
         """Whether the handler runs, and has not just returned or asked its question."""
         work = self._running.get(task_id)
         return work is not None and not work.done() and task_id not in self._asked
+
+    def give_more_time(self, task_id: str, deadline: datetime) -> datetime:
+        """Move a running task's deadline later. Returns the one that counts now."""
+        scope = self._scopes.get(task_id)
+        if scope is None or scope.canceling or not self.is_working(task_id):
+            raise UnsupportedOperationError("Nobody is working on this task right now")
+        if scope.link is None or scope.link.deadline is None:
+            raise InvalidParamsError("This task has no deadline")
+        scope.more_time(deadline)
+        return scope.link.deadline
 
     @contextlib.contextmanager
     def follow(self, task_id: str) -> Iterator[asyncio.Queue[Any]]:

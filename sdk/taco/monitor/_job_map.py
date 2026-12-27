@@ -145,6 +145,9 @@ class JobMap:
                 elif kind == "task":
                     if task := tasks.get((url, str(e.get("task")))):
                         _set_task(task, str(e.get("state")), at)
+                elif kind == "more-time" and e.get("task"):
+                    if task := tasks.get((url, e["task"])):
+                        _set_deadline(task, e)
                 elif found := bars.get((url, str(e.get("ask")))):
                     _set_bar(found[1], e, at)
         for run in runs.values():
@@ -172,7 +175,7 @@ class JobMap:
             url, _, e = event
             kind = e.get("kind")
             part: tuple[str, _Task]
-            if kind in ("received", "task"):
+            if kind in ("received", "task") or (kind == "more-time" and e.get("task")):
                 part = ("task", (url, str(e.get("task"))))
             elif kind in ("asked", "ended"):
                 part = ("run", (url, str(e.get("run"))))
@@ -317,6 +320,8 @@ def _info(e: dict[str, Any]) -> dict[str, Any]:
         "jobRef": e.get("job_ref"),
         "hop": e.get("hop"),
         "deadline": e.get("deadline"),
+        "movedFrom": None,
+        "notTold": None,
         "basis": e.get("basis") or {},
     }
 
@@ -331,12 +336,22 @@ def _set_task(bar: _Bar, state: str, at: float) -> None:
         bar.state = names.get(state, "working")
 
 
+def _set_deadline(bar: _Bar, e: dict[str, Any]) -> None:
+    first, later = bar.info["deadline"], e.get("deadline")
+    if later and first and later > first:
+        bar.info["movedFrom"] = bar.info["movedFrom"] or first
+        bar.info["deadline"] = later
+    bar.info["notTold"] = e.get("detail")
+
+
 def _set_bar(bar: _Bar, e: dict[str, Any], at: float) -> None:
     kind = e["kind"]
     if kind == "sent":
         bar.peer_task = (bar.peer_url, str(e.get("peer_task")))
     elif kind == "waiting":
         bar.state = "waiting-for-approval" if e.get("for_approval") else "working"
+    elif kind == "more-time":
+        _set_deadline(bar, e)
     elif kind == "withdrawn":
         bar.state = "withdrawn"
     elif kind == "replied":

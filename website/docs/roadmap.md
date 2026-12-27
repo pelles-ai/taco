@@ -71,6 +71,9 @@ Dates come from the release tags in the repository. See the [CHANGELOG](https://
 
 The [guide](/docs/jobs-across-companies) shows how to use it. The design is proposed in [ADR-0011](/docs/decisions/swarm-layer) and [ADR-0012](/docs/decisions/coordinate-in-code).
 
+### v0.14.0: More time (December 2026, experimental)
+- A caller can move a deadline later while agents work, and it reaches every level below. Nothing starts again
+
 ## In flight
 
 ### Jobs shared by several agents

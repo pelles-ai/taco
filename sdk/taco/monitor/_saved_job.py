@@ -65,6 +65,8 @@ _KEPT = frozenset(
     ]
 )
 """What is saved of an event. Anything else a later version records stays out."""
+_CHANGES = ("state", "end", "reason", "stop", "askedAgain", "deadline", "movedFrom", "notTold")
+"""What can change about a question while the job runs."""
 _LOGIN = re.compile(r"(\w+://)[^\s/?#]*@")
 _QUERY = re.compile(r"(\w+://[^\s?#]*)[?#]\S*")
 _PAGE = re.compile(re.escape(_OPEN) + "(.*?)" + re.escape(_CLOSE), re.DOTALL)
@@ -117,7 +119,7 @@ def _replay(saved: SavedJob) -> dict[str, Any]:
         for then, _ in JobMap(before(at), keep=None).split(at):
             for row in then["rows"]:
                 for bar in row["bars"]:
-                    now = {k: bar[k] for k in ("state", "end", "reason", "stop", "askedAgain")}
+                    now = {k: bar[k] for k in _CHANGES}
                     known = history.setdefault(bar["id"], [])
                     if not known or known[-1][1] != now:
                         known.append((at, now))

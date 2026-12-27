@@ -26,7 +26,6 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
-import time
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -38,12 +37,14 @@ from .swarm import (
     DEFAULT_MAX_DEPTH,
     Ask,
     Basis,
+    Deadline,
     Hop,
     JobLimitError,
     Reply,
     _ask_id,
     _hash,
     _seconds_left,
+    as_deadline,
     current_job,
     fan_out,
 )
@@ -143,7 +144,7 @@ async def coordinate(
     questions: Questions,
     *,
     check: Check | None = None,
-    deadline: float | None = None,
+    deadline: float | Deadline | None = None,
     round_deadline: float | None = None,
     max_rounds: int = DEFAULT_MAX_ROUNDS,
     basis: Basis | None = None,
@@ -184,7 +185,7 @@ async def _rounds(
     missing: list[str],
     *,
     check: Check | None,
-    deadline: float | None,
+    deadline: float | Deadline | None,
     round_deadline: float | None,
     max_rounds: int,
     basis: Basis | None,
@@ -193,15 +194,15 @@ async def _rounds(
 ) -> Coordination:
     if max_rounds < 1:
         raise ValueError("max_rounds must be at least 1")
-    if any(limit is not None and limit <= 0 for limit in (deadline, round_deadline)):
+    if round_deadline is not None and not round_deadline > 0:
         raise ValueError("deadlines are in seconds from now and must be positive")
+    total = None if deadline is None else as_deadline(deadline)
     read_basis = basis if callable(basis) else lambda: basis or {}
-    end = None if deadline is None else time.monotonic() + deadline
     job = current_job()
 
     def seconds_left() -> float | None:
         limits = [_seconds_left(job.deadline) if job else None]
-        limits.append(None if end is None else end - time.monotonic())
+        limits.append(None if total is None else total.seconds_left)
         return min((s for s in limits if s is not None), default=None)
 
     asked: dict[_Key, _Asked] = {}
@@ -244,12 +245,12 @@ async def _rounds(
         if out_of_time:
             stopped = "out-of-time"
             break
-        limits = [s for s in (left, round_deadline) if s is not None]
         try:
             got = await fan_out(
                 agent,
                 [asks[key] for key in todo],
-                deadline=min(limits, default=None),
+                deadline=total,
+                round_deadline=round_deadline,
                 basis=read_basis,
                 hop=hop,
                 max_depth=max_depth,
