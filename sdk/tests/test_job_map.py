@@ -15,7 +15,7 @@ import httpx
 import pytest
 from starlette.responses import JSONResponse
 
-from taco import Ask, ConstructionAgentCard, TacoAgent
+from taco import Ask, ConstructionAgentCard, Deadline, TacoAgent
 from taco import swarm as swarm_module
 from taco.cli import main
 from taco.monitor._event_bus import EventBus
@@ -106,6 +106,43 @@ class TestWhatIsShown:
         assert late["state"] == "late" and late["stop"]["outcome"] == "stopped"
         assert ended["complete"] is False
         assert ended["headline"] == "Finished, but not complete. No usable answer from silent."
+
+    async def test_more_time_on_both_sides(self, net):
+        async def work(task, data):
+            await asyncio.sleep(0.6)
+            return answer()
+
+        add(net, "a", work)
+        boss = add(net, "boss", peers=["a"])
+        net.connect()
+        limit = Deadline(0.4)
+        first = limit.at.timestamp()
+        job = asyncio.create_task(boss.fan_out(net.asks("boss"), deadline=limit))
+        await asyncio.sleep(0.15)
+        assert (await limit.extend(60))[0].accepted
+        (now,) = seen(net, "boss", "a")
+        assert "1 min left" in now["headline"] or "60 s left" in now["headline"]
+        assert (await job).complete
+        for watched in (("boss", "a"), ("boss",), ("a",)):
+            (bar,) = seen(net, *watched)[0]["rows"][0]["bars"]
+            assert bar["state"] == "answered" and bar["notTold"] is None
+            assert bar["movedFrom"] == pytest.approx(first)
+            assert bar["deadline"] == pytest.approx(limit.at.timestamp())
+
+    async def test_an_agent_that_could_not_be_told(self, net):
+        add(net, "a", slow)
+        boss = add(net, "boss", peers=["a"])
+        net.connect()
+        asks = net.asks("boss")
+        for extension in asks[0].peer.card.capabilities.extensions:
+            extension.params = None
+        limit = Deadline(0.3)
+        job = asyncio.create_task(boss.fan_out(asks, deadline=limit))
+        await asyncio.sleep(0.15)
+        await limit.extend(0.3)
+        await job
+        (bar,) = seen(net, "boss", "a")[0]["rows"][0]["bars"]
+        assert bar["state"] == "late" and "does not know how" in bar["notTold"]
 
     async def test_no_deadline_is_said(self, net):
         add(net, "silent", slow)

@@ -54,11 +54,13 @@ from a2a.utils.errors import (
     InvalidParamsError,
     InvalidRequestError,
     TaskNotCancelableError,
+    TaskNotFoundError,
     UnsupportedOperationError,
 )
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from google.protobuf.json_format import MessageToDict
 
 from ._compat import (
     extract_structured_data,
@@ -84,6 +86,7 @@ from .swarm import (
     Approval,
     ApprovalRejected,
     JobLimitError,
+    NewDeadline,
     PendingApproval,
     TaskScope,
     _dump,
@@ -92,6 +95,7 @@ from .swarm import (
     declare_swarm_extension,
     enter_scope,
     read_job_link,
+    read_more_time,
 )
 from .types import (
     SERVED_PROTOCOL_VERSIONS,
@@ -331,6 +335,16 @@ def _refuse_unsupported_input(message: Any, card: Any) -> None:
             )
 
 
+def _more_time(params: Any) -> datetime | None:
+    """The new deadline a message gives to a running task, if that is what it is for."""
+    try:
+        return read_more_time(MessageToDict(params.metadata))
+    except ValueError:
+        raise InvalidParamsError(
+            "moreTime needs a deadline: a date and time with a time zone"
+        ) from None
+
+
 class _JustStopped(Exception):
     """The handler returned while its task was about to be canceled."""
 
@@ -394,17 +408,20 @@ class _RequestHandler(LegacyRequestHandler):
     def _executor(self) -> _TacoAgentExecutor:
         return cast(_TacoAgentExecutor, self.agent_executor)
 
-    def _settling(self, task_id: str) -> bool:
-        """Whether something is about to happen to a task whose handler returned."""
+    def _settling(self, task_id: str, *, stopped: bool = False) -> bool:
+        """Whether something is about to happen to a task whose handler returned.
+
+        ``stopped`` says that its handler was told to stop, and may not have yet.
+        """
         executor = self._executor
-        return not executor.is_working(task_id) and (
+        return (stopped or not executor.is_working(task_id)) and (
             executor.is_running(task_id) or task_id in executor.starting or self._open[task_id] > 0
         )
 
-    async def _settled(self, task_id: str, *, seconds: float) -> bool:
+    async def _settled(self, task_id: str, *, seconds: float, stopped: bool = False) -> bool:
         """Wait until a task is at rest or working again; ``False`` if it takes too long."""
         give_up = time.monotonic() + seconds
-        while self._settling(task_id):
+        while self._settling(task_id, stopped=stopped):
             if time.monotonic() > give_up:
                 return False
             await asyncio.sleep(0.002)
@@ -450,6 +467,15 @@ class _RequestHandler(LegacyRequestHandler):
         stated = dict(params.metadata).get("taskType")
         if stated and stated != task_type:
             raise InvalidParamsError(f"This task is of type {task_type}, not {stated}")
+        self._check_scopes(task, task_type, context)
+        params.metadata["taskType"] = task_type
+        if SWARM_EXTENSION_URI in task.metadata and SWARM_EXTENSION_URI not in params.metadata:
+            params.metadata.fields[SWARM_EXTENSION_URI].CopyFrom(
+                task.metadata.fields[SWARM_EXTENSION_URI]
+            )
+
+    def _check_scopes(self, task: Any, task_type: str, context: Any) -> None:
+        """Whether the caller's token covers a task that exists."""
         auth = auth_from_call_context(context)
         if auth is not None:
             needed = [task_scope(task_type)] if self.require_task_scope else []
@@ -458,13 +484,25 @@ class _RequestHandler(LegacyRequestHandler):
             for scope in needed:
                 if not auth.allows(scope):
                     raise InvalidRequestError(f"Forbidden: token lacks scope {scope}")
-        params.metadata["taskType"] = task_type
-        if SWARM_EXTENSION_URI in task.metadata and SWARM_EXTENSION_URI not in params.metadata:
-            params.metadata.fields[SWARM_EXTENSION_URI].CopyFrom(
-                task.metadata.fields[SWARM_EXTENSION_URI]
-            )
+
+    async def _give_more_time(self, params: Any, deadline: datetime, context: Any) -> Any:
+        """Move the deadline of a task that is being worked on. Starts nothing."""
+        task_id = params.message.task_id
+        task = await self.task_store.get(task_id, context) if task_id else None
+        if task is None:
+            raise TaskNotFoundError
+        self._check_scopes(task, str(dict(task.metadata).get("taskType")), context)
+        in_force = self._executor.give_more_time(task_id, deadline)
+        confirmed = pb.Task()
+        confirmed.CopyFrom(task)
+        more = _dump(NewDeadline(deadline=in_force))
+        confirmed.metadata.update(_write(MessageToDict(task.metadata), moreTime=more))
+        return confirmed
 
     async def on_message_send(self, params: Any, context: Any) -> Any:
+        deadline = _more_time(params)
+        if deadline is not None:
+            return await self._give_more_time(params, deadline, context)
         await self._accept(params, context)
         try:
             return await super().on_message_send(params, context)
@@ -472,6 +510,8 @@ class _RequestHandler(LegacyRequestHandler):
             self._end_call(params, context)
 
     async def on_message_send_stream(self, params: Any, context: Any) -> Any:
+        if _more_time(params) is not None:
+            raise UnsupportedOperationError("Give more time with message/send, not as a stream")
         await self._accept(params, context)
         try:
             async with contextlib.aclosing(
@@ -517,7 +557,7 @@ class _RequestHandler(LegacyRequestHandler):
                 if waiting:
                     executor.starting.discard(task_id)
             # What the stopped run reported last may be saved after the cancel.
-            if not waiting and await self._settled(task_id, seconds=2):
+            if not waiting and await self._settled(task_id, seconds=2, stopped=True):
                 stored = await self.task_store.get(task_id, context)
                 state = stored.status.state if stored is not None else canceled.status.state
                 if state not in _FINAL_STATES:
@@ -717,8 +757,19 @@ class _TacoAgentExecutor(AgentExecutor):
         return task_id in self._running
 
     def is_working(self, task_id: str) -> bool:
-        """Whether the handler runs and has not just asked its question."""
-        return self.is_running(task_id) and task_id not in self._asked
+        """Whether the handler runs, and has not just returned or asked its question."""
+        work = self._running.get(task_id)
+        return work is not None and not work.done() and task_id not in self._asked
+
+    def give_more_time(self, task_id: str, deadline: datetime) -> datetime:
+        """Move a running task's deadline later. Returns the one that counts now."""
+        scope = self._scopes.get(task_id)
+        if scope is None or scope.canceling or not self.is_working(task_id):
+            raise UnsupportedOperationError("Nobody is working on this task right now")
+        if scope.link is None or scope.link.deadline is None:
+            raise InvalidParamsError("This task has no deadline")
+        scope.more_time(deadline)
+        return scope.link.deadline
 
     @contextlib.contextmanager
     def follow(self, task_id: str) -> Iterator[asyncio.Queue[Any]]:
@@ -1087,7 +1138,8 @@ class A2AServer:
         # push_notifications, plug in an InMemoryPushNotificationConfigStore
         # by default so callers can register webhooks out of the box.
         self._a2a_card_pb = self._to_protobuf_card(agent_card)
-        self._task_store = task_store or InMemoryTaskStore()
+        # Not ``or``: an empty store that defines ``__len__`` is falsy.
+        self._task_store = task_store if task_store is not None else InMemoryTaskStore()
         if push_config_store is None and (
             agent_card.capabilities is not None and agent_card.capabilities.push_notifications
         ):

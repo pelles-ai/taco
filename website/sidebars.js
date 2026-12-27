@@ -28,6 +28,7 @@ const sidebars = {
       items: [
         'getting-started/quick-start',
         'getting-started/build-agent',
+        'getting-started/practice-agent',
         'getting-started/multi-agent',
         'jobs-across-companies',
         'getting-started/integrate-platform',

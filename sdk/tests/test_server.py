@@ -545,6 +545,40 @@ class TestCustomTaskStore:
         server = A2AServer(sample_agent_card, task_store=custom_store)
         assert server._task_store is custom_store
 
+    async def test_empty_store_with_len_is_used(self, sample_agent_card: AgentCard):
+        """A store that defines ``__len__`` is falsy while empty, and still the caller's choice."""
+        from a2a.server.context import ServerCallContext
+
+        class CountingStore(InMemoryTaskStore):
+            def __init__(self) -> None:
+                super().__init__()
+                self.saved: set[str] = set()
+
+            async def save(self, task, context) -> None:
+                await super().save(task, context)
+                self.saved.add(task.id)
+
+            def __len__(self) -> int:
+                return len(self.saved)
+
+        custom_store = CountingStore()
+        assert not custom_store
+        server = A2AServer(sample_agent_card, task_store=custom_store)
+        assert server._task_store is custom_store
+
+        async def echo_handler(task: Task, input_data: dict) -> Artifact:
+            return make_artifact(parts=[make_data_part(input_data)])
+
+        server.register_handler("test-task", echo_handler)
+
+        transport = httpx.ASGITransport(app=server.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+            resp = await c.post("/", json=_send_msg("test-task", {"x": 1}))
+            task_id = resp.json()["result"]["id"]
+
+        assert custom_store.saved == {task_id}
+        assert await custom_store.get(task_id, ServerCallContext()) is not None
+
     def test_default_task_store(self, sample_agent_card: AgentCard):
         """Without task_store param, A2AServer should use InMemoryTaskStore."""
         server = A2AServer(sample_agent_card)

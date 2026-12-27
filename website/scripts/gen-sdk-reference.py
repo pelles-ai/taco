@@ -202,6 +202,8 @@ GROUPS: list[GroupSpec] = [
             SymbolSpec("Peer", "class"),
             SymbolSpec("Reply", "class"),
             SymbolSpec("FanOutResult", "class"),
+            SymbolSpec("Deadline", "class"),
+            SymbolSpec("MoreTime", "class"),
             SymbolSpec("Coordination", "class"),
             SymbolSpec("JobLink", "class"),
             SymbolSpec("current_job", "function"),

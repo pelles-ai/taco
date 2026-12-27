@@ -17,7 +17,7 @@ this MDX by hand.
 ## `TacoAgent`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L60)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L61)
 
 A TACO agent that can both receive and send A2A requests.
 
@@ -102,7 +102,7 @@ serving the agent; otherwise agents that were late may keep working.
 ### `coordinate()`
 
 ```python
-async def coordinate(self, questions: 'Questions', *, check: 'Check | None' = None, deadline: 'float | None' = None, round_deadline: 'float | None' = None, max_rounds: 'int' = 10, basis: 'Basis | None' = None, hop: 'Hop' = 'delegated', max_depth: 'int' = 5) -> 'Coordination'
+async def coordinate(self, questions: 'Questions', *, check: 'Check | None' = None, deadline: 'float | Deadline | None' = None, round_deadline: 'float | None' = None, max_rounds: 'int' = 10, basis: 'Basis | None' = None, hop: 'Hop' = 'delegated', max_depth: 'int' = 5) -> 'Coordination'
 ```
 
 Ask agents in rounds until their answers fit together.
@@ -130,9 +130,11 @@ Args:
         as ``failed`` and the others go on. Answers come from other
         companies, so check here what *questions* relies on.
     deadline: Seconds for all rounds together. A job's own deadline
-        applies when it is earlier.
+        applies when it is earlier. Pass a :class:`~taco.Deadline` to
+        be able to move it later.
     round_deadline: Seconds for one round, so that a silent agent
-        cannot use up the time of all the others.
+        cannot use up the time of all the others. Moving *deadline*
+        later does not make a round longer.
     max_rounds: The most rounds before giving up.
     basis: The document revisions to work from, as in :meth:`fan_out`.
         When a function returns new ones, everyone is asked again.
@@ -166,7 +168,7 @@ calls it before :meth:`find_peers`, which finds nobody otherwise.
 ### `fan_out()`
 
 ```python
-async def fan_out(self, asks: 'Sequence[Ask]', *, need: 'int | None' = None, deadline: 'float | None' = None, basis: 'Basis | None' = None, hop: 'Hop' = 'delegated', max_depth: 'int' = 5) -> 'FanOutResult'
+async def fan_out(self, asks: 'Sequence[Ask]', *, need: 'int | None' = None, deadline: 'float | Deadline | None' = None, basis: 'Basis | None' = None, hop: 'Hop' = 'delegated', max_depth: 'int' = 5) -> 'FanOutResult'
 ```
 
 Ask several agents at once and say exactly what came back.
@@ -181,7 +183,8 @@ Args:
         rest. By default, wait for all.
     deadline: Seconds from now. Agents that have not answered by then
         are canceled and listed as ``late``. A job's own deadline
-        applies when it is earlier.
+        applies when it is earlier. Pass a :class:`~taco.Deadline` to
+        be able to give them more time while they work.
     basis: The document revisions to work from, such as
         ``{"M-201": "4"}``. Pass a function to have answers checked
         against the revisions that are current when they arrive;

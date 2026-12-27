@@ -9,6 +9,7 @@ Quick-start examples you can run immediately with zero configuration (no LLM key
 | [`quick_start.py`](quick_start.py) | Minimal single-file agent with the monitor UI |
 | [`peer_communication.py`](peer_communication.py) | Two agents talking to each other via `TacoAgent` with peer discovery |
 | [`shared_job.py`](shared_job.py) | One change, three companies: agents asked in rounds, then firm prices that wait for your approval (experimental) |
+| [`practice_agent/`](practice_agent) | A supplier that is difficult in seven ways, to try your own agent against |
 
 ```bash
 # Install the TACO SDK from this checkout (run from examples/)

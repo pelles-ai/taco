@@ -8,7 +8,6 @@ sandbox, 8080 for the quick start, 9000/9001 for the peer example).
 from __future__ import annotations
 
 import os
-import signal
 import socket
 import subprocess
 import sys
@@ -63,7 +62,7 @@ def running(args: list[str], *, ports: list[int], env: dict | None = None) -> It
             yield
         finally:
             if proc.poll() is None:
-                proc.send_signal(signal.SIGINT)
+                proc.terminate()  # a background shell job ignores SIGINT
                 try:
                     proc.wait(timeout=20)
                 except subprocess.TimeoutExpired:

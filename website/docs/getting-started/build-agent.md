@@ -305,6 +305,7 @@ if __name__ == "__main__":
 
 ## Next steps
 
+- [Practice with a difficult supplier](/docs/getting-started/practice-agent) — an agent to run next to yours that is late, asks questions or answers wrongly when you want it to
 - [Agent-to-agent communication](/docs/getting-started/multi-agent) — connect multiple agents with peer discovery
 - [Integrate your platform](/docs/getting-started/integrate-platform) — wrap an existing system as a TACO agent
 - [Security](/docs/security) — require a bearer token and scopes before you expose the agent

@@ -12,6 +12,26 @@ been dated yet) as that version's GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- **Give agents more time while they work.** Pass `deadline=Deadline(60)` to `fan_out()` or `coordinate()` instead of a number, and `await limit.extend(120)` moves it later. Nothing starts again: each agent hears the new deadline and passes it on to the agents it asked. `extend()` says who could not be told, such as agents on an older version. Until now a deadline was fixed once it was sent, so an agent that needed longer was canceled and had to be asked again. [Guide](https://taco-protocol.com/docs/jobs-across-companies#give-more-time).
+- The job map and saved jobs show when a deadline moved, and which agent does not know it.
+
+### Changed
+- `current_job().deadline` can change while a handler runs. Look at it again instead of keeping a copy.
+- A message with `moreTime` under the `x-swarm` key never starts a handler.
+
+## [0.13.2] — 2026-12-27
+
+### Fixed
+- **A canceled task stays canceled.** When a cancel came just as the handler returned or reported something, the caller was told the task was canceled, but it was then saved as `completed` or `working`. Now a cancel that comes too late is refused, and nothing the handler reported before is saved over a cancel. For this, the reply to a cancel waits up to 2 seconds for the handler to stop.
+
+## [0.13.1] — 2026-12-26
+
+### Fixed
+- **An empty task store of your own is no longer replaced.** `A2AServer(task_store=...)` and `TacoAgent(task_store=...)` ignored a store that defines `__len__` and had no tasks yet, and kept tasks in memory instead, without a word. Whatever that store did, such as saving tasks or limiting who can list them, did not happen.
+
+## [0.13.0] — 2026-12-26
+
+### Added
 - **Play a shared job again.** `taco map --save jobs/ …` saves every job as a web page, and *Save this job* on the map saves one. The page needs no server and no TACO: open it, press *Play* or step through what happened, and send it to whoever asks why a job came out incomplete. Like the map, it holds who and when, and the reasons agents gave, but no requests or answers. [Example](https://taco-protocol.com/saved-job.html), [guide](https://taco-protocol.com/docs/jobs-across-companies#play-a-job-again).
 - **Compare two jobs.** `taco replay jobs/` puts saved jobs on one page, where you can set one next to another: what each agent did, on which revision of the drawings, and how long it took.
 

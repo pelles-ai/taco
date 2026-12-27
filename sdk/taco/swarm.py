@@ -5,6 +5,7 @@ branches needs on top, as the A2A extension ``x-swarm`` (ADR-0011):
 
 - every request says which job it belongs to and what its limits are
   (:class:`JobLink`: depth, deadline, budget, document revisions);
+- the caller can give everyone more time while they work (:class:`Deadline`);
 - canceling a task cancels the tasks it started, and reports what happened to
   each one;
 - :meth:`taco.TacoAgent.fan_out` asks several agents and says who is missing,
@@ -42,7 +43,7 @@ import math
 import threading
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -92,6 +93,8 @@ def _no_note(kind: str, **fields: Any) -> None:
 _TERMINAL = {TaskState.completed, TaskState.canceled, TaskState.failed, TaskState.rejected}
 _POLL_FIRST, _POLL_MAX = 0.05, 2.0
 _POLL_FAILURES = 5
+_TELL_SECONDS = 10.0
+_TELL_AGAIN = (0.2, 1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -148,6 +151,12 @@ class JobLink(A2ABaseModel):
     root_task_id: str | None = None
     parent_task_id: str | None = None
     budget: Budget | None = None
+
+
+class NewDeadline(A2ABaseModel):
+    """``moreTime`` on the wire: asked for in a message, confirmed in the task."""
+
+    deadline: AwareDatetime
 
 
 class Commitment(str, Enum):
@@ -241,6 +250,16 @@ def read_job_link(metadata: Mapping[str, Any] | None) -> JobLink | None:
         raise TacoTaskError(
             f"The request's {SWARM_EXTENSION_URI} job is not valid: {fields}"
         ) from None
+
+
+def read_more_time(metadata: Mapping[str, Any] | None) -> datetime | None:
+    """The new deadline a message or a task names, or ``None`` if it names none.
+
+    Raises:
+        ValueError: It names one that is not a time with a time zone.
+    """
+    raw = _read(metadata).get("moreTime")
+    return None if raw is None else NewDeadline.model_validate(raw).deadline
 
 
 def _hash(value: Any) -> str:
@@ -422,16 +441,25 @@ def declare_swarm_extension(card: AgentCard) -> AgentCard:
     if card.capabilities is None:
         card.capabilities = AgentCapabilities(streaming=False)
     existing = card.capabilities.extensions or []
-    if not any(e.uri == SWARM_EXTENSION_URI for e in existing):
-        card.capabilities.extensions = [
-            *existing,
-            AgentExtension(
-                uri=SWARM_EXTENSION_URI,
-                description="Job limits, tree cancel, approvals and sources across agents",
-                required=False,
-            ),
-        ]
+    ours = next((e for e in existing if e.uri == SWARM_EXTENSION_URI), None)
+    if ours is None:
+        ours = AgentExtension(
+            uri=SWARM_EXTENSION_URI,
+            description="Job limits, tree cancel, approvals and sources across agents",
+            required=False,
+        )
+        card.capabilities.extensions = [*existing, ours]
+    ours.params = {**(ours.params or {}), "moreTime": True}
     return card
+
+
+def _takes_more_time(card: AgentCard) -> bool:
+    """Whether an agent knows ``moreTime``. Another one could start the work again."""
+    extensions = (card.capabilities.extensions if card.capabilities else None) or []
+    return any(
+        e.uri == SWARM_EXTENSION_URI and (e.params or {}).get("moreTime") is True
+        for e in extensions
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -447,6 +475,12 @@ class _Child:
     client: TacoClient
     task_id: str
     headers: dict[str, str] | None
+    task_type: str
+    deadline: datetime | None = None
+    """The last one it was told, or is being told right now."""
+    known: datetime | None = None
+    """The last one it confirmed."""
+    telling: asyncio.Task[MoreTime | None] | None = None
     finished: bool = False
     abandoned: bool = False
     note: Note = _no_note
@@ -521,6 +555,17 @@ class TaskScope:
     canceling: bool = False
     streaming: bool = False
     share_cancel_report: bool = False
+    clocks: list[_Clock] = field(default_factory=list)
+    """One for each ``fan_out`` this task is waiting for."""
+
+    def more_time(self, deadline: datetime) -> None:
+        """The caller waits longer, so the agents below may take longer too."""
+        if self.link is None or self.link.deadline is None or deadline <= self.link.deadline:
+            return
+        # Changed in place: a handler that kept current_job() sees it as well.
+        self.link.deadline = deadline
+        for clock in self.clocks:
+            clock.move()
 
     async def cancel_children(self) -> list[BranchReport]:
         """Cancel the tasks this one started, all at once, and say how each went."""
@@ -677,7 +722,9 @@ def enter_scope(scope: TaskScope) -> None:
 def current_job() -> JobLink | None:
     """The job and limits the current handler works under.
 
-    ``None`` outside a handler, or when the caller sent no job.
+    ``None`` outside a handler, or when the caller sent no job. Its
+    ``deadline`` moves when the caller gives more time, so look at it again
+    instead of keeping a copy.
     """
     scope = _scope.get()
     return scope.link if scope else None
@@ -821,6 +868,221 @@ class Reply:
 
 
 @dataclass
+class MoreTime:
+    """Whether one agent knows that it has more time."""
+
+    peer: Peer
+    accepted: bool
+    deadline: datetime | None
+    """The last deadline it is known to work to."""
+    detail: str | None = None
+    """Why it does not know."""
+
+
+class Deadline:
+    """A deadline you can move later while the agents are working.
+
+    Pass it as ``deadline=`` instead of a number. The seconds count from the
+    moment you make it::
+
+        limit = Deadline(60)
+        job = asyncio.create_task(agent.fan_out(asks, deadline=limit))
+        ...
+        for told in await limit.extend(120):
+            print(told.peer.name, told.accepted, told.detail)
+        result = await job
+    """
+
+    def __init__(self, seconds: float) -> None:
+        if not seconds > 0:
+            raise ValueError("deadline is in seconds from now and must be positive")
+        self._at = datetime.now(timezone.utc) + timedelta(seconds=seconds)
+        self._ends = time.monotonic() + seconds
+        self._clocks: list[_Clock] = []
+
+    @property
+    def at(self) -> datetime:
+        return self._at
+
+    @property
+    def seconds_left(self) -> float:
+        return max(0.0, self._ends - time.monotonic())
+
+    async def extend(self, seconds: float) -> list[MoreTime]:
+        """Move the deadline later, and tell everyone who is still working.
+
+        No work starts again. Each agent passes the new deadline on to the
+        agents it asked itself, unless it set them an earlier one of its own.
+
+        Call it while there is time left. An agent works to the old deadline
+        until it hears of the new one. Call it from the event loop that runs
+        the job.
+
+        Args:
+            seconds: How much later than the deadline is now.
+
+        Returns:
+            One entry for each agent that is still working. You wait longer
+            for all of them. One that is not ``accepted`` may still stop
+            waiting for its own suppliers at the old deadline.
+
+        Raises:
+            RuntimeError: The deadline has passed, so late agents are already
+                being canceled.
+        """
+        if not seconds > 0:
+            raise ValueError("a deadline can only be moved later")
+        if self.seconds_left == 0:
+            raise RuntimeError("the deadline has already passed")
+        self._at += timedelta(seconds=seconds)
+        self._ends += seconds
+        moved = [(clock, clock.move()) for clock in self._clocks]  # before anything can wait
+        found = await asyncio.gather(*(clock.report(later) for clock, later in moved))
+        return [told for each in found for told in each]
+
+
+class _Clock:
+    """When one running ``fan_out`` stops waiting: at the earliest of its limits."""
+
+    def __init__(self, scope: TaskScope, limits: Sequence[Deadline]) -> None:
+        self._scope = scope
+        self._limits = limits
+        self.branches: list[_Child | _Outgoing] = []
+        self.at = self._earliest()
+        left = _seconds_left(self.at)
+        self._ends = None if left is None else time.monotonic() + left
+
+    def _earliest(self) -> datetime | None:
+        link = self._scope.link
+        ends = [limit.at for limit in self._limits]
+        if link and link.deadline:
+            ends.append(link.deadline)
+        return min(ends, default=None)
+
+    @contextlib.contextmanager
+    def running(self) -> Iterator[None]:
+        """Follow the limits for as long as the ``fan_out`` waits."""
+        lists = [self._scope.clocks, *(limit._clocks for limit in self._limits)]
+        for clocks in lists:
+            clocks.append(self)
+        try:
+            yield
+        finally:
+            for clocks in lists:
+                clocks.remove(self)
+
+    @property
+    def seconds_left(self) -> float | None:
+        return None if self._ends is None else max(0.0, self._ends - time.monotonic())
+
+    def move(self) -> bool:
+        """Look at the limits again. False if the earliest one did not move."""
+        later = self._earliest()
+        if later is None or self.at is None or self._ends is None or later <= self.at:
+            return False
+        self._ends += (later - self.at).total_seconds()
+        self.at = later
+        for branch in self.branches:
+            if isinstance(branch, _Child):
+                self.tell(branch)
+        return True
+
+    def tell(self, child: _Child) -> None:
+        """Tell an agent its new deadline in the background, if it has an older one."""
+        if child.finished or child.abandoned or self.at is None or child.deadline is None:
+            return
+        if child.deadline >= self.at or (child.telling and not child.telling.done()):
+            return  # it knows, or whoever is telling it looks here again
+
+        async def tell() -> MoreTime | None:
+            told = None
+            while self.at and child.deadline and child.deadline < self.at:
+                if child.finished or child.abandoned:
+                    break
+                child.deadline = self.at
+                child.note("more-time", deadline=self.at.timestamp())
+                told = await _tell(child, self.at)
+            return told
+
+        child.telling = asyncio.ensure_future(tell())
+        _in_background(child.telling, child.client)
+
+    async def report(self, moved: bool) -> list[MoreTime]:
+        """What the agents that are still working made of the new deadline."""
+        on_the_way = {job: o for job, o in self._scope.sending.items() if o in self.branches}
+        if moved and on_the_way:  # each gets its task id first, and is told then
+            await asyncio.wait(on_the_way, timeout=_TELL_SECONDS)
+        found = []
+        for job, outgoing in on_the_way.items():
+            if not moved or not job.done():
+                why = "it had not confirmed the request yet" if moved else _EARLIER_LIMIT
+                found.append(MoreTime(outgoing.peer, False, None, why))
+        for child in [b for b in self.branches if isinstance(b, _Child)]:
+            if child.finished or child.abandoned:
+                continue
+            if not moved:
+                found.append(MoreTime(child.peer, False, child.known, _EARLIER_LIMIT))
+            elif child.telling is not None:
+                await asyncio.wait({child.telling})  # does not cancel it if we are canceled
+                told = child.telling.result()
+                if told is not None and not child.abandoned:
+                    found.append(told)
+        return found
+
+
+_EARLIER_LIMIT = "an earlier limit of this job did not move"
+
+
+async def _tell(child: _Child, deadline: datetime) -> MoreTime | None:
+    """Tell one agent its new deadline. ``None`` if it has finished meanwhile."""
+    from .client import EXTENSION_HEADERS, RpcError, TacoClientError
+
+    async def send() -> Task:
+        for pause in (*_TELL_AGAIN, None):
+            try:
+                return await child.client.send_message(
+                    child.task_type,
+                    {},
+                    task_id=child.task_id,
+                    headers={**(child.headers or {}), EXTENSION_HEADERS[0]: SWARM_EXTENSION_URI},
+                    metadata=_write(None, moreTime=_dump(NewDeadline(deadline=deadline))),
+                )
+            except (TacoClientError, ValueError):  # it answered
+                raise
+            except Exception:  # saying it twice does no harm
+                if pause is None:
+                    raise
+                await asyncio.sleep(pause)
+        raise AssertionError("not reached")
+
+    why = None
+    if not _takes_more_time(child.peer.card):
+        why = "its software does not know how to move a deadline"
+    else:
+        try:
+            task = await asyncio.wait_for(send(), _TELL_SECONDS)
+            confirmed = read_more_time(task.metadata)
+            if confirmed is None or confirmed < deadline:
+                why = "it did not confirm the new deadline"
+        except asyncio.TimeoutError:
+            why = "no answer in time"
+        except RpcError as exc:
+            with contextlib.suppress(Exception):
+                asking = child.client.get_task(child.task_id, headers=child.headers)
+                if (await asyncio.wait_for(asking, _POLL_MAX)).status.state in _TERMINAL:
+                    return None
+            why = f"it refused: {exc.rpc_message}"
+        except Exception as exc:
+            why = f"it could not be told: {type(exc).__name__}"
+    if why is not None:
+        logger.warning("%s does not know that it has more time: %s", child.peer.name, why)
+        child.note("more-time", deadline=deadline.timestamp(), detail=why)
+        return MoreTime(child.peer, False, child.known, why)
+    child.known = max(deadline, child.known or deadline)
+    return MoreTime(child.peer, True, child.known)
+
+
+@dataclass
 class FanOutResult:
     """Every reply, sorted into the ones to use and the ones not to."""
 
@@ -857,30 +1119,32 @@ async def fan_out(
     asks: Sequence[Ask],
     *,
     need: int | None = None,
-    deadline: float | None = None,
+    deadline: float | Deadline | None = None,
     basis: Basis | None = None,
     hop: Hop = "delegated",
     max_depth: int = DEFAULT_MAX_DEPTH,
     job_ref: str | None = None,
     round_number: int | None = None,
+    round_deadline: float | None = None,
 ) -> FanOutResult:
     """See :meth:`taco.TacoAgent.fan_out`.
 
     ``job_ref`` keeps one reference over several rounds of the same job, and
-    ``round_number`` says which one this is. Whoever runs the rounds tells the
+    ``round_number`` says which one this is. ``round_deadline`` applies next to
+    ``deadline``: the earlier one counts. Whoever runs the rounds tells the
     monitor how they ended.
     """
     if need is not None and not 1 <= need <= len(asks):
         raise ValueError(f"need must be between 1 and {len(asks)}, not {need}")
     needed = len(asks) if need is None else need
-    if deadline is not None and deadline <= 0:
-        raise ValueError("deadline is in seconds from now and must be positive")
+    limits = [as_deadline(d) for d in (deadline, round_deadline) if d is not None]
     missing = agent.missing_peers
     if not asks:
         logger.warning("Nobody was asked, so the result is not complete")
     scope = _scope.get() or TaskScope(agent=agent.agent_card.name)
     read_basis = basis if callable(basis) else lambda: basis or {}
-    links = _links(scope, asks, deadline, dict(read_basis()), hop, max_depth, job_ref)
+    clock = _Clock(scope, limits)
+    links = _links(scope, asks, clock.at, dict(read_basis()), hop, max_depth, job_ref)
     run = job_ref or uuid.uuid4().hex[:16]
     notes = [
         _asked(agent, scope, run, round_number or 1, n, ask, link)
@@ -904,11 +1168,9 @@ async def fan_out(
             )
         return result
 
-    wait = _seconds_left(links[0].deadline) if links else None
-    if wait == 0:  # do not start work nobody can use
+    if asks and clock.seconds_left == 0:  # do not start work nobody can use
         late = [Reply(ask, "late", reason="the deadline had already passed") for ask in asks]
         return ended(FanOutResult(late, needed, missing))
-    started: list[_Child | _Outgoing] = []
     waiting: set[int] = set()
 
     def judge(reply: Reply, sent: JobLink) -> Reply:
@@ -942,7 +1204,7 @@ async def fan_out(
         return reply
 
     jobs: dict[asyncio.Task[Reply], tuple[Ask, JobLink]] = {
-        asyncio.ensure_future(_ask_one(agent, scope, ask, link, started, waiting, note)): (
+        asyncio.ensure_future(_ask_one(agent, scope, ask, link, clock, waiting, note)): (
             ask,
             link,
         )
@@ -950,21 +1212,20 @@ async def fan_out(
     }
     order = list(jobs)
     replies: dict[asyncio.Task[Reply], Reply] = {}
-    end = None if wait is None else time.monotonic() + wait
     try:
         open_jobs = set(order)
-        while open_jobs:
-            left = None if end is None else max(0.0, end - time.monotonic())
-            done, open_jobs = await asyncio.wait(
-                open_jobs, timeout=left, return_when=asyncio.FIRST_COMPLETED
-            )
-            if not done:
-                break  # the deadline
-            for job in done:
-                reply = replies[job] = judge(job.result(), jobs[job][1])
-                tell(order.index(job), reply)
-            if need is not None and _answered(replies) >= needed:
-                break
+        with clock.running():
+            while open_jobs:
+                done, open_jobs = await asyncio.wait(
+                    open_jobs, timeout=clock.seconds_left, return_when=asyncio.FIRST_COMPLETED
+                )
+                if not done and clock.seconds_left == 0:
+                    break  # the deadline, unless it moved meanwhile
+                for job in done:
+                    reply = replies[job] = judge(job.result(), jobs[job][1])
+                    tell(order.index(job), reply)
+                if need is not None and _answered(replies) >= needed:
+                    break
         enough = need is not None and _answered(replies) >= needed
         for job in open_jobs:
             job.cancel()
@@ -980,7 +1241,7 @@ async def fan_out(
             replies[job] = Reply(
                 ask, state, reason=None if enough else "no answer before the deadline"
             )
-        scope.give_up(started)
+        scope.give_up(clock.branches)
     except BaseException:  # canceled, or the caller's revision check failed
         for job in order:
             job.cancel()
@@ -988,7 +1249,7 @@ async def fan_out(
         if round_number is None:
             agent._note_job("ended", run=run, how="canceled", complete=False)
         if not scope.canceling:  # a canceled task's server does this itself
-            scope.give_up(started)
+            scope.give_up(clock.branches)
         raise
     # A revision may have changed while the last answers came in.
     for job, reply in replies.items():
@@ -1031,7 +1292,7 @@ def _answered(replies: Mapping[Any, Reply]) -> int:
 def _links(
     scope: TaskScope,
     asks: Sequence[Ask],
-    deadline: float | None,
+    deadline: datetime | None,
     basis: dict[str, str],
     hop: Hop,
     max_depth: int,
@@ -1043,9 +1304,6 @@ def _links(
     top = min(max_depth, above.max_depth) if above else max_depth
     if depth > top:
         raise JobLimitError(f"This job may be passed on {top} times and already was")
-    ends = [above.deadline] if above and above.deadline else []
-    if deadline is not None:
-        ends.append(datetime.now(timezone.utc) + timedelta(seconds=deadline))
     _spend(scope, asks)
     delegated = hop == "delegated"
     root = (above.root_task_id if above else None) or scope.task_id
@@ -1059,7 +1317,7 @@ def _links(
             job_ref=reference,
             depth=depth,
             max_depth=top,
-            deadline=min(ends) if ends else None,
+            deadline=deadline,
             basis={**(above.basis if above else {}), **basis},
             root_task_id=root if delegated else None,
             parent_task_id=scope.task_id if delegated else None,
@@ -1117,7 +1375,7 @@ async def _ask_one(
     scope: TaskScope,
     ask: Ask,
     link: JobLink,
-    started: list[_Child | _Outgoing],
+    clock: _Clock,
     waiting: set[int],
     note: Note,
 ) -> Reply:
@@ -1126,7 +1384,7 @@ async def _ask_one(
 
     client = agent._get_or_create_client(ask.peer.url)
     outgoing = _Outgoing(ask.peer, client, note=note)
-    started.append(outgoing)
+    clock.branches.append(outgoing)
     announced = {**(ask.headers or {}), EXTENSION_HEADERS[0]: SWARM_EXTENSION_URI}
 
     async def send() -> tuple[Task, _Child]:
@@ -1143,10 +1401,16 @@ async def _ask_one(
                 scope.unconfirmed.append(outgoing)
             raise
         note("sent", peer_task=task.id)
-        child = _Child(ask.peer, client, task.id, ask.headers, note=note)
+        child = _Child(
+            *(ask.peer, client, task.id, ask.headers, ask.task_type),
+            deadline=link.deadline,
+            known=link.deadline,
+            note=note,
+        )
         child.finished = task.status.state in _TERMINAL
         scope.children.append(child)
-        started.append(child)
+        clock.branches.append(child)
+        clock.tell(child)  # the deadline may have moved while the request was on its way
         if outgoing.abandoned and not child.finished:
             scope.cancel_later(child)
         return task, child
@@ -1221,6 +1485,10 @@ async def finish_background(clients: Collection[TacoClient], timeout: float) -> 
 # ---------------------------------------------------------------------------
 # Time
 # ---------------------------------------------------------------------------
+
+
+def as_deadline(value: float | Deadline) -> Deadline:
+    return value if isinstance(value, Deadline) else Deadline(value)
 
 
 def _seconds_left(deadline: datetime | None) -> float | None:
