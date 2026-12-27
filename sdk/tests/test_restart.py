@@ -492,7 +492,8 @@ class TestWorkInProgress:
         await agent.server.pause()
         (work,) = kept("gc").values()
         moved = work["request"]["metadata"][swarm_module.SWARM_EXTENSION_URI]["job"]["deadline"]
-        assert abs(datetime.fromisoformat(moved) - limit.at) < timedelta(milliseconds=2)
+        moved = datetime.fromisoformat(moved.replace("Z", "+00:00"))  # for Python 3.10
+        assert abs(moved - limit.at) < timedelta(milliseconds=2)
         await asyncio.sleep(0.8)
         await start("gc", handler, run_again=True)
         await job
