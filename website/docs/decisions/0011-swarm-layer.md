@@ -21,7 +21,7 @@ None of this is about how clever the agents are. It is about what the protocol l
 
 Add one optional A2A extension, `https://taco.construction/extensions/x-swarm/v1`, and SDK support for it. Its data travels in the `metadata` of requests, tasks and artifacts, under the URI as key. The [guide](../jobs-across-companies) describes the fields.
 
-1. **A request says which job it belongs to and its limits**: depth, deadline, budget and document revisions. Limits only get tighter on the way down.
+1. **A request says which job it belongs to and its limits**: depth, deadline, budget and document revisions. Limits only get tighter on the way down. While the work is running, the caller can move the deadline later, never earlier, and each agent passes that on. Without this, a trade that needed another hour had to be asked again, and its work started over.
 2. **Two kinds of hop.** *Delegated* work is done on the caller's behalf, inside the caller's limits. *Subcontracted* work is done by another company in its own name: it gets a reference, the deadline and the revisions, and never the caller's task ids or budget.
 3. **Cancel reaches the whole tree** and reports each branch as stopped, already finished, or could not be stopped. A branch that may have started counts as could not be stopped. By default the caller only learns whether everything stopped. The agent's owner can turn on a report with names; what the caller says about itself does not matter.
 4. **Code joins the answers, not a model.** `fan_out` returns who answered and, by name, who is missing, late, out of date or not approved.

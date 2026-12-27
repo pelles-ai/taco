@@ -11,6 +11,7 @@ import time
 import httpx
 import pytest
 
+from taco import Deadline
 from taco.cli import main
 from taco.monitor._job_map import JobMap
 from taco.monitor._map_server import Watched, build_map_app
@@ -97,6 +98,25 @@ class TestReplay:
         for bars in (row["bars"] for row in one["job"]["rows"]):
             for bar in bars:
                 assert {**bar, **one["history"][bar["id"]][-1][1]} == bar
+
+    async def test_when_the_deadline_moved(self, net):  # noqa: F811
+        async def work(task, data):
+            await asyncio.sleep(0.5)
+            return answer()
+
+        add(net, "trade", work)
+        boss = add(net, "boss", peers=["trade"])
+        net.connect()
+        limit = Deadline(0.4)
+        job = asyncio.create_task(boss.fan_out(net.asks("boss"), deadline=limit))
+        await asyncio.sleep(0.15)
+        await limit.extend(5)
+        await job
+        one = replayed(net, "boss", "trade")
+        (changes,) = one["history"].values()
+        seen = [(now["state"], now["deadline"] - limit.at.timestamp()) for _, now in changes]
+        assert [state for state, _ in seen] == ["working", "working", "answered"]
+        assert [round(left, 2) for _, left in seen] == [-5, 0, 0]
 
     async def test_a_supplier_is_never_a_job_of_its_own(self, net):  # noqa: F811
         """The trade learns the supplier's task id only with the reply."""

@@ -17,7 +17,7 @@ Run a TACO-compatible A2A server. Register typed handlers per task type, fail ta
 ## `A2AServer`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L1012)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L1059)
 
 Reusable FastAPI application implementing the A2A protocol.
 
@@ -151,7 +151,7 @@ InputRequired(question: 'str', *, data: 'dict[str, Any] | None' = None) -> 'None
 
 ## `enable_monitor()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/monitor/__init__.py#L64)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/monitor/__init__.py#L65)
 
 ```python
 enable_monitor(*, server: 'A2AServer | None' = None, client: 'TacoClient | None' = None, registry: 'AgentRegistry | None' = None, agent_name: 'str | None' = None, max_events: 'int' = 2000, auth_token: 'str | None' = None) -> 'None'

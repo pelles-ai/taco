@@ -11,6 +11,16 @@ been dated yet) as that version's GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+- **Give agents more time while they work.** Pass `deadline=Deadline(60)` to `fan_out()` or `coordinate()` instead of a number, and `await limit.extend(120)` moves it later. Nothing starts again: each agent hears the new deadline and passes it on to the agents it asked. `extend()` says who could not be told, such as agents on an older version. Until now a deadline was fixed once it was sent, so an agent that needed longer was canceled and had to be asked again. [Guide](https://taco-protocol.com/docs/jobs-across-companies#give-more-time).
+- The job map and saved jobs show when a deadline moved, and which agent does not know it.
+
+### Changed
+- `current_job().deadline` can change while a handler runs. Look at it again instead of keeping a copy.
+- A message with `moreTime` under the `x-swarm` key never starts a handler.
+
+## [0.13.1] — 2026-12-26
+
 ### Fixed
 - **An empty task store of your own is no longer replaced.** `A2AServer(task_store=...)` and `TacoAgent(task_store=...)` ignored a store that defines `__len__` and had no tasks yet, and kept tasks in memory instead, without a word. Whatever that store did, such as saving tasks or limiting who can list them, did not happen.
 

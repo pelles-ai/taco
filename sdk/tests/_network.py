@@ -16,6 +16,7 @@ from taco import (
     make_artifact,
     make_data_part,
 )
+from taco.swarm import declare_swarm_extension
 
 
 def answer(**data):
@@ -87,7 +88,8 @@ class Network:
         for agent in self.agents.values():
             for url in agent._peer_urls:
                 peer = self.agents[url.removeprefix("http://")]
-                agent.registry.register_card(url, peer.agent_card.to_a2a())
+                card = declare_swarm_extension(peer.agent_card.to_a2a())  # as it is served
+                agent.registry.register_card(url, card)
                 agent._client_pool[url] = self.client(url.removeprefix("http://"))
 
     def asks(self, name: str, task_type="price", **data) -> list[Ask]:

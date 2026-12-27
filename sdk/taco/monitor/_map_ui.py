@@ -203,7 +203,8 @@ function about(row, bar, last) {
   const facts = [
     ['Asked for', bar.taskType], ['Round', bar.round], ['Asked at', clock(bar.start)],
     [bar.end === null ? 'So far' : 'Took', took(last - bar.start)],
-    ['Deadline', bar.deadline ? clock(bar.deadline) : 'none'],
+    ['Deadline', bar.deadline ? clock(bar.deadline) + (bar.movedFrom ? `, moved from ${clock(bar.movedFrom)}` : '') : 'none'],
+    ['More time', bar.notTold ? `it does not know: ${bar.notTold}` : null],
     ['Drawings', Object.entries(bar.basis).map(([k, v]) => `${k} revision ${v}`).join(', ') || null],
     ['Acts', bar.hop === 'delegated' ? 'on the caller’s behalf' : 'in its own name'],
     ['Reason', bar.reason],
@@ -293,6 +294,8 @@ function story(one) {
         if (!before) steps.push([bar.start, `${by} asked ${row.agent}${one.job.rounds.length > 1 && !row.depth ? ` (round ${bar.round})` : ''}`]);
         if (before ? now.state !== before.state : now.state !== 'working') steps.push([at, `${row.agent} ${ALSO[now.state] || now.state}${now.reason ? `: ${now.reason}` : ''}`]);
         else if (before && now.stop && !before.stop && now.stop.outcome !== 'could-not-stop') steps.push([at, `${row.agent} ${now.stop.outcome === 'stopped' ? 'stopped working' : 'had already finished'}`]);
+        if (before && now.deadline > before.deadline) steps.push([at, `${by} gave ${row.agent} ${took(now.deadline - before.deadline)} more`]);
+        if (before && now.notTold && !before.notTold) steps.push([at, `${row.agent} does not know that it has more time: ${now.notTold}`]);
         before = now;
       }
     }

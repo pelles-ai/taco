@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the code on the homepage, in SKILL.md and in the "Jobs across companies" guide.
 
-Every homepage snippet runs as its own file against two small agents. The two
+Every homepage snippet runs as its own file against two small agents. The three
 main blocks of the guide run after each other, the way the guide says, and the
 agent in SKILL.md has to give the three results that the file promises. CI runs
 this against the SDK in the repo, so an example that breaks fails the pull
@@ -28,6 +28,7 @@ from pathlib import Path
 import httpx
 import uvicorn
 from taco import (
+    Ask,
     ConstructionAgentCard,
     ConstructionSkill,
     TacoAgent,
@@ -169,15 +170,18 @@ async def main() -> None:
         assert out.startswith("No total yet") and down in out, out
         print("ok    homepage: ask in rounds, and one that is down")
 
-        first, rounds = blocks("docs/jobs-across-companies.md")[:2]
+        first, more_time, rounds = blocks("docs/jobs-across-companies.md")[:3]
         names = {"card": load(code["SERVE"])["card"], "change": {"drawing": "M-201"}}
         shown = io.StringIO()
         with contextlib.redirect_stdout(shown):
-            for block in (at(first, mech, elec), rounds):
-                await run_inside(block, names)
+            await run_inside(at(first, mech, elec), names)
+            names["asks"] = [Ask(peer, CHANGE, names["change"]) for peer in names["trades"]]
+            await run_inside(more_time, names)
+            assert names["result"].complete and names["limit"].seconds_left > 170
+            await run_inside(rounds, names)
         assert "mechanical" in shown.getvalue() and names["total"] == 174_200, shown.getvalue()
         await names["agent"].close()
-        print("ok    guide: ask several, ask in rounds")
+        print("ok    guide: ask several, give more time, ask in rounds")
 
         served, asking = blocks("static/SKILL.md")
         skill = load(served)
