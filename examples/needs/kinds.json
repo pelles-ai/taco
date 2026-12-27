@@ -1,0 +1,12 @@
+{
+  "electrical-load": { "unit": "KVA", "usualTrade": "electrical", "means": "Connected load to supply" },
+  "heat-gain": { "unit": "MBH", "usualTrade": "mechanical", "means": "Heat to remove from a room, in thousands of BTU per hour" },
+  "control-points": { "unit": "EA", "usualTrade": "electrical", "means": "Control points to wire" },
+  "structural-load": { "unit": "LB", "usualTrade": "structural", "means": "Weight for the structure to carry" },
+  "floor-openings": { "unit": "EA", "usualTrade": "structural", "means": "Holes to make through a floor, one per floor" },
+  "drain-connections": { "unit": "EA", "usualTrade": "plumbing", "means": "Equipment that needs a drain" },
+  "sprinkler-heads": { "unit": "EA", "usualTrade": "fire-protection", "means": "Sprinkler heads to move or add" },
+  "rated-penetrations": { "unit": "EA", "usualTrade": "fire-protection", "means": "Openings in a fire-rated wall or floor to seal" },
+  "ceiling-access": { "unit": "SF", "usualTrade": "architectural", "means": "Ceiling to open and repair" },
+  "shaft-area": { "unit": "SF", "usualTrade": "architectural", "means": "Floor area for a new rated shaft" }
+}

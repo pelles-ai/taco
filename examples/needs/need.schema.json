@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DRAFT: what one trade's work needs from another trade",
+  "description": "A proposal (ADR-0013), not a TACO schema. It has no $id on purpose.",
+  "type": "object",
+  "required": ["trade", "kind", "amount", "unit"],
+  "properties": {
+    "trade": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The trade the asker expects to do it, 'general' if it does not know. The contractor decides."
+    },
+    "kind": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "description": "A kind from kinds.json, or one of your own that starts with 'x-'"
+    },
+    "amount": {
+      "type": "number",
+      "description": "What this change adds compared with before the change. Negative when it needs less."
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The one unit that belongs to the kind"
+    },
+    "location": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Where in the building, for example 'Roof, grid C4'"
+    }
+  }
+}

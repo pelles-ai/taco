@@ -13,6 +13,7 @@ The format follows the [Michael Nygard ADR template](https://github.com/joelpark
 ## Status legend
 
 - **Accepted** — the decision is in effect and reflected in the current SDK
+- **Draft** — an idea to react to; nothing ships
 - **Proposed** — under discussion. It may already ship, marked as experimental
 - **Superseded** — replaced by a later ADR (linked)
 - **Deprecated** — no longer in effect; documented for historical reasoning
@@ -33,6 +34,7 @@ The format follows the [Michael Nygard ADR template](https://github.com/joelpark
 | [0010](./negotiate-v1-wire-format) | Negotiate the A2A v1 wire format: advertise both versions, keep the Python API (refines 0007, Phase 3) | Accepted (in flight) |
 | [0011](./swarm-layer) | A control layer for jobs shared by several agents: limits, tree cancel, strict fan-out, approval, sources | Proposed |
 | [0012](./coordinate-in-code) | Code, not a model, runs the rounds: `TacoAgent.coordinate` | Proposed |
+| [0013](./needs) | How one trade says what it needs from another | Draft |
 
 ## When to write a new ADR
 
