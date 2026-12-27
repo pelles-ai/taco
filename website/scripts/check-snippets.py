@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the code on the homepage, in SKILL.md and in the "Jobs across companies" guide.
 
-Every homepage snippet runs as its own file against two small agents. The three
+Every homepage snippet runs as its own file against two small agents. The
 main blocks of the guide run after each other, the way the guide says, and the
 agent in SKILL.md has to give the three results that the file promises. CI runs
 this against the SDK in the repo, so an example that breaks fails the pull
@@ -96,6 +96,24 @@ def mechanical(data):
     return {"totalCostImpact": 118_900 + more, "needs": needs}
 
 
+def takes_power(data):
+    """Electrical as the guide's part on finding who does the work describes it."""
+    mine = [need for need in data["needs"] if need["kind"] == "power"]
+    return {"totalCostImpact": 41_000 if mine else 0, "needs": [], "needsIncluded": mine}
+
+
+def needs_power(data):
+    needs = [{"kind": k, "amount": n, "unit": u} for k, n, u in (("power", 60, "A"), CRANE)]
+    return {"totalCostImpact": 118_900, "needs": needs, "needsIncluded": []}
+
+
+CRANE = ("crane", 1, "each")
+
+
+def takes_nothing(data):
+    return {"totalCostImpact": 0, "needs": [], "needsIncluded": []}
+
+
 def electrical(data):
     needs = [{"trade": "mechanical", "kind": "heat", "amount": 18}]
     return {"totalCostImpact": 41_000, "needs": needs}
@@ -142,6 +160,33 @@ async def run_inside(code: str, names: dict) -> None:
         await ran
 
 
+async def find_who_does_the_work() -> None:
+    """The guide's list, but with plumbing on it for power: electrical has to be found."""
+    [code] = [b for b in blocks("docs/jobs-across-companies.md") if "SharedWork(" in b]
+    async with (
+        serving(trade("mechanical", "23", needs_power).app) as mech,
+        serving(trade("electrical", "26", takes_power).app) as elec,
+        serving(trade("plumbing", "22", takes_nothing).app) as plumb,
+    ):
+        agent = TacoAgent(
+            trade("general", "01", takes_nothing).agent_card, peers=[mech, elec, plumb]
+        )
+        await agent.discover_peers()
+        for listed in ("electrical", "plumbing"):
+            names = {"agent": agent, "change": {"drawing": "M-201"}}
+            shown = io.StringIO()
+            with contextlib.redirect_stdout(shown):
+                right = '"power": "electrical"'
+                assert right in code
+                await run_inside(code.replace(right, f'"power": "{listed}"'), names)
+            assert shown.getvalue().startswith("{'kind': 'crane'"), shown.getvalue()
+            assert shown.getvalue().endswith("nobody has taken it\n"), shown.getvalue()
+            result = names["result"]
+            assert not result.complete and len(result.open_needs) == 1
+            assert sum(r.data["totalCostImpact"] for r in result.answers) == 159_900, listed
+        await agent.close()
+
+
 async def main() -> None:
     code = snippets()
     down = f"http://127.0.0.1:{free_port()}/"
@@ -182,6 +227,9 @@ async def main() -> None:
         assert "mechanical" in shown.getvalue() and names["total"] == 174_200, shown.getvalue()
         await names["agent"].close()
         print("ok    guide: ask several, give more time, ask in rounds")
+
+        await find_who_does_the_work()
+        print("ok    guide: find who does the work")
 
         served, asking = blocks("static/SKILL.md")
         skill = load(served)

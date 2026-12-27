@@ -75,6 +75,7 @@ from .schemas import (
     ScheduleV1,
     get_schema_model,
 )
+from .shared_work import OpenNeed, SharedWork
 from .swarm import (
     SWARM_EXTENSION_URI,
     Approval,
@@ -177,9 +178,11 @@ __all__ = [
     "JobLimitError",
     "JobLink",
     "MoreTime",
+    "OpenNeed",
     "Peer",
     "PendingApproval",
     "Reply",
+    "SharedWork",
     "Source",
     "SWARM_EXTENSION_URI",
     "TokenLimit",

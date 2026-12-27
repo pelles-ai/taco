@@ -205,6 +205,8 @@ GROUPS: list[GroupSpec] = [
             SymbolSpec("Deadline", "class"),
             SymbolSpec("MoreTime", "class"),
             SymbolSpec("Coordination", "class"),
+            SymbolSpec("SharedWork", "class"),
+            SymbolSpec("OpenNeed", "class"),
             SymbolSpec("JobLink", "class"),
             SymbolSpec("current_job", "function"),
             SymbolSpec("Budget", "class"),
@@ -232,6 +234,7 @@ GROUPS: list[GroupSpec] = [
             SeeAlsoLink("ADR-0011: A control layer for shared jobs", "/docs/decisions/swarm-layer"),
             SeeAlsoLink("ADR-0012: Code runs the rounds", "/docs/decisions/coordinate-in-code"),
             SeeAlsoLink("ADR-0015: Survive a restart", "/docs/decisions/survive-restarts"),
+            SeeAlsoLink("ADR-0016: Find who does the work", "/docs/decisions/find-who-does-the-work"),
         ],
     ),
     GroupSpec(

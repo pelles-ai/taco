@@ -1,0 +1,1054 @@
+{
+ "date": "2026-12-27",
+ "worker": "scripted",
+ "note": "No language model. Seconds are only for comparing setups: a trade 'thinks' for 0.1 s, the slow one for 1 s. In cases500to529 list-first runs TACO's own SharedWork; in the earlier ones it was the benchmark's own loop.",
+ "cases0to29": {
+  "summary": {
+   "nobody-forgotten": {
+    "rounds": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 17.8,
+     "requests": 17.8,
+     "seconds": 1.49,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 33.8,
+     "requests": 37.9,
+     "seconds": 1.63,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.6,
+     "requests": 86.5,
+     "seconds": 1.2,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 36.3,
+     "requests": 41.5,
+     "seconds": 1.21,
+     "privateSeen": 0
+    }
+   },
+   "forgotten": {
+    "rounds": {
+     "runs": 111,
+     "solved": 0,
+     "silent": 111,
+     "silentWithCheck": 0,
+     "thoughts": 9.5,
+     "requests": 9.5,
+     "seconds": 1.09,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 34.1,
+     "requests": 38.2,
+     "seconds": 1.61,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.7,
+     "requests": 87.1,
+     "seconds": 1.21,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 36.7,
+     "requests": 42.1,
+     "seconds": 1.25,
+     "privateSeen": 0
+    }
+   },
+   "wrong-trade": {
+    "rounds": {
+     "runs": 111,
+     "solved": 0,
+     "silent": 111,
+     "silentWithCheck": 0,
+     "thoughts": 11.2,
+     "requests": 11.5,
+     "seconds": 1.16,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 34.1,
+     "requests": 38.2,
+     "seconds": 1.64,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.8,
+     "requests": 87.3,
+     "seconds": 1.2,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 36.4,
+     "requests": 41.9,
+     "seconds": 1.24,
+     "privateSeen": 0
+    }
+   },
+   "starts-late": {
+    "rounds": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 18.6,
+     "requests": 28.7,
+     "seconds": 2.45,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 36.2,
+     "requests": 57.4,
+     "seconds": 2.56,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 33.7,
+     "requests": 84.0,
+     "seconds": 1.73,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 34.4,
+     "requests": 40.2,
+     "seconds": 1.98,
+     "privateSeen": 0
+    }
+   },
+   "one-is-slow": {
+    "rounds": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 17.9,
+     "requests": 17.9,
+     "seconds": 4.56,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 34.1,
+     "requests": 38.2,
+     "seconds": 7.02,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.0,
+     "requests": 87.2,
+     "seconds": 3.99,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.4,
+     "requests": 41.4,
+     "seconds": 4.0,
+     "privateSeen": 0
+    }
+   },
+   "cannot-be-called": {
+    "rounds": {
+     "runs": 111,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 10.3,
+     "requests": 36.0,
+     "seconds": 2.42,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 111,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 20.6,
+     "requests": 67.8,
+     "seconds": 2.4,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 111,
+     "solved": 111,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.8,
+     "requests": 87.4,
+     "seconds": 1.17,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 111,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 19.6,
+     "requests": 21.8,
+     "seconds": 2.14,
+     "privateSeen": 0
+    }
+   }
+  },
+  "marks": {
+   "test-is-real": [
+    true,
+    "0"
+   ],
+   "finds-the-trade": [
+    true,
+    "111 of 111"
+   ],
+   "no-harm": [
+    true,
+    "0 worse"
+   ],
+   "never-silent": [
+    true,
+    "0"
+   ],
+   "nothing-private": [
+    true,
+    "0"
+   ],
+   "beats-asking-everyone": [
+    true,
+    "nobody-forgotten: seconds 74%; forgotten: seconds 75%; wrong-trade: seconds 73%; starts-late: seconds 68%; one-is-slow: seconds 57%"
+   ],
+   "affordable": [
+    true,
+    "2.00 times"
+   ]
+  }
+ },
+ "cases100to129": {
+  "summary": {
+   "nobody-forgotten": {
+    "rounds": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 19.7,
+     "requests": 19.7,
+     "seconds": 1.61,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.8,
+     "requests": 39.7,
+     "seconds": 1.71,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.2,
+     "requests": 89.1,
+     "seconds": 1.25,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 39.0,
+     "requests": 44.2,
+     "seconds": 1.28,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 19.7,
+     "requests": 19.7,
+     "seconds": 1.51,
+     "privateSeen": 0
+    }
+   },
+   "forgotten": {
+    "rounds": {
+     "runs": 113,
+     "solved": 0,
+     "silent": 113,
+     "silentWithCheck": 0,
+     "thoughts": 10.3,
+     "requests": 10.3,
+     "seconds": 1.13,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.8,
+     "requests": 39.7,
+     "seconds": 1.7,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.5,
+     "requests": 89.7,
+     "seconds": 1.25,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 38.8,
+     "requests": 44.0,
+     "seconds": 1.3,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 23.8,
+     "requests": 25.8,
+     "seconds": 1.58,
+     "privateSeen": 0
+    }
+   },
+   "wrong-trade": {
+    "rounds": {
+     "runs": 113,
+     "solved": 0,
+     "silent": 113,
+     "silentWithCheck": 1,
+     "thoughts": 12.4,
+     "requests": 12.6,
+     "seconds": 1.22,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.8,
+     "requests": 39.7,
+     "seconds": 1.66,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.6,
+     "requests": 89.9,
+     "seconds": 1.24,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 39.2,
+     "requests": 44.2,
+     "seconds": 1.29,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 113,
+     "solved": 112,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 22.7,
+     "requests": 24.3,
+     "seconds": 1.62,
+     "privateSeen": 0
+    }
+   },
+   "starts-late": {
+    "rounds": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 20.3,
+     "requests": 30.2,
+     "seconds": 2.46,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.9,
+     "requests": 58.4,
+     "seconds": 2.58,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.5,
+     "requests": 86.7,
+     "seconds": 1.74,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 36.5,
+     "requests": 42.2,
+     "seconds": 2.01,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 20.4,
+     "requests": 30.8,
+     "seconds": 2.44,
+     "privateSeen": 0
+    }
+   },
+   "one-is-slow": {
+    "rounds": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 19.7,
+     "requests": 19.7,
+     "seconds": 4.87,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.8,
+     "requests": 39.7,
+     "seconds": 7.34,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 36.9,
+     "requests": 90.8,
+     "seconds": 4.02,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.6,
+     "requests": 43.7,
+     "seconds": 4.04,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 19.7,
+     "requests": 19.7,
+     "seconds": 4.87,
+     "privateSeen": 0
+    }
+   },
+   "cannot-be-called": {
+    "rounds": {
+     "runs": 113,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 11.2,
+     "requests": 36.9,
+     "seconds": 2.41,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 113,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 21.4,
+     "requests": 68.5,
+     "seconds": 2.39,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 113,
+     "solved": 113,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.5,
+     "requests": 90.0,
+     "seconds": 1.18,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 113,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 20.7,
+     "requests": 22.7,
+     "seconds": 2.15,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 113,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 11.2,
+     "requests": 37.1,
+     "seconds": 2.42,
+     "privateSeen": 0
+    }
+   }
+  },
+  "marks": {
+   "test-is-real": [
+    true,
+    "0"
+   ],
+   "finds-the-trade": [
+    true,
+    "113 of 113"
+   ],
+   "no-harm": [
+    true,
+    "0 worse"
+   ],
+   "never-silent": [
+    true,
+    "0"
+   ],
+   "nothing-private": [
+    true,
+    "0"
+   ],
+   "beats-asking-everyone": [
+    true,
+    "nobody-forgotten: seconds 73%; forgotten: seconds 74%; wrong-trade: seconds 75%; starts-late: seconds 67%; one-is-slow: seconds 55%"
+   ],
+   "affordable": [
+    true,
+    "1.89 times"
+   ]
+  }
+ },
+ "cases200to229AfterTheFix": {
+  "summary": {
+   "nobody-forgotten": {
+    "rounds": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 18.9,
+     "requests": 18.9,
+     "seconds": 1.46,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 18.9,
+     "requests": 18.9,
+     "seconds": 1.48,
+     "privateSeen": 0
+    }
+   },
+   "forgotten": {
+    "rounds": {
+     "runs": 116,
+     "solved": 0,
+     "silent": 116,
+     "silentWithCheck": 0,
+     "thoughts": 10.4,
+     "requests": 10.4,
+     "seconds": 1.11,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 116,
+     "solved": 116,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 22.8,
+     "requests": 24.5,
+     "seconds": 1.5,
+     "privateSeen": 0
+    }
+   },
+   "wrong-trade": {
+    "rounds": {
+     "runs": 116,
+     "solved": 0,
+     "silent": 116,
+     "silentWithCheck": 0,
+     "thoughts": 12.4,
+     "requests": 12.7,
+     "seconds": 1.16,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 116,
+     "solved": 116,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 22.0,
+     "requests": 23.2,
+     "seconds": 1.49,
+     "privateSeen": 0
+    }
+   }
+  },
+  "marks": {}
+ },
+ "cases500to529": {
+  "summary": {
+   "nobody-forgotten": {
+    "rounds": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 19.7,
+     "requests": 19.7,
+     "seconds": 1.58,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.6,
+     "requests": 40.5,
+     "seconds": 1.74,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37,
+     "requests": 90.3,
+     "seconds": 1.28,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 38.5,
+     "requests": 44.8,
+     "seconds": 1.34,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 30,
+     "solved": 30,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 19.7,
+     "requests": 19.7,
+     "seconds": 1.58,
+     "privateSeen": 0
+    }
+   },
+   "forgotten": {
+    "rounds": {
+     "runs": 115,
+     "solved": 0,
+     "silent": 115,
+     "silentWithCheck": 0,
+     "thoughts": 10.7,
+     "requests": 10.7,
+     "seconds": 1.18,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.7,
+     "requests": 40.7,
+     "seconds": 1.74,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.6,
+     "requests": 91.8,
+     "seconds": 1.29,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 39.4,
+     "requests": 45.2,
+     "seconds": 1.35,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 23.9,
+     "requests": 24.9,
+     "seconds": 1.65,
+     "privateSeen": 0
+    }
+   },
+   "wrong-trade": {
+    "rounds": {
+     "runs": 115,
+     "solved": 0,
+     "silent": 115,
+     "silentWithCheck": 0,
+     "thoughts": 12.5,
+     "requests": 12.7,
+     "seconds": 1.23,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.7,
+     "requests": 40.7,
+     "seconds": 1.74,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.2,
+     "requests": 90.8,
+     "seconds": 1.26,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 39.5,
+     "requests": 45.4,
+     "seconds": 1.33,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 23.5,
+     "requests": 24.4,
+     "seconds": 1.72,
+     "privateSeen": 0
+    }
+   },
+   "starts-late": {
+    "rounds": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 21,
+     "requests": 29.3,
+     "seconds": 2.49,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 38.8,
+     "requests": 57.1,
+     "seconds": 2.6,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 36.3,
+     "requests": 90.5,
+     "seconds": 1.75,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.1,
+     "requests": 43.9,
+     "seconds": 2.02,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 23.1,
+     "requests": 29.5,
+     "seconds": 2.52,
+     "privateSeen": 0
+    }
+   },
+   "one-is-slow": {
+    "rounds": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 19.8,
+     "requests": 19.8,
+     "seconds": 4.97,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 35.7,
+     "requests": 40.7,
+     "seconds": 7.42,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.7,
+     "requests": 94.1,
+     "seconds": 4.05,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 38.6,
+     "requests": 45.2,
+     "seconds": 4.11,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 19.8,
+     "requests": 19.8,
+     "seconds": 4.96,
+     "privateSeen": 0
+    }
+   },
+   "cannot-be-called": {
+    "rounds": {
+     "runs": 115,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 11.9,
+     "requests": 35.6,
+     "seconds": 2.42,
+     "privateSeen": 0
+    },
+    "everyone": {
+     "runs": 115,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 22.8,
+     "requests": 65.5,
+     "seconds": 2.4,
+     "privateSeen": 0
+    },
+    "board": {
+     "runs": 115,
+     "solved": 115,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 37.6,
+     "requests": 91.7,
+     "seconds": 1.22,
+     "privateSeen": 0
+    },
+    "no-waiting": {
+     "runs": 115,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 21.7,
+     "requests": 24.3,
+     "seconds": 2.16,
+     "privateSeen": 0
+    },
+    "list-first": {
+     "runs": 115,
+     "solved": 0,
+     "silent": 0,
+     "silentWithCheck": 0,
+     "thoughts": 14.3,
+     "requests": 33.1,
+     "seconds": 2.43,
+     "privateSeen": 0
+    }
+   }
+  },
+  "marks": {
+   "test-is-real": [
+    true,
+    "0"
+   ],
+   "finds-the-trade": [
+    true,
+    "115 of 115"
+   ],
+   "no-harm": [
+    true,
+    "0 worse"
+   ],
+   "never-silent": [
+    true,
+    "0"
+   ],
+   "nothing-private": [
+    true,
+    "0"
+   ],
+   "beats-asking-everyone": [
+    true,
+    "nobody-forgotten: seconds 74%; forgotten: seconds 74%; wrong-trade: seconds 72%; starts-late: seconds 67%; one-is-slow: seconds 55%"
+   ],
+   "affordable": [
+    true,
+    "1.88 times"
+   ]
+  }
+ }
+}

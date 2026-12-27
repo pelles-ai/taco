@@ -62,6 +62,7 @@ _KEPT = frozenset(
         "how",
         "complete",
         "missing",
+        "open_needs",
     ]
 )
 """What is saved of an event. Anything else a later version records stays out."""

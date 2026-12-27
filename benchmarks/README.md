@@ -121,3 +121,7 @@ Version 1 (commit `b06181f`) had short chains and no combined demands or ripples
 - In the typed setups the contractor's side is code, and in `free-text` it is a model. The comparison is between two complete ways of working, not only between typed and untyped messages.
 - `free-text` sends plain text inside a one-field data part, over the same A2A servers.
 - Leaks are counted when a confidential number appears as written. A paraphrase or a number that can be worked out is not caught.
+
+## Does a message board find the trade nobody asked?
+
+An experiment with scripted agents: [`message_board`](message_board/README.md). The board works, but a simpler rule finds the forgotten trade just as well: every need must have exactly one company that takes it. That rule is now part of TACO as `SharedWork`.

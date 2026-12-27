@@ -1,0 +1,51 @@
+{
+  "written": "2026-12-27, before the board was built",
+  "question": "Does a message board find a trade that the contractor did not think of asking, and does it do anything that asking everyone does not?",
+  "cases": "0 to 29 of change_order version 2, scripted agents. In every case each affected trade except the lead is the forgotten one once.",
+  "marks": [
+    {
+      "id": "test-is-real",
+      "claim": "With a forgotten trade, today's rounds solve none of the runs",
+      "ifMissed": "The test does not test what it says. Fix the test."
+    },
+    {
+      "id": "finds-the-trade",
+      "claim": "With a forgotten trade, the board solves every run",
+      "ifMissed": "Drop the board."
+    },
+    {
+      "id": "no-harm",
+      "claim": "With nobody forgotten, the board solves every run that today's rounds solve",
+      "ifMissed": "Drop the board."
+    },
+    {
+      "id": "never-silent",
+      "claim": "In no situation does the board call a wrong answer complete",
+      "ifMissed": "Drop the board."
+    },
+    {
+      "id": "nothing-private",
+      "claim": "No company reads another company's price, days, zones or name on the board",
+      "ifMissed": "Drop the board."
+    },
+    {
+      "id": "beats-asking-everyone",
+      "claim": "In a situation that counts, the board solves more runs than asking everyone, or makes agents think at most 80% as often, or takes at most 80% of the time",
+      "ifMissed": "Do not add a board. Write down 'ask everyone' as the pattern."
+    },
+    {
+      "id": "affordable",
+      "claim": "With nobody forgotten, agents think at most twice as often as with today's rounds",
+      "ifMissed": "Say what it costs next to every claim about the board."
+    }
+  ],
+  "situations": {
+    "nobody-forgotten": "The contractor knows who does what.",
+    "forgotten": "One affected trade is missing from the contractor's list of who does what.",
+    "wrong-trade": "The contractor's list gives one kind of work to a trade that does not do it.",
+    "starts-late": "One affected trade's agent is not running for the first second.",
+    "one-is-slow": "One affected trade needs ten times as long as the others for every answer.",
+    "cannot-be-called": "One affected trade's agent can call others but has no address of its own. The board wins this by design, so it does not count for beats-asking-everyone."
+  },
+  "asking-everyone": "Every trade gets every need in every round, and who cannot be reached is asked again until the deadline. All setups use the same trade agents, which only think again when something that concerns them is new."
+}

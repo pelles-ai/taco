@@ -58,5 +58,5 @@ It would add saving and restarting. It would also add a dependency for something
 - Somebody has to write the rules. Where nobody can, a model is the better choice.
 - A failed agent is not asked again while its question stays the same, and the function is not told who failed. Switching to another supplier halfway is therefore not possible; the caller sees the name at the end and can start again.
 - A function that builds the same question in a different order each time causes extra requests.
-- `complete` covers only what the function asked. If it silently skips a trade, nobody notices.
+- `complete` covers only what the function asked. If it silently skips a trade, nobody notices. [`SharedWork`](./find-who-does-the-work) closes most of that gap.
 - If the process restarts, the rounds start over. With a `work_store`, agents that already answered are not asked again ([ADR-0015](./survive-restarts)).

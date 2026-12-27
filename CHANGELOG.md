@@ -12,6 +12,12 @@ been dated yet) as that version's GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- **Find a trade that nobody thought of asking.** Pass a `SharedWork` to `coordinate()` instead of a function. It asks the agents on your list of who does what, asks everyone about work that nobody takes, and is `complete` only when each need has exactly one taker. The rest is in `result.open_needs`, and `result.no_answer` names who was asked and did not answer. Until now a mistake in that list meant that a trade was never asked and the result was still called complete. Each agent has to say what its work needs (`needs`) and which needs it takes on (`needsIncluded`). [Guide](https://taco-protocol.com/docs/jobs-across-companies#find-who-does-the-work).
+- The job map says how many needs do not have exactly one company to do the work.
+
+## [0.15.0] — 2026-12-27
+
+### Added
 - **Open work survives a restart.** Give an agent a `work_store`, such as `JsonFileWorkStore("work.json")`, next to a task store that writes to disk. After a restart, an answer that waits for a person keeps waiting under the same approval id (`request_approval(..., final=True)`). A handler registered with `run_again=True` starts over, and gets the answers other agents already gave instead of asking them twice. Any other open task fails and its caller is told why. Until now such a task said `working` for good, and a waiting approval could no longer be given. [Guide](https://taco-protocol.com/docs/jobs-across-companies#survive-a-restart).
 
 ### Changed

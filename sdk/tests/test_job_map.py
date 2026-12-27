@@ -15,7 +15,7 @@ import httpx
 import pytest
 from starlette.responses import JSONResponse
 
-from taco import Ask, ConstructionAgentCard, Deadline, TacoAgent
+from taco import Ask, ConstructionAgentCard, Deadline, SharedWork, TacoAgent
 from taco import swarm as swarm_module
 from taco.cli import main
 from taco.monitor._event_bus import EventBus
@@ -106,6 +106,32 @@ class TestWhatIsShown:
         assert late["state"] == "late" and late["stop"]["outcome"] == "stopped"
         assert ended["complete"] is False
         assert ended["headline"] == "Finished, but not complete. No usable answer from silent."
+
+    @pytest.mark.parametrize(
+        ("kinds", "says"),
+        [(["crane"], "1 need does"), (["crane", "power"], "2 needs do")],
+    )
+    async def test_work_that_nobody_takes(self, net, kinds, says):
+        async def needs(task, data):
+            return answer(needs=[{"kind": kind} for kind in kinds])
+
+        add(net, "mechanical", needs)
+        boss = add(net, "boss", peers=["mechanical"])
+        net.connect()
+        [peer] = boss.find_peers("price")
+        work = SharedWork(
+            peers=[peer],
+            who_does={},
+            lead=peer,
+            fields=["kind"],
+            ask=lambda peer, needs, answers: Ask(peer, "price", {"needs": needs}),
+        )
+        assert not (await boss.coordinate(work)).complete
+        (job,) = seen(net, "boss")
+        assert job["headline"] == (
+            f"Finished, but not complete. {says} not have exactly one company to do the work."
+        )
+        assert "crane" not in str(job)
 
     async def test_more_time_on_both_sides(self, net):
         async def work(task, data):
