@@ -17,7 +17,7 @@ this MDX by hand.
 ## `TacoAgent`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L61)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L62)
 
 A TACO agent that can both receive and send A2A requests.
 
@@ -36,6 +36,10 @@ Args:
         Defaults to ``InMemoryTaskStore`` (state lost on restart).
         Pass a :class:`JsonFileTaskStore` or ``DatabaseTaskStore``
         for durable storage.
+    work_store: Optional :class:`WorkStore`, such as a
+        :class:`JsonFileWorkStore`, so that open work and answers that
+        wait for a person survive a restart. It needs a durable
+        ``task_store``. See :meth:`A2AServer.resume`.
     peer_retry_attempts: How many times to try discovering each peer
         in the background after startup (default 5). A peer still
         missing after that is tried again when a request needs it.
@@ -74,7 +78,7 @@ Args:
 #### Constructor
 
 ```python
-TacoAgent(agent_card: 'ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, peers: 'list[str] | str | None' = None, peer_retry_attempts: 'int' = 5, peer_retry_delay: 'float' = 2.0, peer_startup_wait: 'float' = 2.0, peer_protocol: 'str' = 'auto', cors_origins: 'list[str] | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, share_cancel_report: 'bool' = False, check_input_types: 'bool' = True) -> 'None'
+TacoAgent(agent_card: 'ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, work_store: 'WorkStore | None' = None, peers: 'list[str] | str | None' = None, peer_retry_attempts: 'int' = 5, peer_retry_delay: 'float' = 2.0, peer_startup_wait: 'float' = 2.0, peer_protocol: 'str' = 'auto', cors_origins: 'list[str] | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, share_cancel_report: 'bool' = False, check_input_types: 'bool' = True) -> 'None'
 ```
 
 #### Methods
@@ -232,7 +236,7 @@ Answers waiting for a person. See :func:`taco.request_approval`.
 ### `register_handler()`
 
 ```python
-def register_handler(self, task_type: 'str', handler: 'TaskHandler') -> 'None'
+def register_handler(self, task_type: 'str', handler: 'TaskHandler', *, run_again: 'bool' = False) -> 'None'
 ```
 
 Register an async handler for a TACO task type.

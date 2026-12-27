@@ -231,6 +231,7 @@ GROUPS: list[GroupSpec] = [
             SeeAlsoLink("Jobs across companies", "/docs/jobs-across-companies"),
             SeeAlsoLink("ADR-0011: A control layer for shared jobs", "/docs/decisions/swarm-layer"),
             SeeAlsoLink("ADR-0012: Code runs the rounds", "/docs/decisions/coordinate-in-code"),
+            SeeAlsoLink("ADR-0015: Survive a restart", "/docs/decisions/survive-restarts"),
         ],
     ),
     GroupSpec(
@@ -313,17 +314,20 @@ GROUPS: list[GroupSpec] = [
         slug="persistence",
         label="Persistence",
         description=(
-            "`TaskStore` interface and the bundled `JsonFileTaskStore` for "
-            "single-process agents that need on-disk task persistence."
+            "Keep tasks, and the work on them, when an agent restarts: the store "
+            "interfaces, and one of each that writes to a JSON file."
         ),
         sidebar_position=9,
         symbols=[
             SymbolSpec("TaskStore", "class"),
             SymbolSpec("JsonFileTaskStore", "class"),
+            SymbolSpec("WorkStore", "class"),
+            SymbolSpec("JsonFileWorkStore", "class"),
+            SymbolSpec("OpenWork", "class"),
         ],
         see_also=[
             SeeAlsoLink("Build a Custom Agent", "/docs/getting-started/build-agent"),
-            SeeAlsoLink("ADR-0005: In-memory registry first", "/docs/decisions/in-memory-registry-first"),
+            SeeAlsoLink("Survive a restart", "/docs/jobs-across-companies#survive-a-restart"),
             SeeAlsoLink("SDK Guide", "/docs/sdk"),
         ],
     ),

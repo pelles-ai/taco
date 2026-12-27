@@ -74,10 +74,13 @@ The [guide](/docs/jobs-across-companies) shows how to use it. The design is prop
 ### v0.14.0: More time (December 2026, experimental)
 - A caller can move a deadline later while agents work, and it reaches every level below. Nothing starts again
 
+### v0.15.0: Restarts (December 2026, experimental)
+- With a `work_store`, open work survives a restart: answers keep waiting for a person, and suppliers are not asked twice ([ADR-0015](/docs/decisions/survive-restarts))
+
 ## In flight
 
 ### Jobs shared by several agents
-The extension `x-swarm` and its Python methods are experimental and may change in a minor version. [Eight fault checks](https://github.com/pelles-ai/taco/tree/main/benchmarks) pass today, with scripted agents. Next is a full comparison with real language models, and then a decision on the two proposed ADRs. If you try it, [tell us what is missing](https://github.com/pelles-ai/taco/discussions).
+The extension `x-swarm` and its Python methods are experimental and may change in a minor version. [Eight fault checks](https://github.com/pelles-ai/taco/tree/main/benchmarks) pass today, with scripted agents. Next is a full comparison with real language models, and then a decision on the three proposed ADRs. If you try it, [tell us what is missing](https://github.com/pelles-ai/taco/discussions).
 
 ### A2A v1 wire format ([ADR-0010](/docs/decisions/negotiate-v1-wire-format))
 TACO agents answer A2A v0.3 and v1 on the same endpoint and list both on their card, with `x-construction` in the extension's `params` for v1 readers (0.7.0). `TacoClient(protocol="0.3" | "1.0" | "auto")` speaks either version and returns the same results (0.7.1), and the docs, spec and [conformance check](/conformance) cover both. The Python API did not change.

@@ -17,7 +17,7 @@ Run a TACO-compatible A2A server. Register typed handlers per task type, fail ta
 ## `A2AServer`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L1063)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/server.py#L1418)
 
 Reusable FastAPI application implementing the A2A protocol.
 
@@ -28,7 +28,7 @@ format unchanged.
 #### Constructor
 
 ```python
-A2AServer(agent_card: 'AgentCard | ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, push_config_store: 'PushNotificationConfigStore | None' = None, cors_origins: 'list[str] | None' = None, enable_admin: 'bool' = False, admin_auth_token: 'str | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, allow_private_push_urls: 'bool' = False, share_cancel_report: 'bool' = False, check_input_types: 'bool' = True) -> 'None'
+A2AServer(agent_card: 'AgentCard | ConstructionAgentCard', *, task_store: 'TaskStore | None' = None, work_store: 'WorkStore | None' = None, push_config_store: 'PushNotificationConfigStore | None' = None, cors_origins: 'list[str] | None' = None, enable_admin: 'bool' = False, admin_auth_token: 'str | None' = None, enable_monitor: 'bool' = False, monitor_auth_token: 'str | None' = None, token_verifier: 'TokenVerifier | None' = None, require_task_scope: 'bool' = True, require_project_scope: 'bool | None' = None, allow_private_push_urls: 'bool' = False, share_cancel_report: 'bool' = False, check_input_types: 'bool' = True) -> 'None'
 ```
 
 #### Methods
@@ -51,6 +51,17 @@ Raises:
         else decided it first.
     ValueError: No name.
 
+### `pause()`
+
+```python
+async def pause(self) -> 'None'
+```
+
+Stop the running handlers and leave their tasks open for :meth:`resume`.
+
+The app does this when it shuts down. Without a ``work_store`` it
+does nothing.
+
 ### `pending_approvals()`
 
 ```python
@@ -62,12 +73,16 @@ Answers waiting for a person at this company.
 ### `register_handler()`
 
 ```python
-def register_handler(self, task_type: 'str', handler: 'TaskHandler') -> 'None'
+def register_handler(self, task_type: 'str', handler: 'TaskHandler', *, run_again: 'bool' = False) -> 'None'
 ```
 
 Register an async handler for a TACO task type.
 
 Handler signature: async def handler(task: Task, input_data: dict) -> Artifact
+
+``run_again`` says that running it twice for one request does no harm.
+With a ``work_store``, a task it was working on when the server
+stopped then starts over instead of failing. See :meth:`resume`.
 
 ### `register_streaming_handler()`
 
@@ -92,6 +107,29 @@ def reject(self, approval_id: 'str', *, person: 'str', reason: 'str' = '') -> 'N
 Say no. The task fails and the caller sees that it was rejected.
 
 ``person`` and ``reason`` go to this server's log, not to the caller.
+
+### `resume()`
+
+```python
+async def resume(self) -> 'None'
+```
+
+Go on with the work that was open when the server last stopped.
+
+Needs a ``work_store``. The app does this when it starts. Call it
+yourself, after registering the handlers, if you mount the app inside
+another one, which does not start it.
+
+- An answer that waits for a person (``request_approval(...,
+  final=True)``) keeps waiting under the same approval id.
+- A handler registered with ``run_again=True`` starts over with the
+  same request. When it asks other agents the same questions again,
+  it gets the answers they already gave or are still working on.
+- Any other task fails, and its caller is told that the agent
+  restarted. The agents it had asked are told to stop.
+
+:func:`taco.current_auth` then has the caller's name and scopes, but
+not the other claims of the token: those are not kept.
 
 
 ## `TacoTaskError`

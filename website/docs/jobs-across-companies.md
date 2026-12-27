@@ -272,6 +272,46 @@ The first decision counts. A second one raises `KeyError`.
 
 An approval is the other company's statement. It is not signed, and TACO does not say whether it is legally binding.
 
+## Survive a restart
+
+People take hours to approve a price, and agents restart with every update. By default a restart loses the work in progress. Give the agent two files, and say what may happen afterwards:
+
+```python
+from taco import JsonFileTaskStore, JsonFileWorkStore, TacoAgent, request_approval
+
+agent = TacoAgent(
+    card,
+    task_store=JsonFileTaskStore("tasks.json"),  # what callers see
+    work_store=JsonFileWorkStore("work.json"),   # what it takes to go on
+    peers=suppliers,
+)
+
+async def quote(task, data):
+    artifact = await build_quote(data)           # asks the suppliers
+    return await request_approval(artifact, final=True)
+
+agent.register_handler("estimate", quote, run_again=True)
+```
+
+When the agent starts again:
+
+| What was open | What happens |
+|---|---|
+| An answer that waited for a person, with `final=True` | It keeps waiting, with the same approval id. Once approved, it goes out as it was shown |
+| A handler registered with `run_again=True` | It starts over. Suppliers that already answered are not asked again |
+| Anything else | The task fails. The caller is told that the agent restarted and does not know how far it got. The agents it had asked are told to stop |
+
+- Set `final=True` only if the handler does nothing after `request_approval` but return its answer. After a restart, code behind it does not run, and a rejection fails the task.
+- Set `run_again=True` only if doing the work twice does no harm. A handler that places an order should not have it.
+- A supplier's answer is used again only for the same question, on the same drawings. If the handler asks something else, the old request is canceled once the handler ends or asks for the final approval.
+- A handler does not start over once its deadline has passed, or after the process has crashed with it more than 5 times. The task fails instead.
+- An orderly stop waits up to 6 seconds for finished work to be saved. If the process is killed instead, the last moment can be lost. A supplier may then be asked twice, a person may have to approve again, or work that was done may be reported as failed.
+- `fan_out` and `coordinate` wait up to 30 seconds for an agent that goes away while it works. An agent that is down when it is first asked counts as failed at once.
+
+Keep `work.json` as private as the tasks. It holds requests, callers' names and answers nobody approved yet, but no tokens. After a restart, `current_auth()` has the caller's name and scopes and no other claims. Headers you gave to an `Ask` are not kept either, so a supplier that needs them can refuse the cancel.
+
+`JsonFileWorkStore` is for one process. For a database, write a class with `load`, `save` and `delete` ([`WorkStore`](./sdk-reference/persistence#workstore)). Webhooks need a store of their own, `A2AServer(push_config_store=...)`. If you mount the agent's app inside another app, call `await agent.server.resume()` at the start and `await agent.server.pause()` at the end.
+
 ## Say what an answer was based on
 
 Answers inside a job carry the agent's name, the revisions it was asked to use and a hash of its input: `reply.source`. If your agent really used something else, say so:
@@ -299,7 +339,7 @@ finally:
 
 ## Limits of this version
 
-- Pending approvals and running jobs are kept in memory. A restart loses them.
+- A restart loses open work, unless the agent has a [`work_store`](#survive-a-restart). A `fan_out` outside a handler is always lost.
 - Another company's agent can ignore a budget or a cancel. You will see `could-not-stop`, or a late answer.
 - Credentials are up to you: give each request its own with `Ask(..., headers={...})`. Never pass on your caller's token ([security](./security#token-delegation)).
 

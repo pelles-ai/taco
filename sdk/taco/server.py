@@ -33,19 +33,23 @@ import re
 import time
 import uuid
 from collections import Counter
-from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Iterator
 from datetime import datetime, timezone
 from typing import Any, cast
 
+from a2a.auth.user import User
 from a2a.compat.v0_3 import conversions
-from a2a.server.agent_execution import AgentExecutor
-from a2a.server.events import EventQueue
+from a2a.server.agent_execution import AgentExecutor, RequestContext
+from a2a.server.context import ServerCallContext
+from a2a.server.events import EventConsumer, EventQueue
 from a2a.server.request_handlers import LegacyRequestHandler
 from a2a.server.routes import create_jsonrpc_routes
 from a2a.server.tasks import (
     InMemoryPushNotificationConfigStore,
     InMemoryTaskStore,
     PushNotificationConfigStore,
+    ResultAggregator,
+    TaskManager,
     TaskStore,
 )
 from a2a.types import a2a_pb2 as pb
@@ -60,7 +64,7 @@ from a2a.utils.errors import (
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
-from google.protobuf.json_format import MessageToDict
+from google.protobuf.json_format import MessageToDict, ParseDict
 
 from ._compat import (
     extract_structured_data,
@@ -71,9 +75,11 @@ from ._compat import (
 )
 from .agent_card import ConstructionAgentCard
 from .auth import (
+    AuthContext,
     BearerAuthMiddleware,
     TokenVerifier,
     _set_current_auth,
+    _starlette_auth_objects,
     auth_from_call_context,
     is_project_scoped,
     project_scope,
@@ -87,8 +93,10 @@ from .swarm import (
     ApprovalRejected,
     JobLimitError,
     NewDeadline,
+    Peer,
     PendingApproval,
     TaskScope,
+    _Child,
     _dump,
     _input_hash,
     _write,
@@ -96,6 +104,7 @@ from .swarm import (
     enter_scope,
     read_job_link,
     read_more_time,
+    wait_again,
 )
 from .types import (
     SERVED_PROTOCOL_VERSIONS,
@@ -115,6 +124,7 @@ from .types import (
     apply_construction_extension_declaration,
     construction_extension_params,
 )
+from .work_store import OpenWork, WorkStore
 
 logger = logging.getLogger("taco.server")
 
@@ -302,6 +312,11 @@ _FINAL_STATES = {
     pb.TASK_STATE_REJECTED,
 }
 
+_MAX_CRASHES = 5  # then the task itself may be what brings the process down
+_PAUSE_SECONDS = 6  # for everything to stop and be saved when the server stops
+_STOP_SECONDS = 3  # of those, for the handlers
+_KEPT_OWNER = "taco.kept-owner"
+
 _STILL_RUNNING = "This task is still being worked on. Wait for it, or cancel it first."
 
 
@@ -370,6 +385,7 @@ class _RequestHandler(LegacyRequestHandler):
         super().__init__(*args, **kwargs)
         # Calls and background work of a2a-sdk that still concern a task.
         self._open: Counter[str] = Counter()
+        self.stopping = asyncio.Event()
         self._pushes: set[asyncio.Task[None]] = set()
 
     @staticmethod
@@ -493,6 +509,7 @@ class _RequestHandler(LegacyRequestHandler):
             raise TaskNotFoundError
         self._check_scopes(task, str(dict(task.metadata).get("taskType")), context)
         in_force = self._executor.give_more_time(task_id, deadline)
+        await self._executor.keep(task_id)
         confirmed = pb.Task()
         confirmed.CopyFrom(task)
         more = _dump(NewDeadline(deadline=in_force))
@@ -522,6 +539,68 @@ class _RequestHandler(LegacyRequestHandler):
         finally:
             self._end_call(params, context)
 
+    # -- After a restart ------------------------------------------------
+
+    async def take_up(self, work: OpenWork) -> None:
+        """Go on with a task that was open when the process stopped."""
+        log = self._executor.work
+        assert log is not None
+        context, task_id = _saved_call(work), work.task_id
+        task = await self.task_store.get(task_id, context)
+        if task is None and work.owner is None and work.crashes < _MAX_CRASHES:
+            work.crashes += 1  # not for ever: it may never have been saved
+            await log.save(work)
+            logger.error(
+                "Open task %s is not in the task store, so nobody works on it. The store has "
+                "to find a task by the caller's name and tenant: other claims are not kept",
+                task_id,
+            )
+            return
+        if task is None or _at_rest(task):
+            if task is None:
+                logger.warning("Open task %s is not in the task store, so it is dropped", task_id)
+            await log.end(work)
+            return
+        if not work.paused:
+            work.crashes += 1
+        work.paused = False
+        await log.save(work)
+
+        params = ParseDict(work.request, pb.SendMessageRequest())
+        request = RequestContext(context, params, task_id, task.context_id, task)
+        manager = TaskManager(self.task_store, context, task_id, task.context_id, None)
+        queue = await self._queue_manager.create_or_tap(task_id)
+        consumer = EventConsumer(queue)
+        self._executor.taken_up[task_id] = work
+        self._executor.starting.add(task_id)
+        run = asyncio.create_task(self._run_event_stream(request, queue))
+        run.add_done_callback(consumer.agent_task_callback)
+        await self._register_producer(task_id, run)
+
+        async def save_events() -> None:
+            try:
+                async for event in ResultAggregator(manager).consume_and_emit(consumer):
+                    await self._send_push_notification_if_needed(task_id, event)
+            finally:
+                await self._cleanup_producer(run, task_id)
+
+        self._track_background_task(asyncio.create_task(save_events(), name=f"take_up:{task_id}"))
+
+    def forget_when_saved(self, work: OpenWork, context: Any) -> None:
+        """Delete open work once the store has the result. Earlier would lose both."""
+
+        async def forget() -> None:
+            await self._settled(work.task_id, seconds=math.inf)
+            task = await self.task_store.get(work.task_id, context)
+            log = self._executor.work
+            if log is not None and (task is None or _at_rest(task)):
+                await log.end(work)
+
+        # Not tracked by a2a-sdk: the task would not count as settled then.
+        job = asyncio.ensure_future(forget())
+        self._pushes.add(job)
+        job.add_done_callback(self._pushes.discard)
+
     async def _send_push_notification_if_needed(self, task_id: str, event: Any) -> None:
         """Do not wait for the webhook that gets a question.
 
@@ -529,12 +608,29 @@ class _RequestHandler(LegacyRequestHandler):
         """
         send = super()._send_push_notification_if_needed(task_id, event)
         status = getattr(event, "status", None)
-        if status is None or status.state != pb.TASK_STATE_INPUT_REQUIRED:
+        asks = status is not None and status.state == pb.TASK_STATE_INPUT_REQUIRED
+        if not asks and self._executor.work is None:
             await send
             return
         push = asyncio.ensure_future(send)
         self._pushes.add(push)
         push.add_done_callback(self._pushes.discard)
+        if not asks:
+            # The next event is saved after this. When the server stops, that
+            # is more urgent than a slow webhook.
+            stop = asyncio.ensure_future(self.stopping.wait())
+            try:
+                await asyncio.wait({push, stop}, return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                stop.cancel()
+
+    async def all_saved(self, give_up: float) -> None:
+        """Wait until everything the handlers reported is saved and sent."""
+        while self._open or self._pushes:
+            if time.monotonic() > give_up:
+                logger.warning("The server stops before everything was saved or sent")
+                return
+            await asyncio.sleep(0.005)
 
     # -- Cancel and follow ---------------------------------------------
 
@@ -601,6 +697,31 @@ class _RequestHandler(LegacyRequestHandler):
                         return
 
 
+def _remember_owners(store: Any) -> Callable[[ServerCallContext], str] | None:
+    """Let the store find a task again without the token its caller had.
+
+    A store's ``owner_resolver`` may use claims in the token, and those are not
+    kept. So the owner itself is, and :func:`_saved_call` brings it back.
+    """
+    for holder in (store, getattr(store, "_db", None)):
+        for name in ("_owner_resolver", "owner_resolver"):
+            resolve = getattr(holder, name, None)
+            if callable(resolve):
+
+                def owner(context: ServerCallContext, resolve: Any = resolve) -> str:
+                    kept = context.state.get(_KEPT_OWNER)
+                    return kept if kept is not None else resolve(context)
+
+                setattr(holder, name, owner)
+                return owner
+    return None
+
+
+def _at_rest(task: Any) -> bool:
+    """Nobody has to do anything here: it ended, or the caller has a question to answer."""
+    return task.status.state in _FINAL_STATES or task.status.state == pb.TASK_STATE_INPUT_REQUIRED
+
+
 def _projects(task: Any) -> list[str]:
     """Every ``projectId`` the caller has named in this task."""
     history = cast(Task, _pb_task_to_compat(task)).history or []
@@ -608,6 +729,56 @@ def _projects(task: Any) -> list[str]:
     data = [extract_structured_data(part) for part in parts]
     named = [d.get("projectId") for d in data if isinstance(d, dict)]
     return [str(project) for project in named if project]
+
+
+class _SavedUser(User):
+    """The caller of a task that is taken up again."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    @property
+    def is_authenticated(self) -> bool:
+        return True
+
+    @property
+    def user_name(self) -> str:
+        return self._name
+
+
+class _OpenWorkLog:
+    """What the :class:`~taco.WorkStore` holds, kept in step with the running tasks."""
+
+    def __init__(self, store: WorkStore) -> None:
+        self._store = store
+        self._lock = asyncio.Lock()  # a store may not keep the order of its calls
+        self.open: dict[str, OpenWork] = {}
+
+    async def load(self) -> list[OpenWork]:
+        """What nobody works on yet. New requests may have come in already."""
+        found = [work for work in await self._store.load() if work.task_id not in self.open]
+        self.open.update({work.task_id: work for work in found})
+        return found
+
+    async def save(self, work: OpenWork) -> None:
+        """A task must not fail because this does. It is only less safe then."""
+        async with self._lock:
+            if self.open.get(work.task_id) is not work:
+                return
+            try:
+                await self._store.save(work)
+            except Exception:
+                logger.exception("Task %s would not survive a restart: not saved", work.task_id)
+
+    async def end(self, work: OpenWork) -> None:
+        async with self._lock:
+            if self.open.get(work.task_id) is not work:
+                return
+            del self.open[work.task_id]
+            try:
+                await self._store.delete(work.task_id)
+            except Exception:  # its task is at rest, so the next start drops it
+                logger.exception("Could not delete the open work of task %s", work.task_id)
 
 
 class _FollowedQueue:
@@ -642,6 +813,14 @@ class _TacoAgentExecutor(AgentExecutor):
         self._followers: dict[str, set[asyncio.Queue[Any]]] = {}
         self.agent_name = "agent"
         self.share_cancel_report = False
+        # Going on after a restart. Without a work store, none of it is used.
+        self.work: _OpenWorkLog | None = None
+        self.may_run_again: set[str] = set()
+        self.taken_up: dict[str, OpenWork] = {}
+        self.client_for: Callable[[str], Any] | None = None
+        self.peers_known: Callable[[], Awaitable[None]] | None = None
+        self.run_ended: Callable[[OpenWork, Any], None] | None = None
+        self.owner_of: Callable[[ServerCallContext], str] | None = None
 
     def _resolve_task_type(self, metadata: dict[str, Any] | None) -> str:
         """Determine task_type from request metadata, or auto-select sole handler."""
@@ -769,7 +948,45 @@ class _TacoAgentExecutor(AgentExecutor):
         if scope.link is None or scope.link.deadline is None:
             raise InvalidParamsError("This task has no deadline")
         scope.more_time(deadline)
+        if scope.work is not None:
+            scope.work.request["metadata"] = _write(
+                scope.work.request.get("metadata"), job=_dump(scope.link)
+            )
         return scope.link.deadline
+
+    async def keep(self, task_id: str) -> None:
+        scope = self._scopes.get(task_id)
+        if scope is not None:
+            await scope.keep()
+
+    async def pause(self, give_up: float) -> None:
+        """Stop every handler. The tasks stay open and go on after the restart."""
+        scopes = dict(self._scopes)
+        approved = [
+            self._running[task_id]
+            for task_id, scope in scopes.items()
+            if scope.approved and task_id in self._running
+        ]
+        if approved:  # a person decided, and the answer is about to go out
+            await asyncio.wait(approved, timeout=_STOP_SECONDS / 2)
+        running = [job for job in self._running.values() if not job.done()]
+        for scope in self._scopes.values():
+            scope.paused = True
+        for job in running:
+            job.cancel()
+        if running:
+            _, stuck = await asyncio.wait(running, timeout=_STOP_SECONDS / 2)
+            if stuck:
+                logger.warning("%d handlers did not stop when asked to", len(stuck))
+        if self.work is not None:
+            for work in self.work.open.values():
+                work.paused = True
+            await asyncio.gather(*(self.work.save(w) for w in list(self.work.open.values())))
+        # A request on its way has no task id yet. Without it, that agent
+        # would be asked again.
+        sending = {job for scope in scopes.values() for job in scope.sending}
+        if sending:
+            await asyncio.wait(sending, timeout=max(0.0, give_up - time.monotonic()))
 
     @contextlib.contextmanager
     def follow(self, task_id: str) -> Iterator[asyncio.Queue[Any]]:
@@ -809,6 +1026,9 @@ class _TacoAgentExecutor(AgentExecutor):
             await work
         except asyncio.CancelledError:
             work.cancel()
+            scope = self._scopes.get(task_id)
+            if scope is not None and scope.paused:
+                return  # says nothing: the task is still open
             reported = self._canceled.get(task_id)
             if reported is not None:
                 # cancel() reports the task as canceled once its child tasks
@@ -824,9 +1044,15 @@ class _TacoAgentExecutor(AgentExecutor):
         finally:
             self._running.pop(task_id, None)
             self._asked.discard(task_id)
+            self.taken_up.pop(task_id, None)
             scope = self._scopes.pop(task_id, None)
-            if scope is not None and not scope.canceling:
+            paused = scope is not None and scope.paused
+            if scope is not None and not scope.canceling and not paused:
                 scope.abandon()  # a failed handler may leave some running
+            if self.work is not None and self.run_ended is not None and not paused:
+                kept = self.work.open.get(task_id)
+                if kept is not None:
+                    self.run_ended(kept, context.call_context)
             self._canceled.pop(task_id, None)
             self.tell_followers(task_id, _RUN_ENDED)
 
@@ -885,10 +1111,52 @@ class _TacoAgentExecutor(AgentExecutor):
         self._scopes[task_id] = scope
         enter_scope(scope)
 
+        # A ``message/stream`` request uses the streaming handler when there is
+        # one; ``message/send`` prefers the regular handler and falls back to
+        # collecting a streaming handler's parts into one artifact.
+        has_streaming = task_type in self._streaming_handlers
+        handler: TaskHandler | None = self._handlers.get(task_type)
+        is_stream_request = _is_streaming_request(context)
+        use_streaming = has_streaming and (is_stream_request or handler is None)
+        scope.streaming = use_streaming
+
+        task = _pb_task_to_compat(context.current_task)
+        taken_up = self.taken_up.pop(task_id, None)
+        if self.work is not None:
+            scope.save_work = self.work.save
+            scope.work = taken_up or _open_work(
+                context, task_id, task_type, use_streaming, self.owner_of
+            )
+            self.work.open[task_id] = scope.work
+        if taken_up is not None and task is not None:
+            self._take_children(scope, taken_up)
+            new = {a.artifact_id for a in task.artifacts or []} - set(taken_up.artifacts)
+            if new and not taken_up.streaming:  # only this was not saved yet
+                await self._emit_completed(event_queue, task_id, context_id)
+                return
+            reason = self._why_not_again(taken_up, task, scope)
+            if reason is not None:
+                await self._emit_failure(event_queue, task_id, context_id, reason)
+                return
+            again, use_streaming = handler, False
+            waiting = taken_up.waiting is not None
+
+            async def go_on(task: Task, input_data: dict) -> Artifact:
+                if waiting:
+                    return await wait_again(scope)
+                assert again is not None
+                if self.peers_known is not None:
+                    await self.peers_known()
+                return await again(task, input_data)
+
+            handler = go_on
+        else:
+            waiting = False
+            await scope.keep()
+
         # Report the task as working before the handler runs. Without an
         # early event, return_immediately callers and streaming clients saw
         # nothing until the handler had finished.
-        task = _pb_task_to_compat(context.current_task)
         if task is None:
             task = Task(
                 id=task_id,
@@ -898,6 +1166,9 @@ class _TacoAgentExecutor(AgentExecutor):
                 metadata={"taskType": task_type},
             )
             await _enqueue(event_queue, task)
+        elif waiting:
+            if task.status.state != TaskState.auth_required:  # that was not saved yet
+                await emit(TaskState.auth_required, "Waiting for a person to approve this answer")
         else:
             await _enqueue(
                 event_queue,
@@ -909,18 +1180,9 @@ class _TacoAgentExecutor(AgentExecutor):
                 ),
             )
 
-        # A ``message/stream`` request uses the streaming handler when there is
-        # one; ``message/send`` prefers the regular handler and falls back to
-        # collecting a streaming handler's parts into one artifact.
-        has_streaming = task_type in self._streaming_handlers
-        has_regular = task_type in self._handlers
-        is_stream_request = _is_streaming_request(context)
-        use_streaming = has_streaming and (is_stream_request or not has_regular)
-        scope.streaming = use_streaming
-
-        if has_regular and not use_streaming:
+        if handler is not None and not use_streaming:
             try:
-                artifact = scope.finish(await self._handlers[task_type](task, input_data))
+                artifact = scope.finish(await handler(task, input_data))
                 await _enqueue(
                     event_queue,
                     TaskArtifactUpdateEvent(
@@ -936,13 +1198,13 @@ class _TacoAgentExecutor(AgentExecutor):
         elif use_streaming:
             try:
                 collected_parts: list[Part] = []
-                handler = self._streaming_handlers[task_type]
+                stream = self._streaming_handlers[task_type]
                 # All chunks share one artifact id. The A2A spec only allows
                 # ``append=True`` for an artifact that already exists, so the
                 # first chunk creates the artifact and later chunks append to
                 # it. a2a-sdk >= 1.1 rejects an append to an unknown id.
                 stream_artifact_id = str(uuid.uuid4())
-                async for part in handler(task, input_data):
+                async for part in stream(task, input_data):
                     is_first_chunk = not collected_parts
                     collected_parts.append(part)
                     if not is_stream_request:
@@ -989,6 +1251,59 @@ class _TacoAgentExecutor(AgentExecutor):
                 f"No handler for task type: {task_type}",
             )
 
+    def _why_not_again(self, work: OpenWork, task: Task, scope: TaskScope) -> str | None:
+        """What to tell the caller when a task cannot go on, or ``None`` if it can."""
+        if work.waiting is not None:
+            return None
+        sorry = "The agent restarted while it was working on this"
+        deadline = scope.link.deadline if scope.link else None
+        if deadline is not None and deadline <= datetime.now(timezone.utc):
+            return f"{sorry}, and the deadline has passed"
+        if work.crashes > _MAX_CRASHES:
+            logger.error("Task %s is not run again after %d crashes", task.id, work.crashes)
+            return f"{sorry}, several times. It gave up"
+        if work.streaming or work.task_type not in self.may_run_again:
+            if task.status.state == TaskState.auth_required:
+                logger.warning(
+                    "Task %s waited for a person and is lost. An answer keeps waiting "
+                    "with request_approval(..., final=True)",
+                    task.id,
+                )
+            return (
+                f"{sorry} and does not know how far it got. "
+                "Send the request again if you still need it"
+            )
+        return None
+
+    def _take_children(self, scope: TaskScope, work: OpenWork) -> None:
+        """The tasks this one started before: to use their answers, or to cancel them."""
+        if self.client_for is None:
+            return
+        for asked in work.asked:
+            card = AgentCard(
+                name=asked.name,
+                url=asked.url,
+                description=asked.name,
+                version="unknown",
+                capabilities=AgentCapabilities(),
+                default_input_modes=[],
+                default_output_modes=[],
+                skills=[],
+            )
+            scope.children.append(
+                _Child(
+                    peer=Peer(asked.url, card),
+                    client=self.client_for(asked.url),
+                    task_id=asked.task_id,
+                    headers=None,
+                    task_type=asked.task_type,
+                    deadline=asked.deadline,
+                    known=asked.deadline,
+                    finished=asked.finished,
+                    question=asked.question,
+                )
+            )
+
     async def cancel(self, context, event_queue: EventQueue) -> None:
         """Stop the task's handler and the tasks it started, and report it canceled.
 
@@ -1026,6 +1341,46 @@ class _TacoAgentExecutor(AgentExecutor):
             )
         finally:
             reported.set()
+
+
+def _open_work(
+    context: Any,
+    task_id: str,
+    task_type: str,
+    streaming: bool,
+    owner_of: Callable[[ServerCallContext], str] | None,
+) -> OpenWork:
+    """What to keep of a request. Never its token, nor other claims in it."""
+    call = context.call_context
+    auth = auth_from_call_context(call)
+    request = pb.SendMessageRequest(message=context.message)
+    request.metadata.update(context.metadata)
+    return OpenWork(
+        task_id=task_id,
+        task_type=task_type,
+        request=MessageToDict(request),
+        caller=call.user.user_name if call.user.is_authenticated else None,
+        scopes=sorted(auth.scopes) if auth is not None else None,
+        tenant=call.tenant,
+        owner=owner_of(call) if owner_of is not None else None,
+        artifacts=[a.artifact_id for a in context.current_task.artifacts]
+        if context.current_task is not None
+        else [],
+        streaming=streaming,
+    )
+
+
+def _saved_call(work: OpenWork) -> ServerCallContext:
+    """The call a task came in with, as far as it was kept."""
+    call = ServerCallContext(tenant=work.tenant)
+    if work.owner is not None:
+        call.state[_KEPT_OWNER] = work.owner
+    if work.caller is not None:
+        call.user = _SavedUser(work.caller)
+        if work.scopes is not None:
+            auth = AuthContext(subject=work.caller, scopes=frozenset(work.scopes))
+            call.state["auth"] = _starlette_auth_objects(auth)[0]
+    return call
 
 
 def _advertised_card(card: AgentCard, base_url: str) -> dict[str, Any]:
@@ -1073,6 +1428,7 @@ class A2AServer:
         agent_card: AgentCard | ConstructionAgentCard,
         *,
         task_store: TaskStore | None = None,
+        work_store: WorkStore | None = None,
         push_config_store: PushNotificationConfigStore | None = None,
         cors_origins: list[str] | None = None,
         enable_admin: bool = False,
@@ -1113,9 +1469,23 @@ class A2AServer:
         what happened to it. Only set that on an agent whose callers are all
         from your own company.
 
+        With a ``work_store``, open work survives a restart (see
+        :meth:`resume`). It needs a ``task_store`` that does too.
+
         ``agent_card`` may be a :class:`ConstructionAgentCard`; it is
         converted with ``to_a2a()``.
+
+        Raises:
+            ValueError: ``enable_admin`` without a token, or a ``work_store``
+                without a ``task_store``.
         """
+        if work_store is not None and (
+            task_store is None or isinstance(task_store, InMemoryTaskStore)
+        ):
+            raise ValueError(
+                "work_store needs a task_store that survives a restart too, "
+                "such as JsonFileTaskStore"
+            )
         if isinstance(agent_card, ConstructionAgentCard):
             agent_card = agent_card.to_a2a()
         self.agent_card = agent_card
@@ -1166,6 +1536,12 @@ class A2AServer:
             )
         finally:
             card_logger.removeFilter(url_filter)
+        if work_store is not None:
+            self._executor.work = _OpenWorkLog(work_store)
+            self._executor.owner_of = _remember_owners(self._task_store)
+            self._executor.run_ended = self._request_handler.forget_when_saved
+        self._resumed = False
+        self._resume_on_start = True
         self._request_handler.check_input_types = check_input_types
         self._request_handler.require_task_scope = require_task_scope
         self._request_handler.project_scoped = lambda: is_project_scoped(  # type: ignore[method-assign]
@@ -1176,6 +1552,10 @@ class A2AServer:
         # compat enabled so legacy method names like ``message/send`` still
         # dispatch on the same endpoint).
         self.app = FastAPI(title=agent_card.name)
+        if work_store is not None:
+            # Around the app's own, so that startup handlers added later still run.
+            self._app_lifespan = self.app.router.lifespan_context
+            self.app.router.lifespan_context = self._lifespan
         self.app.router.routes.extend(
             create_jsonrpc_routes(
                 request_handler=self._request_handler,
@@ -1280,12 +1660,21 @@ class A2AServer:
         )
         return conversions.to_core_agent_card(compat_card)
 
-    def register_handler(self, task_type: str, handler: TaskHandler) -> None:
+    def register_handler(
+        self, task_type: str, handler: TaskHandler, *, run_again: bool = False
+    ) -> None:
         """Register an async handler for a TACO task type.
 
         Handler signature: async def handler(task: Task, input_data: dict) -> Artifact
+
+        ``run_again`` says that running it twice for one request does no harm.
+        With a ``work_store``, a task it was working on when the server
+        stopped then starts over instead of failing. See :meth:`resume`.
         """
         self._executor._handlers[task_type] = handler
+        (self._executor.may_run_again.add if run_again else self._executor.may_run_again.discard)(
+            task_type
+        )
 
     def register_streaming_handler(
         self,
@@ -1308,6 +1697,72 @@ class A2AServer:
         # The a2a-sdk request handler checks the protobuf card's capabilities
         # before accepting ``message/stream``, so it must be rebuilt too.
         self._sync_a2a_card()
+
+    # ------------------------------------------------------------------
+    # Restarts
+    # ------------------------------------------------------------------
+
+    @contextlib.asynccontextmanager
+    async def _lifespan(self, app: Any) -> AsyncIterator[Any]:
+        async with self._app_lifespan(app) as state:
+            if self._resume_on_start:
+                await self.resume()
+            try:
+                yield state
+            finally:
+                await self.pause()
+
+    async def resume(self) -> None:
+        """Go on with the work that was open when the server last stopped.
+
+        Needs a ``work_store``. The app does this when it starts. Call it
+        yourself, after registering the handlers, if you mount the app inside
+        another one, which does not start it.
+
+        - An answer that waits for a person (``request_approval(...,
+          final=True)``) keeps waiting under the same approval id.
+        - A handler registered with ``run_again=True`` starts over with the
+          same request. When it asks other agents the same questions again,
+          it gets the answers they already gave or are still working on.
+        - Any other task fails, and its caller is told that the agent
+          restarted. The agents it had asked are told to stop.
+
+        :func:`taco.current_auth` then has the caller's name and scopes, but
+        not the other claims of the token: those are not kept.
+        """
+        log = self._executor.work
+        if log is None or self._resumed:
+            return
+        self._resumed = True
+        self._request_handler.stopping.clear()
+        try:
+            found = await log.load()
+        except BaseException:
+            self._resumed = False  # so that it can be tried again
+            raise
+        for work in found:
+            try:
+                await self._request_handler.take_up(work)
+            except Exception:
+                logger.exception("Could not go on with task %s", work.task_id)
+        if found:
+            logger.info("Went on with %d open tasks", len(log.open))
+
+    async def pause(self) -> None:
+        """Stop the running handlers and leave their tasks open for :meth:`resume`.
+
+        The app does this when it shuts down. Without a ``work_store`` it
+        does nothing.
+        """
+        log = self._executor.work
+        if log is None:
+            return
+        give_up = time.monotonic() + _PAUSE_SECONDS
+        self._request_handler.stopping.set()
+        await self._executor.pause(give_up)
+        await self._request_handler.all_saved(give_up)
+        log.open.clear()
+        self._resumed = False
 
     # ------------------------------------------------------------------
     # Approvals (see taco.swarm.request_approval)

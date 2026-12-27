@@ -12,6 +12,14 @@ been dated yet) as that version's GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- **Open work survives a restart.** Give an agent a `work_store`, such as `JsonFileWorkStore("work.json")`, next to a task store that writes to disk. After a restart, an answer that waits for a person keeps waiting under the same approval id (`request_approval(..., final=True)`). A handler registered with `run_again=True` starts over, and gets the answers other agents already gave instead of asking them twice. Any other open task fails and its caller is told why. Until now such a task said `working` for good, and a waiting approval could no longer be given. [Guide](https://taco-protocol.com/docs/jobs-across-companies#survive-a-restart).
+
+### Changed
+- `fan_out()` and `coordinate()` wait up to 30 seconds for an agent that stops answering while it works on a task. It used to be five tries, which could be over within a second. An agent that says it does not know the task, or that refuses, is reported at once.
+
+## [0.14.0] — 2026-12-27
+
+### Added
 - **Give agents more time while they work.** Pass `deadline=Deadline(60)` to `fan_out()` or `coordinate()` instead of a number, and `await limit.extend(120)` moves it later. Nothing starts again: each agent hears the new deadline and passes it on to the agents it asked. `extend()` says who could not be told, such as agents on an older version. Until now a deadline was fixed once it was sent, so an agent that needed longer was canceled and had to be asked again. [Guide](https://taco-protocol.com/docs/jobs-across-companies#give-more-time).
 - The job map and saved jobs show when a deadline moved, and which agent does not know it.
 

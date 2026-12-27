@@ -296,6 +296,8 @@ server = A2AServer(card.to_a2a(), task_store=store)
 
 `JsonFileTaskStore` writes every task to a local JSON file atomically and loads it back on startup. Like the in-memory store, it keeps tasks per owner (the authenticated caller), so one caller cannot read, list or cancel another's, and `ListTasks` honours its context filter, status filter and paging. Files written by earlier releases (a flat map of tasks, before file format version 2) load as belonging to the unauthenticated owner.
 
+A task store keeps what a task looks like, not the work on it. A task that was in progress stays `working` after a restart although nobody works on it. Add a `work_store` to go on with it or to tell the caller: see [Survive a restart](/docs/jobs-across-companies#survive-a-restart).
+
 For multi-process or production deployments, use the a2a-sdk's `DatabaseTaskStore`, which takes an SQLAlchemy async engine (install `"a2a-sdk[postgresql]"`, `[mysql]` or `[sqlite]`):
 
 ```python

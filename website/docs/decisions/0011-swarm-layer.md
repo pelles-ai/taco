@@ -58,7 +58,7 @@ A signature would let a company prove later what another one approved. It needs 
 
 - More to learn. An agent that calls no other agents needs none of it.
 - Limits are honored, not enforced, across companies. An agent that ignores its budget can overspend. A caller can only stop waiting for it.
-- Pending approvals and the list of child tasks are kept in memory. A restart loses them.
+- Pending approvals and the list of child tasks are kept in memory. A restart loses them, unless the agent has a `work_store` ([ADR-0015](./survive-restarts)).
 - The extension URI is permanent once agents declare it ([ADR-0009](./extension-uri-naming)).
 
 ### Scope
