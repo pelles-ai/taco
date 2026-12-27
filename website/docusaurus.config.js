@@ -309,6 +309,7 @@ const config = {
             ],
           },
         ],
+        // The year is set when the site builds, so the first deploy each January updates it.
         copyright: `Copyright ${new Date().getFullYear()} Pelles. Built on the A2A protocol (Linux Foundation). Apache 2.0.`,
       },
       prism: {
