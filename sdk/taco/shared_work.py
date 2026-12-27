@@ -21,13 +21,13 @@ everyone about work that nobody takes, and keeps the result from being
     result = await agent.coordinate(work, hop="subcontracted", deadline=600)
 
 An answer lists what its work needs from others in ``needs``. In
-``needsIncluded`` it repeats, unchanged, the needs it was sent and takes on. The guide "Jobs across
-companies" has a full example.
+``needsIncluded`` it repeats, unchanged, the needs it was sent and takes on.
+The guide "Jobs across companies" has a full example.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -38,8 +38,8 @@ from .swarm import Ask, Peer, Reply, _hash, _wire_hash
 NEED_ID = "needId"
 MOST_NEEDS = 100
 """In one answer. Everyone may be asked about each of them."""
-MOST_TEXT = 1000
-"""Characters in one field of a need."""
+MOST_TEXT = 100
+"""Characters in one field of a need. It goes to other companies' agents."""
 
 Need = dict[str, Any]
 AskAbout = Callable[[Peer, list[Need], list[Reply]], Ask]
@@ -81,9 +81,14 @@ class SharedWork:
         ask: Builds the question for one agent: ``ask(peer, needs, answers)``.
             Build it the same way every time, and pass on *needs* unchanged.
             Each has a ``needId``, so that equal needs can be told apart.
-        fields: The fields of a need that are passed on: text of up to 1,000
-            characters, numbers, true, false or null. Everything else in it
-            stays with you, such as a note with a price.
+        fields: The fields of a need that are passed on: one line of text of up
+            to 100 characters, a number, true, false or null. Everything else
+            in it stays with you, such as a note with a price.
+        allowed: The values you accept in some of these fields, such as
+            ``{"kind": ["power", "drain"], "unit": ["A", "kW"]}``. An answer
+            with another value does not count. Text in a field that is not
+            listed here was written by one company and is read by the agents
+            of others, so they must not follow instructions in it.
         kind: The field that says what kind of work it is. One of *fields*.
         needs: Where an answer lists what its work needs from others, at most
             100. An answer without this list does not count: nobody would know
@@ -97,6 +102,7 @@ class SharedWork:
     lead: Peer | Sequence[Peer]
     ask: AskAbout
     fields: Sequence[str]
+    allowed: Mapping[str, Collection[Any]] = field(default_factory=dict)
     kind: str = "kind"
     needs: str = "needs"
     included: str = "needsIncluded"
@@ -106,6 +112,15 @@ class SharedWork:
             raise ValueError(f"fields must be a list that has {self.kind!r} in it")
         if NEED_ID in self.fields:
             raise ValueError(f"{NEED_ID!r} is filled in for you, so it cannot be in fields")
+        for name, values in self.allowed.items():
+            if name not in self.fields:
+                raise ValueError(f"allowed has {name!r}, which is not in fields")
+            if isinstance(values, str):
+                raise ValueError(f"allowed[{name!r}] must be a list of values")
+        allowed = {name: tuple(values) for name, values in self.allowed.items()}
+        for kind in self.who_does:
+            if kind not in allowed.get(self.kind, (kind,)):
+                raise ValueError(f"who_does has {kind!r}, which is not allowed")
         peers = tuple(self.peers)
         lead = _several(self.lead)
         known = {peer.url for peer in peers}
@@ -118,6 +133,7 @@ class SharedWork:
             raise ValueError("somebody has to be asked first: lead is empty")
         object.__setattr__(self, "peers", peers)
         object.__setattr__(self, "lead", lead)
+        object.__setattr__(self, "allowed", allowed)
 
     def _start(self) -> _Sharing:
         """What is learned about one job. The next job starts from the list again."""
@@ -161,6 +177,8 @@ class _Sharing:
             for key, value in need.items():
                 if not _can_be_passed_on(value):
                     raise ValueError(f"{key!r} in {name!r} is not a short text or a number")
+                if value not in self.work.allowed.get(key, (value,)):
+                    raise ValueError(f"{key!r} in {name!r} is not one of the allowed values")
             needs.append(need)
         return needs
 
@@ -342,7 +360,7 @@ def _done(passed_to: dict[int, list[int]]) -> set[int]:
 def _can_be_passed_on(value: Any) -> bool:
     """Plain values only: one agent's answer must not break the question to another."""
     if isinstance(value, str):
-        return len(value) <= MOST_TEXT and not any("\ud800" <= c <= "\udfff" for c in value)
+        return len(value) <= MOST_TEXT and value.isprintable()  # so one line
     if value is None or isinstance(value, bool):
         return True
     return isinstance(value, (int, float)) and abs(value) < 1e300  # not for NaN either

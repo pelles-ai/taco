@@ -169,9 +169,14 @@ Args:
     ask: Builds the question for one agent: ``ask(peer, needs, answers)``.
         Build it the same way every time, and pass on *needs* unchanged.
         Each has a ``needId``, so that equal needs can be told apart.
-    fields: The fields of a need that are passed on: text of up to 1,000
-        characters, numbers, true, false or null. Everything else in it
-        stays with you, such as a note with a price.
+    fields: The fields of a need that are passed on: one line of text of up
+        to 100 characters, a number, true, false or null. Everything else
+        in it stays with you, such as a note with a price.
+    allowed: The values you accept in some of these fields, such as
+        ``{"kind": ["power", "drain"], "unit": ["A", "kW"]}``. An answer
+        with another value does not count. Text in a field that is not
+        listed here was written by one company and is read by the agents
+        of others, so they must not follow instructions in it.
     kind: The field that says what kind of work it is. One of *fields*.
     needs: Where an answer lists what its work needs from others, at most
         100. An answer without this list does not count: nobody would know
@@ -182,7 +187,7 @@ Args:
 #### Constructor
 
 ```python
-SharedWork(*, peers: 'Iterable[Peer]', who_does: 'Mapping[str, Peer]', lead: 'Peer | Sequence[Peer]', ask: 'AskAbout', fields: 'Sequence[str]', kind: 'str' = 'kind', needs: 'str' = 'needs', included: 'str' = 'needsIncluded') -> None
+SharedWork(*, peers: 'Iterable[Peer]', who_does: 'Mapping[str, Peer]', lead: 'Peer | Sequence[Peer]', ask: 'AskAbout', fields: 'Sequence[str]', allowed: 'Mapping[str, Collection[Any]]' = <factory>, kind: 'str' = 'kind', needs: 'str' = 'needs', included: 'str' = 'needsIncluded') -> None
 ```
 
 

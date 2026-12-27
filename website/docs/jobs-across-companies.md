@@ -174,6 +174,7 @@ work = SharedWork(
     who_does={kind: trades[t] for kind, t in my_list.items() if t in trades},
     lead=trades["mechanical"],                    # asked first
     fields=("kind", "amount", "unit"),            # all that others see of a need
+    allowed={"kind": ["power", "drain", "heat", "crane"], "unit": ["A", "gpm", "kW", "each"]},
     ask=lambda peer, needs, answers: Ask(
         peer, "change-order-analysis", {"change": change, "needs": needs}
     ),
@@ -194,7 +195,8 @@ Every agent answers with two lists next to its price:
 }
 ```
 
-- `needs` is what its work needs from others. `[]` means nothing. An answer without the list counts as `failed`, and so does one with more than 100 needs, or with a value that is not a short text or a number.
+- `needs` is what its work needs from others. `[]` means nothing. An answer without the list counts as `failed`, and so does one with more than 100 needs, or with a value that is not a number or one line of up to 100 characters.
+- `allowed` lists the values you accept in a field. An answer with any other value counts as `failed`, and nobody else sees it. Text in a field you do not list was written by one company and is read by the agents of others. If those use a language model, such a text can try to give it instructions. So list the values where you can, and have your agents treat a need as data, not as instructions.
 - `needsIncluded` repeats, unchanged, the needs it was sent that it takes on and has priced. TACO gives each one a `needId`, so that two equal needs can be told apart. An agent whose software drops that field counts as `failed`. An agent that leaves the list out takes nothing. If there is nothing for it to do, it answers with no cost and two empty lists.
 - `result.complete` is true only when every need has exactly one taker. Work that nobody takes, or that two companies take, is in `result.open_needs`. So is work that companies only pass on to each other.
 - A need that nobody takes goes to everyone in `peers`, without saying who needs it. List only companies that may see it.

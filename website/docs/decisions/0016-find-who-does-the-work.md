@@ -27,7 +27,8 @@ Add `SharedWork`. It takes the place of the function in `coordinate`.
 4. **`complete` needs exactly one taker for each need.** Work that nobody takes, or that two companies take, is in `open_needs`. So is work that goes round in a circle, where each company takes it and needs the same from the next. TACO numbers the needs (`needId`), because two rooms can need the same drain, and counting would not notice that one company took both and another took one again.
 5. **A need counts only while something leads to it**: an agent that needed something before it was sent any need. Otherwise two trades could keep each other's work in the total after the reason for it is gone. After a new drawing revision, the job starts again from the lead.
 6. **Who was asked and did not answer is named** in `no_answer`, also when somebody else took the work. It does not make the job incomplete. Otherwise one agent that is down would block every job that asks everyone.
-7. **Only the fields you name are passed on**, and never whose need it is. They have to be short texts or numbers, at most 100 needs in one answer. One company's answer must not break the question to another.
+7. **Only the fields you name are passed on**, and never whose need it is. They have to be numbers or one line of up to 100 characters, at most 100 needs in one answer. One company's answer must not break the question to another.
+8. **`allowed` keeps free text out.** A need is written by one company and read by the agents of others, which may be language models. With a list of allowed values, a text with instructions in it is refused before anybody else sees it. The list is optional, because a caller may not know every kind of work beforehand.
 
 The names `needs` and `needsIncluded` can be changed. TACO still knows nothing about trades or units, and no message format changes.
 
