@@ -34,6 +34,7 @@ from .auth import TokenVerifier
 from .coordination import DEFAULT_MAX_ROUNDS, Check, Coordination, Questions
 from .coordination import coordinate as _coordinate
 from .server import A2AServer, StreamingTaskHandler, TaskHandler
+from .shared_work import SharedWork
 from .swarm import (
     DEFAULT_MAX_DEPTH,
     Approval,
@@ -445,7 +446,7 @@ class TacoAgent:
 
     async def coordinate(
         self,
-        questions: Questions,
+        questions: Questions | SharedWork,
         *,
         check: Check | None = None,
         deadline: float | Deadline | None = None,
@@ -476,6 +477,8 @@ class TacoAgent:
                 and an error in it ends the job. Build the same question the same way every
                 time, with lists in a fixed order: any difference counts as a
                 change and costs another request.
+                Pass a :class:`~taco.SharedWork` instead to have everyone asked
+                about work that nobody takes.
             check: Called with each new answer. If it raises, that agent counts
                 as ``failed`` and the others go on. Answers come from other
                 companies, so check here what *questions* relies on.
@@ -495,8 +498,11 @@ class TacoAgent:
             The last reply to every question that still stood. Check
             ``complete`` before using a total: it is false when the rounds
             stopped early, an agent that was asked is missing, or nobody was
-            asked. It cannot know about an agent that *questions* never asked;
-            peers that were never found are in ``missing_peers``.
+            asked. It cannot know about an agent that a *questions* function
+            never asked. With a :class:`~taco.SharedWork` it is also false
+            while ``open_needs`` lists work without exactly one taker, but true
+            without the agents in ``no_answer``. Peers
+            that were never found are in ``missing_peers``.
 
         Raises:
             JobLimitError: The first round does not fit the job's limits. A

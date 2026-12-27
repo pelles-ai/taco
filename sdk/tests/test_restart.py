@@ -764,8 +764,11 @@ class TestAskingAnAgentThatRestarts:
         agent = await start("supplier", supplier, run_again=True)
         boss = net.add("boss", fine, peers=["supplier"], task_type="x")
         net.connect()
+        notes = []
+        monkeypatch.setattr(boss, "_note_job", lambda kind, **_: notes.append(kind))
         job = asyncio.create_task(boss.fan_out(net.asks("boss"), deadline=20))
-        await until(lambda: agent.server._executor._running)
+        # Not before it knows its task, or there is nothing to come back to.
+        await until(lambda: "sent" in notes)
         await agent.server.pause()
         key = httpx._utils.URLPattern(net.url("supplier"))
 

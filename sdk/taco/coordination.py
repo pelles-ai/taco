@@ -18,6 +18,9 @@ plain function of the answers so far (ADR-0012)::
 
     result = await agent.coordinate(questions, hop="subcontracted", deadline=600)
 
+A list of who does what can be wrong. :class:`taco.SharedWork` can stand in for
+the function: it asks everyone about work that nobody takes (ADR-0016).
+
 The guide "Jobs across companies" has a full example.
 """
 
@@ -33,6 +36,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic_core import to_jsonable_python
 
+from .shared_work import OpenNeed, SharedWork, _Sharing
 from .swarm import (
     DEFAULT_MAX_DEPTH,
     Ask,
@@ -40,6 +44,7 @@ from .swarm import (
     Deadline,
     Hop,
     JobLimitError,
+    Peer,
     Reply,
     _ask_id,
     _hash,
@@ -80,6 +85,13 @@ class Coordination:
     missing_peers: list[str] = field(default_factory=list)
     """Addresses in ``peers=`` that had never answered when this started. What
     those agents do is not known, so nobody could decide to ask them."""
+    open_needs: list[OpenNeed] = field(default_factory=list)
+    """Work that nobody takes, or that more than one agent takes. Only known
+    when the questions came from a :class:`~taco.SharedWork`."""
+    no_answer: list[Peer] = field(default_factory=list)
+    """Agents that were asked about work nobody took, and gave no usable answer.
+    Somebody else took it, so the result can be complete without them. But they
+    may have wanted the same work, or be affected in another way."""
 
     @property
     def answers(self) -> list[Reply]:
@@ -95,10 +107,18 @@ class Coordination:
     def complete(self) -> bool:
         """The answers fit together and nobody who was asked is missing.
 
-        False when nobody was asked. It says nothing about agents that were
-        never asked: look at :attr:`missing_peers` too.
+        False when nobody was asked. With a :class:`~taco.SharedWork`, also
+        false while :attr:`open_needs` lists anything, but true without the
+        agents in :attr:`no_answer`. With a function of your
+        own it says nothing about agents that were never asked. Look at
+        :attr:`missing_peers` too.
         """
-        return self.stopped == "settled" and bool(self.replies) and not self.not_usable
+        return (
+            self.stopped == "settled"
+            and bool(self.replies)
+            and not self.not_usable
+            and not self.open_needs
+        )
 
 
 _CUT_OFF = ("late", "waiting-for-approval")
@@ -139,9 +159,18 @@ def _checked(reply: Reply, check: Check | None) -> Reply:
     return reply
 
 
+def _both(sharing: _Sharing, check: Check | None) -> Check:
+    def checks(reply: Reply) -> None:
+        sharing.check(reply)
+        if check is not None:
+            check(reply)
+
+    return checks
+
+
 async def coordinate(
     agent: TacoAgent,
-    questions: Questions,
+    questions: Questions | SharedWork,
     *,
     check: Check | None = None,
     deadline: float | Deadline | None = None,
@@ -155,6 +184,11 @@ async def coordinate(
     # One reference for all rounds, so an agent can see that they belong together.
     job_ref = uuid.uuid4().hex[:16]
     how, complete, missing = "failed", False, agent.missing_peers
+    open_needs = 0
+    sharing: _Sharing | None = None
+    if isinstance(questions, SharedWork):
+        questions = sharing = questions._start()
+        check = _both(sharing, check)
     try:
         result = await _rounds(
             agent,
@@ -169,13 +203,24 @@ async def coordinate(
             hop=hop,
             max_depth=max_depth,
         )
+        if sharing:
+            result.open_needs = sharing.open_needs(result.answers)
+            open_needs = len(result.open_needs)
+            result.no_answer = sharing.no_answer(result.replies)
         how, complete = result.stopped, result.complete
         return result
     except asyncio.CancelledError:
         how = "canceled"
         raise
     finally:
-        agent._note_job("ended", run=job_ref, how=how, complete=complete, missing=missing)
+        agent._note_job(
+            "ended",
+            run=job_ref,
+            how=how,
+            complete=complete,
+            missing=missing,
+            open_needs=open_needs,
+        )
 
 
 async def _rounds(
@@ -216,7 +261,12 @@ async def _rounds(
         current = dict(read_basis())
         if current != revisions:  # a new drawing: the same questions are new again
             seen.clear()
-            revisions = current
+            first_time, revisions = revisions is None, current
+            if isinstance(questions, _Sharing) and not first_time:
+                # Old answers must not keep work alive that nobody needs any more.
+                questions.start_over()
+                asked = {key: replace(a, usable=None) for key, a in asked.items()}
+                continue
         wanted = {key: _hash([to_jsonable_python(ask.data), current]) for key, ask in asks.items()}
         # A question that no longer stands takes its answer with it. The others
         # may have been built from that answer, so work them out again. This

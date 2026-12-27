@@ -17,7 +17,7 @@ this MDX by hand.
 ## `TacoAgent`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L62)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/agent.py#L63)
 
 A TACO agent that can both receive and send A2A requests.
 
@@ -106,7 +106,7 @@ serving the agent; otherwise agents that were late may keep working.
 ### `coordinate()`
 
 ```python
-async def coordinate(self, questions: 'Questions', *, check: 'Check | None' = None, deadline: 'float | Deadline | None' = None, round_deadline: 'float | None' = None, max_rounds: 'int' = 10, basis: 'Basis | None' = None, hop: 'Hop' = 'delegated', max_depth: 'int' = 5) -> 'Coordination'
+async def coordinate(self, questions: 'Questions | SharedWork', *, check: 'Check | None' = None, deadline: 'float | Deadline | None' = None, round_deadline: 'float | None' = None, max_rounds: 'int' = 10, basis: 'Basis | None' = None, hop: 'Hop' = 'delegated', max_depth: 'int' = 5) -> 'Coordination'
 ```
 
 Ask agents in rounds until their answers fit together.
@@ -130,6 +130,8 @@ Args:
         and an error in it ends the job. Build the same question the same way every
         time, with lists in a fixed order: any difference counts as a
         change and costs another request.
+        Pass a :class:`~taco.SharedWork` instead to have everyone asked
+        about work that nobody takes.
     check: Called with each new answer. If it raises, that agent counts
         as ``failed`` and the others go on. Answers come from other
         companies, so check here what *questions* relies on.
@@ -149,8 +151,11 @@ Returns:
     The last reply to every question that still stood. Check
     ``complete`` before using a total: it is false when the rounds
     stopped early, an agent that was asked is missing, or nobody was
-    asked. It cannot know about an agent that *questions* never asked;
-    peers that were never found are in ``missing_peers``.
+    asked. It cannot know about an agent that a *questions* function
+    never asked. With a :class:`~taco.SharedWork` it is also false
+    while ``open_needs`` lists work without exactly one taker, but true
+    without the agents in ``no_answer``. Peers
+    that were never found are in ``missing_peers``.
 
 Raises:
     JobLimitError: The first round does not fit the job's limits. A

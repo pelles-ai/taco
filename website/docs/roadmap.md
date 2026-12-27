@@ -65,6 +65,7 @@ Dates come from the release tags in the repository. See the [CHANGELOG](https://
 ### v0.9.0: Jobs shared by several agents (December 2026, experimental)
 - `fan_out` asks several agents at once and names everyone who is missing, late, out of date or not approved
 - `coordinate` asks in rounds until the answers fit together
+- `SharedWork` asks everyone about work that nobody takes, and never calls such a job complete ([ADR-0016](/docs/decisions/find-who-does-the-work))
 - Canceling a job stops the work at every level below it
 - Deadlines, budgets and depth only get tighter on the way down, and another company never sees your budget or task ids
 - `request_approval` holds a firm offer until a person approves that exact content

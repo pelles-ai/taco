@@ -34,6 +34,7 @@ The format follows the [Michael Nygard ADR template](https://github.com/joelpark
 | [0011](./swarm-layer) | A control layer for jobs shared by several agents: limits, tree cancel, strict fan-out, approval, sources | Proposed |
 | [0012](./coordinate-in-code) | Code, not a model, runs the rounds: `TacoAgent.coordinate` | Proposed |
 | [0015](./survive-restarts) | Open work survives a restart: `work_store`, `run_again` and `final` | Proposed |
+| [0016](./find-who-does-the-work) | Work that nobody takes goes to everyone: `SharedWork` | Proposed |
 
 ## When to write a new ADR
 

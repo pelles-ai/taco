@@ -140,14 +140,68 @@ MoreTime(peer: 'Peer', accepted: 'bool', deadline: 'datetime | None', detail: 's
 ## `Coordination`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/coordination.py#L68)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/coordination.py#L73)
 
 How a :meth:`~taco.TacoAgent.coordinate` ended.
 
 #### Constructor
 
 ```python
-Coordination(replies: 'list[Reply]', stopped: 'Stopped', rounds: 'int', requests: 'int', missing_peers: 'list[str]' = <factory>) -> None
+Coordination(replies: 'list[Reply]', stopped: 'Stopped', rounds: 'int', requests: 'int', missing_peers: 'list[str]' = <factory>, open_needs: 'list[OpenNeed]' = <factory>, no_answer: 'list[Peer]' = <factory>) -> None
+```
+
+
+## `SharedWork`
+
+
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/shared_work.py#L69)
+
+Who is asked about what, for :meth:`taco.TacoAgent.coordinate`.
+
+Args:
+    peers: Everyone who may be asked. A need that nobody takes is shown to
+        all of them, so list only companies that may see it.
+    who_does: The agent to ask first for each kind of work. It may be
+        incomplete or wrong.
+    lead: The agent, or agents, asked from the start. Pass all of *peers*
+        to ask everyone about the change itself. That also finds a trade
+        that is affected although nobody needs anything from it.
+    ask: Builds the question for one agent: ``ask(peer, needs, answers)``.
+        Build it the same way every time, and pass on *needs* unchanged.
+        Each has a ``needId``, so that equal needs can be told apart.
+    fields: The fields of a need that are passed on: one line of text of up
+        to 100 characters, a number, true, false or null. Everything else
+        in it stays with you, such as a note with a price.
+    allowed: The values you accept in some of these fields, such as
+        ``{"kind": ["power", "drain"], "unit": ["A", "kW"]}``. An answer
+        with another value does not count. Text in a field that is not
+        listed here was written by one company and is read by the agents
+        of others, so they must not follow instructions in it.
+    kind: The field that says what kind of work it is. One of *fields*.
+    needs: Where an answer lists what its work needs from others, at most
+        100. An answer without this list does not count: nobody would know
+        that something is missing. ``[]`` means that it needs nothing.
+    included: Where an answer repeats, unchanged, the needs it was sent
+        that it does and has priced.
+
+#### Constructor
+
+```python
+SharedWork(*, peers: 'Iterable[Peer]', who_does: 'Mapping[str, Peer]', lead: 'Peer | Sequence[Peer]', ask: 'AskAbout', fields: 'Sequence[str]', allowed: 'Mapping[str, Collection[Any]]' = <factory>, kind: 'str' = 'kind', needs: 'str' = 'needs', included: 'str' = 'needsIncluded') -> None
+```
+
+
+## `OpenNeed`
+
+
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/shared_work.py#L49)
+
+Work that does not have exactly one company doing it.
+
+#### Constructor
+
+```python
+OpenNeed(need: 'Need', needed_by: 'Peer', taken_by: 'list[Peer]') -> None
 ```
 
 
@@ -506,4 +560,5 @@ Raises:
 - [ADR-0011: A control layer for shared jobs](/docs/decisions/swarm-layer)
 - [ADR-0012: Code runs the rounds](/docs/decisions/coordinate-in-code)
 - [ADR-0015: Survive a restart](/docs/decisions/survive-restarts)
+- [ADR-0016: Find who does the work](/docs/decisions/find-who-does-the-work)
 

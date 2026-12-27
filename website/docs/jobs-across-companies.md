@@ -152,9 +152,63 @@ if result.complete and not result.missing_peers:
 | `out-of-time` | The deadline passed |
 | `out-of-budget` | The next round does not fit this job's budget |
 
-Use a total only when `result.complete` is true: it settled, somebody was asked and nobody who was asked is missing. It cannot know about a trade you never asked. That is why the example also looks at `missing_peers` and refuses a need nobody can take. `result.not_usable` names the rest and why. Here `out-of-date` also covers an answer whose question changed later without being asked again.
+Use a total only when `result.complete` is true: it settled, somebody was asked and nobody who was asked is missing. It cannot know about a trade you never asked ([below](#find-who-does-the-work) is a way to find it). That is why the example also looks at `missing_peers` and refuses a need nobody can take. `result.not_usable` names the rest and why. Here `out-of-date` also covers an answer whose question changed later without being asked again.
 
 An agent that fails or is late is not asked again while its question and the drawing revisions stay the same.
+
+### Find who does the work
+
+In the example above, mechanical says which trade it needs. Often it only knows what it needs: 60 A of power. Then you keep a list of who does what, and that list can be wrong. A trade you forgot is never asked, and the total looks finished without it.
+
+Give `coordinate` a `SharedWork` instead of a function. It asks whoever your list names, and asks everyone about work that nobody takes:
+
+```python
+from taco import Ask, SharedWork
+
+peers = agent.find_peers("change-order-analysis")
+trades = {peer.trade: peer for peer in peers}
+my_list = {"power": "electrical", "drain": "plumbing"}   # may be incomplete or wrong
+
+work = SharedWork(
+    peers=peers,                                  # everyone who may be asked
+    who_does={kind: trades[t] for kind, t in my_list.items() if t in trades},
+    lead=trades["mechanical"],                    # asked first
+    fields=("kind", "amount", "unit"),            # all that others see of a need
+    allowed={"kind": ["power", "drain", "heat", "crane"], "unit": ["A", "gpm", "kW", "each"]},
+    ask=lambda peer, needs, answers: Ask(
+        peer, "change-order-analysis", {"change": change, "needs": needs}
+    ),
+)
+result = await agent.coordinate(work, hop="subcontracted", deadline=600)
+
+for need in result.open_needs:
+    print(need.need, need.reason)                 # {'kind': 'crane', ...} nobody has taken it
+```
+
+Every agent answers with two lists next to its price:
+
+```json
+{
+  "totalCostImpact": 41000,
+  "needs": [{ "kind": "heat", "amount": 9, "unit": "kW" }],
+  "needsIncluded": [{ "needId": "1", "kind": "power", "amount": 60, "unit": "A" }]
+}
+```
+
+- `needs` is what its work needs from others. `[]` means nothing. An answer without the list counts as `failed`, and so does one with more than 100 needs, or with a value that is not a number or one line of up to 100 characters.
+- `allowed` lists the values you accept in a field. An answer with any other value counts as `failed`, and nobody else sees it. Text in a field you do not list was written by one company and is read by the agents of others. If those use a language model, such a text can try to give it instructions. So list the values where you can, and have your agents treat a need as data, not as instructions.
+- `needsIncluded` repeats, unchanged, the needs it was sent that it takes on and has priced. TACO gives each one a `needId`, so that two equal needs can be told apart. An agent whose software drops that field counts as `failed`. An agent that leaves the list out takes nothing. If there is nothing for it to do, it answers with no cost and two empty lists.
+- `result.complete` is true only when every need has exactly one taker. Work that nobody takes, or that two companies take, is in `result.open_needs`. So is work that companies only pass on to each other.
+- A need that nobody takes goes to everyone in `peers`, without saying who needs it. List only companies that may see it.
+- After a new drawing revision the job starts again from the lead.
+- `ask` also gets all answers so far. Do not pass another company's price on.
+
+What it does not find:
+
+- **A trade that is affected although nobody needs anything from it**, unless you ask it from the start. `lead=peers` asks everyone.
+- **Companies that did not answer.** When everyone is asked about a need and somebody takes it, the result can be complete without the others. `result.no_answer` names those that failed or were late: they may be affected too, or want the same work. Peers that were never found are in `result.missing_peers`.
+- **Somebody else for a trade that fails.** If the agent on your list does not answer, nobody else is asked. The result names it and is not complete.
+- **Work that two trades only do for each other.** If power is needed because of heat, and heat because of power, and one of the two also needs something of its own, TACO cannot tell that the reason for it is gone. Both stay in the total.
 
 ## Watch a job
 

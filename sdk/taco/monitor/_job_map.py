@@ -80,6 +80,7 @@ class _Run:
     how: str | None = None
     complete: bool = False
     missing: list[str] = field(default_factory=list)
+    open_needs: int = 0
     id: _Task = ("", "")
 
 
@@ -132,6 +133,7 @@ class JobMap:
                         ended.end, ended.how = at, e.get("how")
                         ended.complete = bool(e.get("complete"))
                         ended.missing = e.get("missing") or []
+                        ended.open_needs = int(e.get("open_needs") or 0)
                 elif kind == "received":
                     known = tasks.get((url, e["task"]))
                     if known is None:  # else it goes on after a question
@@ -478,6 +480,9 @@ def _headline(run: _Run | None, bars: list[_Bar], open_now: bool, now: float) ->
             without = [bar.agent for bar in newest if bar.state not in ("answered", "withdrawn")]
             who = f"No usable answer from {_names(without)}." if without else ""
             parts = ["Finished, but not complete.", who]
+            if n := run.open_needs:
+                needs = "1 need does" if n == 1 else f"{n} needs do"
+                parts.append(f"{needs} not have exactly one company to do the work.")
         elif run.how == "out-of-time":
             late = [bar.agent for bar in newest if bar.state == "late"]
             parts.append(f"{_names(late)} did not answer." if late else "")
