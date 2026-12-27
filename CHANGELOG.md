@@ -13,6 +13,7 @@ been dated yet) as that version's GitHub release notes.
 
 ### Fixed
 - **An empty task store of your own is no longer replaced.** `A2AServer(task_store=...)` and `TacoAgent(task_store=...)` ignored a store that defines `__len__` and had no tasks yet, and kept tasks in memory instead, without a word. Whatever that store did, such as saving tasks or limiting who can list them, did not happen.
+- **A canceled task stays canceled.** When a cancel came just as the handler returned or reported something, the caller was told the task was canceled, but it was then saved as `completed` or `working`. Now a cancel that comes too late is refused, and nothing the handler reported before is saved over a cancel. For this, the reply to a cancel waits up to 2 seconds for the handler to stop.
 
 ## [0.13.0] — 2026-12-26
 

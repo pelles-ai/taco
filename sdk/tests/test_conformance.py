@@ -362,6 +362,47 @@ class TestTiming:
                 else:
                     assert stored == wire.task(canceled).status.state == TaskState.canceled
 
+    async def test_a_cancel_just_after_the_handler_returned_is_refused(self, wire: Wire, store):
+        server = _server(task_store=store())
+        cancels: list[asyncio.Task] = []
+
+        async def cancel_as_it_returns(task: Task, data: dict) -> Artifact:
+            answer = await price(task, data)
+            await asyncio.sleep(0.03)  # until a2a-sdk only waits for what comes next
+            cancels.append(asyncio.create_task(_call(http, wire, "cancel", {"id": task.id})))
+            return answer
+
+        server.register_handler("price", cancel_as_it_returns)
+        async with _http(server) as http:
+            task = await self._ask(http, wire)
+            await _call(http, wire, "send", self._answer(wire, task.id, {"voltage": 480}))
+            with pytest.raises(WireError):
+                await asyncio.wait_for(cancels[0], 5)
+            stored = wire.task(await _call(http, wire, "get", {"id": task.id}))
+        assert stored.status.state == TaskState.completed
+
+    async def test_a_cancel_just_after_the_answer_counts(self, wire: Wire, store):
+        """What the stopped handler reported before is not saved over the cancel."""
+        server = _server(task_store=store())
+
+        async def slow(task: Task, data: dict) -> Artifact:
+            answer = await price(task, data)
+            await asyncio.sleep(30)
+            return answer
+
+        server.register_handler("price", slow)
+        async with _http(server) as http:
+            for steps in range(10):  # of the event loop, between the answer and the cancel
+                task = await self._ask(http, wire)
+                params = self._answer(wire, task.id, {"voltage": 480})
+                answer = asyncio.create_task(_call(http, wire, "send", params))
+                for _ in range(steps):
+                    await asyncio.sleep(0)
+                canceled = wire.task(await _call(http, wire, "cancel", {"id": task.id}))
+                await asyncio.wait([answer], timeout=5)
+                stored = wire.task(await _call(http, wire, "get", {"id": task.id}))
+                assert canceled.status.state == stored.status.state == TaskState.canceled
+
     async def test_following_a_task_that_just_ended_ends(self, wire: Wire, store):
         server = _server(_streaming_card(), task_store=store())
         async with _http(server) as http:
