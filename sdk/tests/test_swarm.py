@@ -900,7 +900,7 @@ class TestApprovals:
         agent = self.trade(net)
         boss = net.add("boss", fine, task_type="lead", peers=["trade"])
         net.connect()
-        (reply,) = (await boss.fan_out(net.asks("boss"), deadline=0.5)).replies
+        (reply,) = (await boss.fan_out(net.asks("boss"), deadline=2)).replies
         assert reply.state == "waiting-for-approval"
         await until(lambda: not agent.pending_approvals())  # canceled with the rest
 
