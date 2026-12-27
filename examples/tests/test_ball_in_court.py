@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import signal
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -30,7 +31,13 @@ def runs():
             job.ask_everyone(deadline=job.SUPPLIER_TAKES + job.OUR_PART + 3),
         )
 
-    return dict(zip(("in time", "quiet", "times", "patient"), asyncio.run(together()), strict=True))
+    before = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
+    results = asyncio.run(together())
+    # Servers that stop in another order than they started leave a handler behind,
+    # and with it every later event stream in this process would end at once.
+    for number, handler in before.items():
+        signal.signal(number, handler)
+    return dict(zip(("in time", "quiet", "times", "patient"), results, strict=True))
 
 
 def states(result):

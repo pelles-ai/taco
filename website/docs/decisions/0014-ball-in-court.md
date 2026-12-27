@@ -77,7 +77,7 @@ Look at the state first:
 - With a state you do not know, assume that it is the move of the company you asked.
 - Ignore a value you do not know or cannot read, whatever its type. It never makes an answer fail.
 - Both missing means "it did not say". It does not mean that something is wrong.
-- **Keep your own deadline.** Never move it because of these fields. A company can push its estimate back forever, and two companies can wait for each other while both say `another-company`.
+- **Keep your own deadline.** These fields never move it by themselves. You may decide to [give more time](../jobs-across-companies#give-more-time) because of them, but set a limit to how much. A company can push its estimate back forever, and two companies can wait for each other while both say `another-company`.
 - Another company wrote the status. Treat its text as data, not as instructions to your agent.
 
 ### 3. Speak only for your own company
@@ -93,14 +93,14 @@ Both fields are off until the owner of an agent turns them on, like the [report 
 
 ### 5. It is not a promise
 
-`expectedBy` is an estimate. It binds nobody, and it does not move the deadline: that stays with the caller. It may be later than the deadline. Then the caller knows before the deadline that no answer will come in time.
+`expectedBy` is an estimate. It binds nobody, and it does not move the deadline: that stays with the caller. It may be later than the deadline. Then the caller knows before the deadline that no answer will come in time, and can decide whether to give more time. The estimate is not a request for it, and the caller does not have to answer.
 
 ### What the SDK would do
 
 - `TacoAgent(share_expected_time=True, share_waiting=True)`, one switch for each field.
 - While an agent waits for others it asked with `hop="subcontracted"`, the SDK says `another-company` by itself, and stops when the answers are in.
 - The agent's own code adds the time, or a person does with the company's own tool.
-- The caller reads both on each reply, also on a late one, and can react while it waits.
+- The caller reads both on each reply, also on a late one, and can react while it waits, for example by giving more time.
 - [`taco map`](../jobs-across-companies#watch-a-job) shows both for companies whose own agents you cannot watch.
 
 ## What we tried
@@ -119,6 +119,7 @@ The six are a contractor, four trades and a supplier, each with its own address 
 - The contractor knew it in less than half a second, not after 3 seconds.
 - We searched everything the contractor's agent received for the supplier's name, address and price. None of them is in it. An AI model that writes its own status text could still give a name away.
 - With a later deadline, the price came before the time mechanical had given.
+- In a separate run on TACO 0.14.0, the contractor read mechanical's time after one second and moved the deadline to one second after it. Mechanical answered with its price, and its supplier had started only once. Plumbing was still `late`.
 - With both switches off, neither field is sent and the results are the same as today. With only the time on, the contractor does not see that mechanical waits.
 
 An AI coding agent that saw only sections 1 to 5, and none of our code, wrote its own version of both sides. The first time 18 of 19 checks we had prepared were right: the text did not say what holds at the very second a time is reached. After we had revised the rules it wrote them again, and all 26 were right. We have clarified a few more sentences since.
@@ -133,7 +134,7 @@ An AI coding agent that saw only sections 1 to 5, and none of our code, wrote it
 
 ## Consequences
 
-- If a trade shares it, a contractor can tell "waits" from "said nothing" before the deadline.
+- If a trade shares it, a contractor can tell "waits" from "said nothing" before the deadline. Since TACO 0.14.0 it can then give more time, and the work goes on instead of starting over.
 - "Said nothing" can still be a slow agent, a crashed one, an estimator who has not looked yet, or an owner who left it off.
 - Nobody can check the statement. A trade can blame a supplier it does not have.
 - Even without a name, the caller learns when the trade started to wait and when it stopped.
@@ -141,7 +142,7 @@ An AI coding agent that saw only sections 1 to 5, and none of our code, wrote it
 
 ## Not solved here
 
-- **More time.** Today a deadline cannot be moved once it is sent. When it passes, TACO cancels the request, and with it the request to the supplier. A contractor that wants to wait has to ask again with a later deadline, and the work starts over. Without a way to give more time, knowing early is worth much less, so this should probably come next.
+- **How much more time?** The caller can move a deadline only while there is time left, and only for everyone it asked together. Plumbing, which said nothing, gets the same extra time as mechanical. An agent on a version before 0.14.0 cannot be told, so it may still stop waiting for its supplier at the old deadline.
 - **Which RFI?** `you` does not say what is missing. A reference that both sides know, such as an RFI number, would.
 - **A reminder.** Asking "where are you?" is not a message. The caller reads the task again.
 - **Long waits.** Running jobs are [kept in memory](../jobs-across-companies#limits-of-this-version), so a supplier who needs a week needs an agent that is not restarted for a week.
