@@ -131,7 +131,7 @@ from taco import JsonFileTaskStore
 server = A2AServer(card.to_a2a(), task_store=JsonFileTaskStore("tasks.json"), enable_monitor=True)
 ```
 
-See [Task persistence](/docs/sdk#task-persistence) in the SDK Guide.
+See [Task persistence](/docs/sdk#task-persistence) in the SDK Guide. To go on with work that was open when the agent stopped, add a [`work_store`](/docs/jobs-across-companies#survive-a-restart).
 :::
 
 :::tip Discovery-only mode

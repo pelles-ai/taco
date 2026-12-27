@@ -1,6 +1,6 @@
 ---
 title: "Persistence"
-description: "`TaskStore` interface and the bundled `JsonFileTaskStore` for single-process agents that need on-disk task persistence."
+description: "Keep tasks, and the work on them, when an agent restarts: the store interfaces, and one of each that writes to a JSON file."
 sidebar_position: 9
 ---
 
@@ -12,7 +12,7 @@ this MDX by hand.
 
 # Persistence
 
-`TaskStore` interface and the bundled `JsonFileTaskStore` for single-process agents that need on-disk task persistence.
+Keep tasks, and the work on them, when an agent restarts: the store interfaces, and one of each that writes to a JSON file.
 
 ## `TaskStore`
 
@@ -128,9 +128,112 @@ the runtime, or a Pydantic ``Task`` for ergonomic use from
 application code; the latter is converted internally.
 
 
+## `WorkStore`
+
+
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/work_store.py#L81)
+
+*Extends:* `Protocol`
+
+Where open work is kept. Write your own to use a database.
+
+One running server uses it at a time: whatever :meth:`load` returns is
+taken up by the server that called it.
+
+#### Constructor
+
+```python
+WorkStore(*args, **kwargs)
+```
+
+#### Methods
+
+### `delete()`
+
+```python
+async def delete(self, task_id: 'str') -> 'None'
+```
+
+Forget it. Not an error if it is not there.
+
+### `load()`
+
+```python
+async def load(self) -> 'list[OpenWork]'
+```
+
+All open work, read once when the server starts.
+
+### `save()`
+
+```python
+async def save(self, work: 'OpenWork') -> 'None'
+```
+
+Add this work, or replace what is kept for its ``task_id``.
+
+
+## `JsonFileWorkStore`
+
+
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/work_store.py#L101)
+
+Keep open work in one JSON file, next to a :class:`~taco.JsonFileTaskStore`.
+
+For one process. Two servers need two files.
+
+#### Constructor
+
+```python
+JsonFileWorkStore(path: 'str') -> 'None'
+```
+
+#### Methods
+
+### `delete()`
+
+```python
+async def delete(self, task_id: 'str') -> 'None'
+```
+
+*No docstring.*
+
+### `load()`
+
+```python
+async def load(self) -> 'list[OpenWork]'
+```
+
+*No docstring.*
+
+### `save()`
+
+```python
+async def save(self, work: 'OpenWork') -> 'None'
+```
+
+*No docstring.*
+
+
+## `OpenWork`
+
+
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/work_store.py#L56)
+
+*Extends:* `A2ABaseModel`
+
+What it takes to go on with one task after a restart.
+
+#### Constructor
+
+```python
+OpenWork(*, taskId: str, taskType: str, request: dict[str, typing.Any], caller: str | None = None, scopes: list[str] | None = None, tenant: str = '', owner: str | None = None, artifacts: list[str] = <factory>, streaming: bool = False, asked: list[taco.work_store.AskedAgent] = <factory>, waiting: taco.work_store.WaitingAnswer | None = None, crashes: int = 0, paused: bool = False) -> None
+```
+
+
 ## See also
 
 - [Build a Custom Agent](/docs/getting-started/build-agent)
-- [ADR-0005: In-memory registry first](/docs/decisions/in-memory-registry-first)
+- [Survive a restart](/docs/jobs-across-companies#survive-a-restart)
 - [SDK Guide](/docs/sdk)
 

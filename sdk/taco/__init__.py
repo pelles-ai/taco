@@ -301,6 +301,9 @@ __all__ = [
     "get_schema_model",
     # Task store (lazy)
     "JsonFileTaskStore",
+    "JsonFileWorkStore",
+    "OpenWork",
+    "WorkStore",
     # Server (lazy — requires taco[server])
     "A2AServer",
     "TaskHandler",
@@ -347,6 +350,9 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "MessageReplyError": (".client", "taco-agent[client]"),
     "AgentRegistry": (".registry", "taco-agent[client]"),
     "JsonFileTaskStore": (".task_store", "taco-agent"),
+    "JsonFileWorkStore": (".work_store", "taco-agent"),
+    "OpenWork": (".work_store", "taco-agent"),
+    "WorkStore": (".work_store", "taco-agent"),
     "TacoAgent": (".agent", "taco-agent[all]"),
     "LangGraphAdapter": (".adapters.langgraph", "taco-agent[langgraph]"),
     "enable_monitor": (".monitor", "taco-agent[server]"),

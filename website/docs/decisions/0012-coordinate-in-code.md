@@ -44,7 +44,7 @@ Then it would work without writing a function, for one job type and one set of c
 
 ### Use a workflow engine
 
-It would add saving and restarting. It would also add a dependency for something that is one loop. `coordinate` keeps its state in memory, like the rest of the layer.
+It would add saving and restarting. It would also add a dependency for something that is one loop. `coordinate` keeps its state in memory.
 
 ## Consequences
 
@@ -59,4 +59,4 @@ It would add saving and restarting. It would also add a dependency for something
 - A failed agent is not asked again while its question stays the same, and the function is not told who failed. Switching to another supplier halfway is therefore not possible; the caller sees the name at the end and can start again.
 - A function that builds the same question in a different order each time causes extra requests.
 - `complete` covers only what the function asked. If it silently skips a trade, nobody notices.
-- If the process restarts, the rounds start over.
+- If the process restarts, the rounds start over. With a `work_store`, agents that already answered are not asked again ([ADR-0015](./survive-restarts)).

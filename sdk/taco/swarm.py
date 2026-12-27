@@ -53,6 +53,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from a2a.compat.v0_3.types import FileWithBytes
 from pydantic import AwareDatetime, Field, ValidationError, field_validator
+from pydantic_core import to_jsonable_python
 
 from ._compat import extract_structured_data, restore_integers
 from .errors import TacoTaskError
@@ -72,6 +73,7 @@ from .types import (
 if TYPE_CHECKING:
     from .agent import TacoAgent
     from .client import TacoClient
+    from .work_store import OpenWork
 
 logger = logging.getLogger("taco.swarm")
 
@@ -92,7 +94,9 @@ def _no_note(kind: str, **fields: Any) -> None:
 
 _TERMINAL = {TaskState.completed, TaskState.canceled, TaskState.failed, TaskState.rejected}
 _POLL_FIRST, _POLL_MAX = 0.05, 2.0
-_POLL_FAILURES = 5
+_LOST_AFTER = 30.0
+"""Seconds an agent may be away, for example because it restarts."""
+_TASK_NOT_FOUND, _INTERNAL_ERROR = -32001, -32603
 _TELL_SECONDS = 10.0
 _TELL_AGAIN = (0.2, 1.0)
 
@@ -484,6 +488,8 @@ class _Child:
     finished: bool = False
     abandoned: bool = False
     note: Note = _no_note
+    question: str | None = None
+    """Asked before a restart, and not asked for again yet."""
 
 
 @dataclass(eq=False)
@@ -557,6 +563,53 @@ class TaskScope:
     share_cancel_report: bool = False
     clocks: list[_Clock] = field(default_factory=list)
     """One for each ``fan_out`` this task is waiting for."""
+    paused: bool = False
+    """The server is stopping and goes on with this later: cancel nothing."""
+    final: str | None = None
+    """The answer a person was asked about, if nothing else comes after it."""
+    work: OpenWork | None = None
+    save_work: Callable[[OpenWork], Awaitable[None]] | None = None
+
+    @property
+    def approved(self) -> bool:
+        """A person decided about the final answer, and it has not gone out yet."""
+        if self.final is None:
+            return False
+        return self.pending.decided if self.pending else bool(self.approvals)
+
+    async def keep(self) -> None:
+        """Write down what this task would need after a restart."""
+        if self.work is not None and self.save_work is not None:
+            ended = {(c.peer.url, c.task_id) for c in self.children if c.finished}
+            for asked in self.work.asked:
+                asked.finished = asked.finished or (asked.url, asked.task_id) in ended
+            await self.save_work(self.work)
+
+    async def keep_asked(self, child: _Child, question: str | None) -> None:
+        if self.work is None:
+            return
+        from .work_store import AskedAgent
+
+        self.work.asked.append(
+            AskedAgent(
+                url=child.peer.url,
+                name=child.peer.name,
+                task_id=child.task_id,
+                task_type=child.task_type,
+                question=question,
+                deadline=child.deadline,
+            )
+        )
+        await self.keep()
+
+    def asked_before(self, question: str | None) -> _Child | None:
+        """The task that already has this question since before a restart."""
+        if question is None:
+            return None
+        found = next((c for c in self.children if c.question == question), None)
+        if found is not None:
+            found.question = None  # each one answers one question
+        return found
 
     def more_time(self, deadline: datetime) -> None:
         """The caller waits longer, so the agents below may take longer too."""
@@ -685,6 +738,10 @@ class TaskScope:
         """
         if not isinstance(artifact, Artifact):  # a handler may return plain JSON
             artifact = Artifact.model_validate(artifact)
+        if self.final is not None and _shown(artifact) != self.final:
+            raise RuntimeError(
+                "request_approval(final=True) was given one answer and the handler returned another"
+            )
         commitment = get_commitment(artifact)
         approval = None
         if commitment.binding:
@@ -735,6 +792,7 @@ async def request_approval(
     *,
     commitment: Commitment | str = Commitment.firm_offer,
     reason: str | None = None,
+    final: bool = False,
 ) -> Artifact:
     """Wait until a person at this company approves ``artifact``, then return it.
 
@@ -745,7 +803,14 @@ async def request_approval(
     ``agent.approve(...)`` or ``agent.reject(...)``. No A2A message can approve
     anything, so another company's agent cannot either.
 
-    What waits is kept in memory: it is lost when the process restarts.
+    Args:
+        artifact: The answer the person decides about.
+        commitment: How binding it becomes.
+        reason: Why somebody has to look at it.
+        final: This is the task's answer, and the handler does nothing after
+            this call but return it. With a ``work_store`` it then keeps
+            waiting when the server restarts. Once it is approved it goes out
+            as it was shown, without running the handler again.
 
     Raises:
         ApprovalRejected: The person said no. The task fails with that message.
@@ -771,14 +836,62 @@ async def request_approval(
         reason=reason,
         _decision=asyncio.get_running_loop().create_future(),
     )
-    scope.pending = pending
     try:
+        if final:
+            scope.final = shown
+            # Asked before a restart, and not asked for again: nobody will.
+            scope.give_up([c for c in scope.children if c.question is not None])
+            if scope.work is not None:
+                from .work_store import WaitingAnswer
+
+                scope.work.waiting = WaitingAnswer(
+                    approval_id=pending.approval_id,
+                    artifact=pending.artifact,
+                    commitment=level,
+                    reason=reason,
+                )
+                await scope.keep()
+        scope.pending = pending
         await scope.emit(TaskState.auth_required, "Waiting for a person to approve this answer")
         approval = await pending._decision
         await scope.emit(TaskState.working, "Approved")
+    except BaseException:
+        # Rejected, or the handler does not wait any longer. If it goes on,
+        # this answer must not come back after a restart.
+        if final and not (scope.paused or scope.canceling):
+            scope.final = None
+            if scope.work is not None:
+                scope.work.waiting = None
+                await scope.keep()
+        raise
     finally:
         scope.pending = None
     scope.approvals[approval.content_hash] = (level, approval, shown)
+    return artifact
+
+
+async def wait_again(scope: TaskScope) -> Artifact:
+    """Go on waiting for a person after a restart, for the same approval id."""
+    assert scope.work and scope.work.waiting and scope.task_id and scope.emit
+    waiting = scope.work.waiting
+    artifact, shown = waiting.artifact, _shown(waiting.artifact)
+    scope.final = shown
+    scope.give_up(scope.children)  # the answer is finished: nobody needs the rest
+    scope.pending = PendingApproval(
+        approval_id=waiting.approval_id,
+        task_id=scope.task_id,
+        artifact=artifact.model_copy(deep=True),
+        commitment=waiting.commitment,
+        content_hash=content_hash(artifact),
+        reason=waiting.reason,
+        _decision=asyncio.get_running_loop().create_future(),
+    )
+    try:
+        approval = await scope.pending._decision
+        await scope.emit(TaskState.working, "Approved")
+    finally:
+        scope.pending = None
+    scope.approvals[approval.content_hash] = (waiting.commitment, approval, shown)
     return artifact
 
 
@@ -1248,7 +1361,8 @@ async def fan_out(
         await asyncio.gather(*order, return_exceptions=True)
         if round_number is None:
             agent._note_job("ended", run=run, how="canceled", complete=False)
-        if not scope.canceling:  # a canceled task's server does this itself
+        # A canceled task's server does this itself. After a pause, the work goes on.
+        if not (scope.canceling or scope.paused):
             scope.give_up(clock.branches)
         raise
     # A revision may have changed while the last answers came in.
@@ -1384,8 +1498,8 @@ async def _ask_one(
 
     client = agent._get_or_create_client(ask.peer.url)
     outgoing = _Outgoing(ask.peer, client, note=note)
-    clock.branches.append(outgoing)
     announced = {**(ask.headers or {}), EXTENSION_HEADERS[0]: SWARM_EXTENSION_URI}
+    question = _question(ask, link)
 
     async def send() -> tuple[Task, _Child]:
         try:
@@ -1410,28 +1524,34 @@ async def _ask_one(
         child.finished = task.status.state in _TERMINAL
         scope.children.append(child)
         clock.branches.append(child)
+        await scope.keep_asked(child, question)
         clock.tell(child)  # the deadline may have moved while the request was on its way
         if outgoing.abandoned and not child.finished:
             scope.cancel_later(child)
         return task, child
 
-    sending = asyncio.ensure_future(send())
-    scope.sending[sending] = outgoing
-    sending.add_done_callback(lambda job: scope.sending.pop(job, None))
-    # If nobody waits for it any more, its error is not a surprise.
-    sending.add_done_callback(lambda job: job.cancelled() or job.exception())
-    try:
-        # Shielded: if we stop waiting, the request still gets its task id,
-        # so the branch can be canceled.
-        task, child = await asyncio.shield(sending)
-    except Exception as exc:
-        return Reply(ask, "failed", reason=f"could not be asked: {type(exc).__name__}: {exc}")
+    known = await _asked_before(scope, ask, question, clock, note)
+    if known is not None:
+        task, child = known
+    else:
+        clock.branches.append(outgoing)
+        sending = asyncio.ensure_future(send())
+        scope.sending[sending] = outgoing
+        sending.add_done_callback(lambda job: scope.sending.pop(job, None))
+        # If nobody waits for it any more, its error is not a surprise.
+        sending.add_done_callback(lambda job: job.cancelled() or job.exception())
+        try:
+            # Shielded: if we stop waiting, the request still gets its task id,
+            # so the branch can be canceled.
+            task, child = await asyncio.shield(sending)
+        except Exception as exc:
+            return Reply(ask, "failed", reason=f"could not be asked: {type(exc).__name__}: {exc}")
 
-    pause, failures = _POLL_FIRST, 0
+    pause = _POLL_FIRST
     while task.status.state not in _TERMINAL:
         if task.status.state == TaskState.input_required:
-            question = _status_words(task)
-            reason = f"asked: {question}" if question else "asked for more input"
+            asked = _status_words(task)
+            reason = f"asked: {asked}" if asked else "asked for more input"
             return Reply(ask, "failed", reason=reason, task=task)
         needs_person = task.status.state == TaskState.auth_required
         if needs_person != (id(ask) in waiting):
@@ -1440,12 +1560,12 @@ async def _ask_one(
         await asyncio.sleep(pause)
         pause = min(pause * 1.5, _POLL_MAX)
         try:
-            task = await client.get_task(child.task_id, headers=ask.headers)
-            failures = 0
+            task = await _look(child)
+        except _Forgotten:
+            child.finished = True
+            return Reply(ask, "failed", reason="it no longer knows this task")
         except Exception as exc:
-            failures += 1
-            if failures >= _POLL_FAILURES:
-                return Reply(ask, "failed", reason=f"lost contact: {type(exc).__name__}")
+            return Reply(ask, "failed", reason=f"lost contact: {type(exc).__name__}")
     child.finished = True
     if task.status.state != TaskState.completed:
         return Reply(
@@ -1454,6 +1574,77 @@ async def _ask_one(
     if not task.artifacts:
         return Reply(ask, "failed", reason="finished without an answer", task=task)
     return Reply(ask, "answered", task=task)
+
+
+class _Forgotten(Exception):
+    """The other agent does not know the task any more."""
+
+
+def _refuses(error: Exception) -> bool:
+    """Whether an agent said no, so that trying again does not help."""
+    import httpx  # comes with the client extra
+
+    from .client import RpcError
+
+    if isinstance(error, RpcError):
+        return error.code != _INTERNAL_ERROR  # what a server says while it stops
+    if isinstance(error, httpx.HTTPStatusError):
+        code = error.response.status_code
+        # A host answers 404 for an app that is just being replaced.
+        return 400 <= code < 500 and code not in (404, 408, 425, 429)
+    return False
+
+
+async def _look(child: _Child) -> Task:
+    """The task as it is now. An agent that restarts is away for a moment."""
+    from .client import RpcError
+
+    give_up, pause = time.monotonic() + _LOST_AFTER, _POLL_FIRST
+    while True:
+        look = child.client.get_task(child.task_id, headers=child.headers)
+        try:
+            return await asyncio.wait_for(look, max(0.1, give_up - time.monotonic()))
+        except Exception as exc:
+            if isinstance(exc, RpcError) and exc.code == _TASK_NOT_FOUND:
+                raise _Forgotten from None
+            if _refuses(exc) or time.monotonic() + pause >= give_up:
+                raise
+        await asyncio.sleep(pause)
+        pause = min(pause * 1.5, _POLL_MAX)
+
+
+def _question(ask: Ask, link: JobLink) -> str | None:
+    """Tells whether two requests ask an agent for the same thing."""
+    limits = _dump(link)
+    same = [ask.peer.url, ask.task_type, link.hop, link.basis, limits.get("budget")]
+    try:
+        return _hash([*same, to_jsonable_python(ask.data)])
+    except (ValueError, TypeError, RecursionError):
+        return None  # sending it will say what is wrong
+
+
+async def _asked_before(
+    scope: TaskScope, ask: Ask, question: str | None, clock: _Clock, note: Note
+) -> tuple[Task, _Child] | None:
+    """After a restart: the task that already has this question, if it is of use."""
+    while (child := scope.asked_before(question)) is not None:
+        child.peer, child.headers, child.note = ask.peer, ask.headers, note
+        clock.branches.append(child)
+        try:
+            task = await _look(child)
+        except Exception:
+            task = None
+        state = task.status.state if task else None
+        if task and (state == TaskState.completed or state not in _TERMINAL | {_ASKING}):
+            note("sent", peer_task=task.id)
+            clock.tell(child)
+            return task, child
+        # It failed, was canceled or is gone. Ask again.
+        child.finished = state in _TERMINAL
+    return None
+
+
+_ASKING = TaskState.input_required
 
 
 def _status_words(task: Task) -> str:

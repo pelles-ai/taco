@@ -48,6 +48,7 @@ from .swarm import (
 from .swarm import fan_out as _fan_out
 from .swarm import finish_background as _finish_background
 from .types import AgentCard, Task, TaskStore, get_construction_ext
+from .work_store import WorkStore
 
 if TYPE_CHECKING:
     from .client import TacoClient
@@ -76,6 +77,10 @@ class TacoAgent:
             Defaults to ``InMemoryTaskStore`` (state lost on restart).
             Pass a :class:`JsonFileTaskStore` or ``DatabaseTaskStore``
             for durable storage.
+        work_store: Optional :class:`WorkStore`, such as a
+            :class:`JsonFileWorkStore`, so that open work and answers that
+            wait for a person survive a restart. It needs a durable
+            ``task_store``. See :meth:`A2AServer.resume`.
         peer_retry_attempts: How many times to try discovering each peer
             in the background after startup (default 5). A peer still
             missing after that is tried again when a request needs it.
@@ -117,6 +122,7 @@ class TacoAgent:
         agent_card: ConstructionAgentCard,
         *,
         task_store: TaskStore | None = None,
+        work_store: WorkStore | None = None,
         peers: list[str] | str | None = None,
         peer_retry_attempts: int = 5,
         peer_retry_delay: float = 2.0,
@@ -138,6 +144,7 @@ class TacoAgent:
         self._server = A2AServer(
             agent_card.to_a2a(),
             task_store=task_store,
+            work_store=work_store,
             cors_origins=cors_origins,
             enable_monitor=enable_monitor,
             monitor_auth_token=monitor_auth_token,
@@ -168,6 +175,9 @@ class TacoAgent:
             self._peer_urls = self._load_peers(peers)
             self._pending_peers = set(self._peer_urls)
             self._registry = _AgentRegistry()
+            self._server._executor.client_for = self._get_or_create_client
+            self._server._executor.peers_known = self._looked_for_peers
+            self._server._resume_on_start = False  # done below, once it looks for peers
 
             # Instrument registry for the monitor
             if self._has_monitor:
@@ -186,6 +196,7 @@ class TacoAgent:
                     # for it, two agents that list each other would each
                     # wait for the other to start serving, and neither would.
                     self._discovery_task = asyncio.create_task(self._discover_peers())
+                    await self._server.resume()
                     await asyncio.wait({self._discovery_task}, timeout=self._peer_startup_wait)
                     keep_looking = asyncio.create_task(self._keep_looking_for_peers())
                     try:
@@ -195,6 +206,9 @@ class TacoAgent:
                             job.cancel()
                             with contextlib.suppress(asyncio.CancelledError):
                                 await job
+                        # Before the connections close, or handlers would
+                        # take that for the other agents' answer.
+                        await self._server.pause()
                         await self.close()
 
             self._server.app.router.lifespan_context = _lifespan
@@ -245,12 +259,14 @@ class TacoAgent:
     # Delegated handler registration
     # ------------------------------------------------------------------
 
-    def register_handler(self, task_type: str, handler: TaskHandler) -> None:
+    def register_handler(
+        self, task_type: str, handler: TaskHandler, *, run_again: bool = False
+    ) -> None:
         """Register an async handler for a TACO task type.
 
         Delegates to :meth:`A2AServer.register_handler`.
         """
-        self._server.register_handler(task_type, handler)
+        self._server.register_handler(task_type, handler, run_again=run_again)
 
     def register_streaming_handler(
         self,
@@ -642,6 +658,11 @@ class TacoAgent:
             return
         pending = sorted(self._pending_peers)
         await asyncio.gather(*(self._discover_with_retries(url) for url in pending))
+
+    async def _looked_for_peers(self) -> None:
+        """A handler that starts over right after the start would find nobody."""
+        if self._discovery_task is not None:
+            await asyncio.wait({self._discovery_task})
 
     async def _keep_looking_for_peers(self) -> None:
         """Try peers that were down at the start again, until all are found."""

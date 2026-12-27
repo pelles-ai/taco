@@ -25,7 +25,7 @@ Every public class, function, and constant in `taco-agent`, introspected directl
 | [Registry](./registry) | `AgentRegistry` |
 | [Tasks & Messages](./tasks-and-messages) | `Task`, `TaskStatus`, `TaskState` + 7 more |
 | [Helpers](./helpers) | `make_message`, `make_text_part`, `make_data_part` + 13 more |
-| [Persistence](./persistence) | `TaskStore`, `JsonFileTaskStore` |
+| [Persistence](./persistence) | `TaskStore`, `JsonFileTaskStore`, `WorkStore` + 2 more |
 | [Push Notifications](./push-notifications) | `PushNotificationConfig`, `PushNotificationAuthenticationInfo`, `TaskPushNotificationConfig` |
 | [Schema lookup](./schemas) | `get_schema_model`, `SCHEMA_MODELS` |
 | [Enums](./enums) | `Trade`, `ProjectType`, `Integration` + 6 more |

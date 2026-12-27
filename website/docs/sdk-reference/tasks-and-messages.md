@@ -49,7 +49,7 @@ Defines the lifecycle states of a Task.
 #### Constructor
 
 ```python
-TaskState(value, names=None, *, module=None, qualname=None, type=None, start=1)
+TaskState(*values)
 ```
 
 
@@ -75,7 +75,7 @@ Identifies the sender of the message. `user` for the client, `agent` for the ser
 #### Constructor
 
 ```python
-Role(value, names=None, *, module=None, qualname=None, type=None, start=1)
+Role(*values)
 ```
 
 

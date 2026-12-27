@@ -17,7 +17,7 @@ Ask several agents at once, cancel a whole job, pass limits on, and get a person
 ## `Ask`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L807)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L920)
 
 One request in a :meth:`~taco.TacoAgent.fan_out`.
 
@@ -31,7 +31,7 @@ Ask(peer: 'Peer', task_type: 'str', data: 'dict[str, Any]', budget: 'Budget | No
 ## `Peer`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L790)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L903)
 
 An agent this one can ask, at the address it was found at.
 
@@ -45,7 +45,7 @@ Peer(url: 'str', card: 'AgentCard') -> None
 ## `Reply`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L831)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L944)
 
 What came back for one :class:`Ask`.
 
@@ -59,7 +59,7 @@ Reply(ask: 'Ask', state: 'ReplyState', reason: 'str | None' = None, task: 'Task 
 ## `FanOutResult`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L1085)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L1198)
 
 Every reply, sorted into the ones to use and the ones not to.
 
@@ -73,7 +73,7 @@ FanOutResult(replies: 'list[Reply]', needed: 'int', missing_peers: 'list[str]' =
 ## `Deadline`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L882)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L995)
 
 A deadline you can move later while the agents are working.
 
@@ -126,7 +126,7 @@ Raises:
 ## `MoreTime`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L870)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L983)
 
 Whether one agent knows that it has more time.
 
@@ -154,7 +154,7 @@ Coordination(replies: 'list[Reply]', stopped: 'Stopped', rounds: 'int', requests
 ## `JobLink`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L135)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L139)
 
 *Extends:* `A2ABaseModel`
 
@@ -174,7 +174,7 @@ JobLink(*, hop: Literal['delegated', 'subcontracted'], jobRef: str, depth: Annot
 
 ## `current_job()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L722)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L779)
 
 ```python
 current_job() -> 'JobLink | None'
@@ -189,7 +189,7 @@ instead of keeping a copy.
 ## `Budget`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L114)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L118)
 
 *Extends:* `A2ABaseModel`
 
@@ -217,7 +217,7 @@ Equal slices that never add up to more than the whole.
 ## `Cost`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L105)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L109)
 
 *Extends:* `A2ABaseModel`
 
@@ -240,7 +240,7 @@ Cost(*, amount: Annotated[float, Ge(ge=0), AllowInfNan(allow_inf_nan=False)], cu
 ## `TokenLimit`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L110)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L114)
 
 *Extends:* `A2ABaseModel`
 
@@ -263,7 +263,7 @@ TokenLimit(*, limit: Annotated[int, Ge(ge=0)]) -> None
 ## `JobLimitError`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L215)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L219)
 
 *Extends:* `TacoTaskError`
 
@@ -279,7 +279,7 @@ JobLimitError(*args)
 ## `Commitment`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L162)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L166)
 
 *Extends:* `Enum`
 
@@ -288,16 +288,16 @@ How far an answer binds the company that gives it.
 #### Constructor
 
 ```python
-Commitment(value, names=None, *, module=None, qualname=None, type=None, start=1)
+Commitment(*values)
 ```
 
 
 ## `request_approval()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L733)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L790)
 
 ```python
-request_approval(artifact: 'Artifact', *, commitment: 'Commitment | str' = <Commitment.firm_offer: 'firm-offer'>, reason: 'str | None' = None) -> 'Artifact'
+request_approval(artifact: 'Artifact', *, commitment: 'Commitment | str' = <Commitment.firm_offer: 'firm-offer'>, reason: 'str | None' = None, final: 'bool' = False) -> 'Artifact'
 ```
 
 Wait until a person at this company approves ``artifact``, then return it.
@@ -309,7 +309,14 @@ what waits with ``agent.pending_approvals()`` and answers with
 ``agent.approve(...)`` or ``agent.reject(...)``. No A2A message can approve
 anything, so another company's agent cannot either.
 
-What waits is kept in memory: it is lost when the process restarts.
+Args:
+    artifact: The answer the person decides about.
+    commitment: How binding it becomes.
+    reason: Why somebody has to look at it.
+    final: This is the task's answer, and the handler does nothing after
+        this call but return it. With a ``work_store`` it then keeps
+        waiting when the server restarts. Once it is approved it goes out
+        as it was shown, without running the handler again.
 
 Raises:
     ApprovalRejected: The person said no. The task fails with that message.
@@ -319,7 +326,7 @@ Raises:
 ## `PendingApproval`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L503)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L509)
 
 An answer waiting for a person.
 
@@ -333,7 +340,7 @@ PendingApproval(approval_id: 'str', task_id: 'str', artifact: 'Artifact', commit
 ## `Approval`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L175)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L179)
 
 *Extends:* `A2ABaseModel`
 
@@ -349,7 +356,7 @@ Approval(*, person: Annotated[str, MinLen(min_length=1)], contentHash: str, appr
 ## `ApprovalRejected`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L211)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L215)
 
 *Extends:* `TacoTaskError`
 
@@ -365,7 +372,7 @@ ApprovalRejected(*args)
 ## `Source`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L183)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L187)
 
 *Extends:* `A2ABaseModel`
 
@@ -381,7 +388,7 @@ Source(*, agent: str, basis: dict[str, str] = <factory>, inputHash: str | None =
 ## `BranchReport`
 
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L192)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L196)
 
 *Extends:* `A2ABaseModel`
 
@@ -396,7 +403,7 @@ BranchReport(*, agent: str, outcome: Literal['stopped', 'already-finished', 'cou
 
 ## `get_all_stopped()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L430)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L434)
 
 ```python
 get_all_stopped(task: 'Task') -> 'bool | None'
@@ -408,7 +415,7 @@ Whether everything a canceled task had started stopped too.
 
 ## `get_cancel_report()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L420)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L424)
 
 ```python
 get_cancel_report(task: 'Task') -> 'list[BranchReport] | None'
@@ -418,7 +425,7 @@ What happened to each branch of a canceled task. ``None`` if it does not say.
 
 ## `get_commitment()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L395)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L399)
 
 ```python
 get_commitment(artifact: 'Artifact') -> 'Commitment'
@@ -428,7 +435,7 @@ How binding an answer says it is. ``information`` when it does not say.
 
 ## `get_approval()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L403)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L407)
 
 ```python
 get_approval(artifact: 'Artifact') -> 'Approval | None'
@@ -438,7 +445,7 @@ The approval on an answer, if there is one for exactly this content.
 
 ## `get_source()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L412)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L416)
 
 ```python
 get_source(artifact: 'Artifact') -> 'Source | None'
@@ -448,7 +455,7 @@ What an answer says it was based on.
 
 ## `with_commitment()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L371)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L375)
 
 ```python
 with_commitment(artifact: 'Artifact', commitment: 'Commitment | str') -> 'Artifact'
@@ -462,7 +469,7 @@ without one.
 
 ## `with_basis()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L384)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L388)
 
 ```python
 with_basis(artifact: 'Artifact', basis: 'Mapping[str, str]') -> 'Artifact'
@@ -475,7 +482,7 @@ still holds an older drawing: ``with_basis(artifact, {"M-201": "3"})``.
 
 ## `content_hash()`
 
-[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L345)
+[Source on GitHub](https://github.com/pelles-ai/taco/blob/main/sdk/taco/swarm.py#L349)
 
 ```python
 content_hash(artifact: 'Artifact') -> 'str'
@@ -498,4 +505,5 @@ Raises:
 - [Jobs across companies](/docs/jobs-across-companies)
 - [ADR-0011: A control layer for shared jobs](/docs/decisions/swarm-layer)
 - [ADR-0012: Code runs the rounds](/docs/decisions/coordinate-in-code)
+- [ADR-0015: Survive a restart](/docs/decisions/survive-restarts)
 
