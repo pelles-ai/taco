@@ -19,6 +19,11 @@ been dated yet) as that version's GitHub release notes.
 - `current_job().deadline` can change while a handler runs. Look at it again instead of keeping a copy.
 - A message with `moreTime` under the `x-swarm` key never starts a handler.
 
+## [0.13.2] — 2026-12-27
+
+### Fixed
+- **A canceled task stays canceled.** When a cancel came just as the handler returned or reported something, the caller was told the task was canceled, but it was then saved as `completed` or `working`. Now a cancel that comes too late is refused, and nothing the handler reported before is saved over a cancel. For this, the reply to a cancel waits up to 2 seconds for the handler to stop.
+
 ## [0.13.1] — 2026-12-26
 
 ### Fixed

@@ -408,17 +408,20 @@ class _RequestHandler(LegacyRequestHandler):
     def _executor(self) -> _TacoAgentExecutor:
         return cast(_TacoAgentExecutor, self.agent_executor)
 
-    def _settling(self, task_id: str) -> bool:
-        """Whether something is about to happen to a task whose handler returned."""
+    def _settling(self, task_id: str, *, stopped: bool = False) -> bool:
+        """Whether something is about to happen to a task whose handler returned.
+
+        ``stopped`` says that its handler was told to stop, and may not have yet.
+        """
         executor = self._executor
-        return not executor.is_working(task_id) and (
+        return (stopped or not executor.is_working(task_id)) and (
             executor.is_running(task_id) or task_id in executor.starting or self._open[task_id] > 0
         )
 
-    async def _settled(self, task_id: str, *, seconds: float) -> bool:
+    async def _settled(self, task_id: str, *, seconds: float, stopped: bool = False) -> bool:
         """Wait until a task is at rest or working again; ``False`` if it takes too long."""
         give_up = time.monotonic() + seconds
-        while self._settling(task_id):
+        while self._settling(task_id, stopped=stopped):
             if time.monotonic() > give_up:
                 return False
             await asyncio.sleep(0.002)
@@ -554,7 +557,7 @@ class _RequestHandler(LegacyRequestHandler):
                 if waiting:
                     executor.starting.discard(task_id)
             # What the stopped run reported last may be saved after the cancel.
-            if not waiting and await self._settled(task_id, seconds=2):
+            if not waiting and await self._settled(task_id, seconds=2, stopped=True):
                 stored = await self.task_store.get(task_id, context)
                 state = stored.status.state if stored is not None else canceled.status.state
                 if state not in _FINAL_STATES:
@@ -754,8 +757,9 @@ class _TacoAgentExecutor(AgentExecutor):
         return task_id in self._running
 
     def is_working(self, task_id: str) -> bool:
-        """Whether the handler runs and has not just asked its question."""
-        return self.is_running(task_id) and task_id not in self._asked
+        """Whether the handler runs, and has not just returned or asked its question."""
+        work = self._running.get(task_id)
+        return work is not None and not work.done() and task_id not in self._asked
 
     def give_more_time(self, task_id: str, deadline: datetime) -> datetime:
         """Move a running task's deadline later. Returns the one that counts now."""
